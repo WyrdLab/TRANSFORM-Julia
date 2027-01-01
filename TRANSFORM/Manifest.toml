@@ -2,23 +2,19 @@
 
 julia_version = "1.13.6"
 manifest_format = "2.1"
-project_hash = "18acff433987a413fbf9294ceabc5a8b5513543c"
+project_hash = "37e79c8b3582298d68e45aa7313c7dc576ce8f07"
 
 [[deps.ADTypes]]
 git-tree-sha1 = "00374eeeb7065e0d08fbc44a813d41ed109a4ffa"
 registries = "General"
 uuid = "47edcb42-4c32-4615-8424-f2b9edc5f35b"
 version = "1.25.2"
+weakdeps = ["ChainRulesCore", "ConstructionBase", "EnzymeCore"]
 
     [deps.ADTypes.extensions]
     ADTypesChainRulesCoreExt = "ChainRulesCore"
     ADTypesConstructionBaseExt = "ConstructionBase"
     ADTypesEnzymeCoreExt = "EnzymeCore"
-
-    [deps.ADTypes.weakdeps]
-    ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
-    ConstructionBase = "187b0558-2788-49d3-abe0-74a17ed4e7c9"
-    EnzymeCore = "f151be2c-9106-41f4-ab19-57ee4f262869"
 
 [[deps.AMD]]
 deps = ["LinearAlgebra", "SparseArrays", "SuiteSparse_jll"]
@@ -210,14 +206,22 @@ git-tree-sha1 = "9283914fb367c4aa77f9fad404c4dd681027a5b3"
 registries = "General"
 uuid = "70df07ce-3d50-431d-a3e7-ca6ddb60ac1e"
 version = "1.17.1"
+weakdeps = ["ChainRulesCore", "ForwardDiff"]
 
     [deps.BracketingNonlinearSolve.extensions]
     BracketingNonlinearSolveChainRulesCoreExt = ["ChainRulesCore", "ForwardDiff"]
     BracketingNonlinearSolveForwardDiffExt = "ForwardDiff"
 
-    [deps.BracketingNonlinearSolve.weakdeps]
-    ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
-    ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
+[[deps.ChainRulesCore]]
+deps = ["LinearAlgebra"]
+git-tree-sha1 = "553c4221f4381dab5de5eb3baf9047eed3292582"
+registries = "General"
+uuid = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
+version = "1.27.1"
+weakdeps = ["SparseArrays"]
+
+    [deps.ChainRulesCore.extensions]
+    ChainRulesCoreSparseArraysExt = "SparseArrays"
 
 [[deps.Combinatorics]]
 git-tree-sha1 = "08c8b6831dc00bfea825826be0bc8336fc369860"
@@ -508,14 +512,11 @@ git-tree-sha1 = "4579d3de201dfe09ff967abfe37a3820e52c315a"
 registries = "General"
 uuid = "f151be2c-9106-41f4-ab19-57ee4f262869"
 version = "0.8.31"
+weakdeps = ["Adapt", "ChainRulesCore"]
 
     [deps.EnzymeCore.extensions]
     AdaptExt = "Adapt"
     EnzymeCoreChainRulesCoreExt = "ChainRulesCore"
-
-    [deps.EnzymeCore.weakdeps]
-    Adapt = "79e6a3ab-5dfb-504d-930d-738a2a938a0e"
-    ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
 
 [[deps.ExprTools]]
 git-tree-sha1 = "d2e49e7efd29719d6f28b891b0e0e159daa9d2b4"
@@ -1126,6 +1127,13 @@ version = "1.86.8"
     PythonCall = "6099a3de-0909-46bc-b1f4-468b9a2dfc0d"
     Tracker = "9f7883ad-71c0-57eb-9f7f-b5c9e6d3789c"
 
+[[deps.ModelingToolkitStandardLibrary]]
+deps = ["ChainRulesCore", "DiffEqBase", "ModelingToolkitBase", "PreallocationTools", "PrecompileTools", "SymbolicUtils", "Symbolics"]
+git-tree-sha1 = "e3b0b08f7ae6042ca9213ae5e8e9cc5fbf5f4caa"
+registries = "General"
+uuid = "16a59e39-deab-5bd0-87e4-056b12336739"
+version = "2.30.3"
+
 [[deps.ModelingToolkitTearing]]
 deps = ["Accessors", "BipartiteGraphs", "CommonSolve", "DocStringExtensions", "Graphs", "LinearAlgebra", "ModelingToolkitBase", "Moshi", "OffsetArrays", "OrderedCollections", "SciMLBase", "SparseArrays", "StateSelection", "SymbolicIndexingInterface", "SymbolicUtils", "Symbolics", "UUIDs"]
 git-tree-sha1 = "c994b02da9aa209aca0a59ccd6fea02e2c4117ad"
@@ -1189,12 +1197,10 @@ git-tree-sha1 = "d11a866698b49e2f1e7dd718621d0fb82e338b42"
 registries = "General"
 uuid = "77ba4419-2d1f-58cd-9bb1-8ffee604a2e3"
 version = "1.2.0"
+weakdeps = ["ChainRulesCore"]
 
     [deps.NaNMath.extensions]
     ChainRulesCoreExt = "ChainRulesCore"
-
-    [deps.NaNMath.weakdeps]
-    ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
 
 [[deps.NetworkOptions]]
 uuid = "ca575930-c2e3-43a9-ace4-1e988b2c1908"
@@ -1587,16 +1593,12 @@ git-tree-sha1 = "3f0eaab92461e7eef9adab61cbb679ebacb852e2"
 registries = "General"
 uuid = "9dfe8606-65a1-4bb3-9748-cb89d1561431"
 version = "1.17.4"
+weakdeps = ["ChainRulesCore", "EnzymeCore", "ForwardDiff"]
 
     [deps.SCCNonlinearSolve.extensions]
     SCCNonlinearSolveChainRulesCoreExt = "ChainRulesCore"
     SCCNonlinearSolveEnzymeCoreExt = "EnzymeCore"
     SCCNonlinearSolveForwardDiffExt = "ForwardDiff"
-
-    [deps.SCCNonlinearSolve.weakdeps]
-    ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
-    EnzymeCore = "f151be2c-9106-41f4-ab19-57ee4f262869"
-    ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 
 [[deps.SHA]]
 uuid = "ea8e919c-243c-51af-8825-aaa63cd721ce"
@@ -1808,12 +1810,10 @@ git-tree-sha1 = "d1a08b3cb5d1470a2b6dc98ba644f1436d5a740f"
 registries = "General"
 uuid = "276daf66-3868-5448-9aa4-cd146d93841b"
 version = "2.9.2"
+weakdeps = ["ChainRulesCore"]
 
     [deps.SpecialFunctions.extensions]
     SpecialFunctionsChainRulesCoreExt = "ChainRulesCore"
-
-    [deps.SpecialFunctions.weakdeps]
-    ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
 
 [[deps.SpecializedDeepcopy]]
 git-tree-sha1 = "34a92e19b87c43f5f919c8b06e37faf416363d91"
@@ -1869,14 +1869,11 @@ git-tree-sha1 = "4e12d46deb7ac062b990724f37256e1561e2173d"
 registries = "General"
 uuid = "90137ffa-7385-5640-81b9-e52037218182"
 version = "1.9.27"
+weakdeps = ["ChainRulesCore", "Statistics"]
 
     [deps.StaticArrays.extensions]
     StaticArraysChainRulesCoreExt = "ChainRulesCore"
     StaticArraysStatisticsExt = "Statistics"
-
-    [deps.StaticArrays.weakdeps]
-    ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
-    Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
 
 [[deps.StaticArraysCore]]
 git-tree-sha1 = "bf7e2d0d9ed9ac2a652fd598c0f784910cc759f2"
@@ -1986,7 +1983,7 @@ uuid = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
 version = "1.0.3"
 
 [[deps.TRANSFORM]]
-deps = ["ForwardDiff", "ModelingToolkit", "Reexport", "StaticArrays", "Symbolics"]
+deps = ["ForwardDiff", "ModelingToolkit", "ModelingToolkitStandardLibrary", "Reexport", "StaticArrays", "Symbolics"]
 path = "."
 uuid = "0c7180ff-9ab5-45a6-a83d-f6dc1c30f3f0"
 version = "0.1.0"

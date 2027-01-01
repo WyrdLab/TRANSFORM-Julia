@@ -239,9 +239,33 @@ area = flow_area(m_flow = 1.3, dp = 2.0e5, rho = 950.0)  # from one known point 
 @named orifice = Valve(medium = water, flow = LinearFlow(1.0e4), check = true)  # 1e4 Pa for each kg/s, one way only
 ```
 
-`CheckValve(; medium)` lets fluid pass one way and takes 100 Pa while open. If a one-way valve stops the solver, tighten the tolerance to 1e-8. In trials with five one-way valves, each next to 23 resistances from 3 to 1,000,000 Pa/(kg/s), it happened in 18 of 115 runs at 1e-6 and in 2 at 1e-8, mostly where the two differed more than a hundredfold.
+`CheckValve(; medium)` lets fluid pass one way and takes 100 Pa while open. If a one-way valve stops the solver, take the setting for flows that stop under [Solvers and tolerance](#solvers-and-tolerance).
 
-A valve sets the flow at both ends, so put something that sets the pressure on each side. `opening` is a number or an expression. Where it jumps, name the times: `solve(...; tstops = [3.0, 4.0])`. The solver may otherwise step over a valve that opens from 3 to 4 s and never see it. The same holds for every other value that jumps. Heat that jumps can stop the solver where water boils, because the temperature of the wall must then jump too: let it change within a millisecond or more instead. Water that turns to steam inside a valve (`ValveVaporizing`) is not there yet: `LiquidFlow` does not limit its flow.
+A valve sets the flow at both ends, so put something that sets the pressure on each side. `opening` is a number or an expression. Where it jumps, name the times: `solve(...; tstops = [3.0, 4.0])`. The solver may otherwise step over a valve that opens from 3 to 4 s and never see it. The same holds for every other value that jumps, and for a short push on a model at rest, where a `dtmax` helps too. Heat that jumps can stop the solver where water boils, because the temperature of the wall must then jump too: let it change within a millisecond or more instead. Water that turns to steam inside a valve (`ValveVaporizing`) is not there yet: `LiquidFlow` does not limit its flow.
+
+## Bends and other fittings
+
+One component, `Fitting`, with the pressure loss as an option:
+
+```julia
+@named bend = Fitting(medium = water, loss = Bend(diameter = 0.05, angle = π / 2))          # radius 1.5 diameters
+@named nozzle = Fitting(medium = water, loss = Cone(diameter_a = 0.05, diameter_b = 0.03, half_angle = deg2rad(10)))
+@named step = Fitting(medium = water, loss = sudden_change(diameter_a = 0.03, diameter_b = 0.05))
+@named plate = Fitting(medium = water, loss = FixedLoss(orifice_loss(0.36); diameter = 0.05)) # holes of 36 % of the pipe
+@named inlet = Fitting(medium = water, loss = FixedLoss(0.5; K_back = 1.0, diameter = 0.05), dheight = 2.0) # from a vessel, 2 m up
+```
+
+`FixedLoss` takes any coefficient K from a handbook. If you know the loss at one flow instead, a `Valve` with `LiquidFlow(flow_area(; m_flow, dp, rho))` has the same square law as TRANSFORM's `NominalLoss`; at small pressure losses each rounds it in its own way. Like a valve, a fitting sets the flow at both ends.
+
+## Sensors
+
+Most need none: every variable of a model can be read after the run (`sol[sys.tank.T]`, `sol[sys.pump.port_b.p - sys.pump.port_a.p]`) and used in an equation. For the temperature and the other properties of what flows *between* two components, put a sensor there:
+
+```julia
+@named outlet_sensor = FluidSensor(medium = water)   # m_flow, V_flow, p, T, h, rho, and C of a medium with traces
+```
+
+Its value can drive another component, as in `opening = max(0, min(1, (outlet_sensor.T - 300) / 50))`.
 
 ## Pumps
 
@@ -253,7 +277,33 @@ watts = PowerCurve([0.0, 0.01, 0.015], [2.0e3, 3.0e3, 3.3e3]; rho = 996.0)
 @named dosing_pump = MassFlowPump(medium = water, m_flow = 0.2)
 ```
 
-`speed` is a part of the nominal one. Flow, head and power follow it by the affinity laws, down to a pump at rest, which is then a resistance. (Near rest the resistance is rounded, so the laws do not hold exactly: for a `QuadraticHead` below some percent of the nominal flow, for a `HeadCurve` below some percent of the nominal speed.) The curves are fixed when the model is compiled; `speed` and `efficiency` can be changed after. A pump has no volume: put one on each side, or a boundary. An `efficiency` holds while the pump pushes forward. For a running pump whose flow turns back or stops, give a `PowerCurve`. There is no shaft with inertia yet.
+`speed` is a part of the nominal one. Flow, head and power follow it by the affinity laws, down to a pump at rest, which is then a resistance. (Near rest the resistance is rounded, so the laws do not hold exactly: for a `QuadraticHead` below some percent of the nominal flow, for a `HeadCurve` below some percent of the nominal speed.) The curves are fixed when the model is compiled; `speed` and `efficiency` can be changed after. A pump has no volume: put one on each side, or a boundary. An `efficiency` holds while the pump pushes forward. For a running pump whose flow turns back or stops, give a `PowerCurve`.
+
+### A shaft, and a pump that trips
+
+With `speed = Shaft(w_nominal)`, in rad/s, the pump has a port `shaft`. Motors, inertias and gears for it are in ModelingToolkitStandardLibrary, which has most of what `Modelica.Mechanics` has. `FluidInertia` keeps the water moving for a while; without it the flow follows the speed at once.
+
+```julia
+using ModelingToolkitStandardLibrary.Mechanical.Rotational: Inertia, Torque
+@named a = PressureBoundary(medium = water, p = 2.0e5, T = 300.0)
+@named b = PressureBoundary(medium = water, p = 2.5e5, T = 300.0)
+@named line = FluidInertia(medium = water, length = 50.0, area = 0.01, m_flow_start = 9.0, check = true)
+@named friction = Fitting(medium = water, loss = FixedLoss(100.0; area = 0.01))
+@named tripped = Pump(medium = water, head = head, power = watts, speed = Shaft(150.0))
+@named flywheel = Inertia(J = 1.0, phi = 0.0, w = 140.0)
+@named motor = Torque()
+@named trip = System(
+    [
+        connect(a.port, line.port_a), connect(line.port_b, friction.port_a), connect(friction.port_b, tripped.port_a), connect(tripped.port_b, b.port),
+        connect(motor.flange, flywheel.flange_a), connect(flywheel.flange_b, tripped.shaft),
+        motor.tau.u ~ 20 * max(0, min(1, 5 - t)),   # off within a second from 4 s on
+    ], t, [], []; systems = [a, b, line, friction, tripped, flywheel, motor]
+)
+sys_t = mtkcompile(trip)
+sol_t = solve(ODEProblem(sys_t, [], (0.0, 60.0)), FBDF(); reltol = 1.0e-6, abstol = 1.0e-6)
+```
+
+`check = true` in the inertia stands for a check valve in the line. Next to an inertia use this, and not a one-way valve or a pump with `check`: both would set the flow, and in trials every such run stopped. Without a check the water flows back through the slow pump, and then its power is not that of a real one.
 
 ## Many equal pipes
 
@@ -262,6 +312,15 @@ watts = PowerCurve([0.0, 0.01, 0.015], [2.0e3, 3.0e3, 3.3e3]; rho = 996.0)
 ## Solvers and tolerance
 
 Start with `FBDF()` and `reltol = abstol = 1e-6`. Dymola's usual 1e-4 is not enough here: one pipe with a wall was 1.3 K off at 1e-3 and 0.03 K at 1e-4, and took longer than at 1e-6, where it was 0.0002 K off. `Rodas5P()` is more exact for the same tolerance in small models.
+
+**Where a flow stops or turns next to a one-way part**, the run may end with "dt was forced below floating point epsilon". Then let the solver calculate its slopes anew in every step:
+
+```julia
+using OrdinaryDiffEqBDF: NLNewton
+careful = FBDF(nlsolve = NLNewton(always_new = true))
+```
+
+In trials with five one-way valves next to 23 resistances from 3 to 1,000,000 Pa/(kg/s), 20 of 230 runs stopped with `FBDF()` and none with this. Of 360 runs of a `FluidInertia` with a check, 14 stopped and none, and of 150 starts of a pump on a shaft 7 and 1. It takes two to four times as long in a pipe of 10 or 50 volumes, and it is not better everywhere: a sealed pipe that is heated stopped with it and not with `FBDF()`.
 
 Pressure and enthalpy are what the solver integrates, so the mass is only as exact as the tolerance. A closed volume with 9.8 kg of water that was cooled until it began to boil lost 7 g at 1e-6 and 0.03 g at 1e-8. Check the mass where a closed loop starts or stops boiling.
 

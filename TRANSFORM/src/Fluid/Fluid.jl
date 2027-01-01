@@ -2,10 +2,12 @@
 module Fluid
 
 using ModelingToolkit
-using ModelingToolkit: t_nounits as t, D_nounits as D
+using ModelingToolkit: t_nounits as t, D_nounits as D, ImperativeAffect, SymbolicContinuousCallback
+using ModelingToolkit.SciMLBase: set_proposed_dt!, NoInit
 using Symbolics: Symbolics, @register_symbolic
 using ..Math, ..Media, ..Utilities
 using ..Media: plain
+using ModelingToolkitStandardLibrary.Mechanical.Rotational: Flange
 using ..HeatAndMassTransfer: HeatPort, CylinderWall, nusselt_two_region, chen_boiling, konkov_dryout_quality,
     groeneveld_delorme_film, shah_condensation, condensing_wall
 
@@ -19,6 +21,9 @@ include("HeatTransfer/boiling.jl")
 include("Volumes/balances.jl")
 include("Volumes/MixingVolume.jl")
 include("Valves/Valve.jl")
+include("FittingsAndResistances/losses.jl")
+include("FittingsAndResistances/Fitting.jl")
+include("Sensors/FluidSensor.jl")
 include("Machines/Pump.jl")
 include("Pipes/GenericPipe.jl")
 include("Pipes/PipeWithWall.jl")

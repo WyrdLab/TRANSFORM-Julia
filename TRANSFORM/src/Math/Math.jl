@@ -46,6 +46,9 @@ With `b = 0` nothing flows back. In place of `Modelica.Fluid.Utilities.regRoot2`
 It has no kink at 0, for which the solver stopped: it takes the slope of one side to find the flow on the other.
 """
 function signed_root(x, a, b, small)
+    # A search for a start tries pressures at which a liquid of constant compressibility has a density below 0. Its size then, because
+    # from a flow of 0 there the search does not find back. No limit above 0: a pinhole in a wide steam pipe has an `a` of 1e-12
+    a, b = abs(a), abs(b)
     x >= small && return sqrt(a * x)
     b == 0 && x <= 0 && return zero(a * x) # the derivative of sqrt(0) would be NaN
     x <= -small && return -sqrt(b * -x)
