@@ -228,6 +228,19 @@ Where three or more ports meet, ModelingToolkit smooths the mixing below 1e-4 kg
 
 It has the ports `tee.port_1` to `tee.port_3`, which all set the pressure. `heights` tells how high each is, and `heat_port = true` adds a port for heat.
 
+## Valves
+
+One component, `Valve`, with the law of the flow as an option:
+
+```julia
+area = flow_area(m_flow = 1.3, dp = 2.0e5, rho = 950.0)  # from one known point of the open valve; or flow_area_Kv(Kv)
+@named control = Valve(medium = water, flow = LiquidFlow(area), opening = min(1, t / 10), characteristic = equal_percentage)
+@named relief = Valve(medium = water, flow = GasFlow(1.0e-4))               # steam, which expands and may choke
+@named orifice = Valve(medium = water, flow = LinearFlow(1.0e4), check = true)  # 1e4 Pa for each kg/s, one way only
+```
+
+A valve sets the flow at both ends, so put something that sets the pressure on each side. `opening` is a number or an expression. Water that turns to steam inside a valve (`ValveVaporizing`) is not there yet: `LiquidFlow` does not limit its flow.
+
 ## Many equal pipes
 
 `n_parallel = 100`: the ports carry the flow of all hundred, everything inside is one pipe.

@@ -95,7 +95,7 @@ end
         @test sol(time; idxs = sys.tank.p) ≈ left^gamma * 1.0e6 rtol = 1.0e-4
     end
     @test sol(4.0; idxs = sys.tank.p) ≈ sol(2.1; idxs = sys.tank.p) rtol = 1.0e-7 # closed
-    @test sol(1.0; idxs = sys.valve.port_b.C_outflow[1]) ≈ 2.0e-3 rtol = 1.0e-6 # the smoke leaves with the air
+    @test sol(1.0; idxs = sys.valve.port_b.C_smoke) ≈ 2.0e-3 rtol = 1.0e-6 # the smoke leaves with the air
 end
 
 @testset "sizes and characteristics" begin

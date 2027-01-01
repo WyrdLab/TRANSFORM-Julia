@@ -101,14 +101,14 @@ With the default opening it is a fixed resistance. TRANSFORM: `ValveLinear`, `Va
     return System(eqs, t, [q.variables; m_flow], q.parameters; name, systems = [port_a, port_b, flow])
 end
 
-"What flows in at one port leaves unchanged at the other."
-function passes_through(port_a, port_b, medium)
-    n = length(trace_sizes(medium))
-    return Equation[
+"What flows in at one port leaves at the other, with `dh` J/kg more."
+function passes_through(port_a, port_b, medium; dh = 0)
+    traces_a, traces_b = outflow_traces(port_a, medium), outflow_traces(port_b, medium)
+    return [
         port_a.m_flow + port_b.m_flow ~ 0
-        port_a.h_outflow ~ instream(port_b.h_outflow)
-        port_b.h_outflow ~ instream(port_a.h_outflow)
-        Equation[port_a.C_outflow[k] ~ instream(port_b.C_outflow[k]) for k in 1:n]
-        Equation[port_b.C_outflow[k] ~ instream(port_a.C_outflow[k]) for k in 1:n]
+        port_a.h_outflow ~ instream(port_b.h_outflow) + dh
+        port_b.h_outflow ~ instream(port_a.h_outflow) + dh
+        Equation[a ~ instream(b) for (a, b) in zip(traces_a, traces_b)]
+        Equation[b ~ instream(a) for (a, b) in zip(traces_a, traces_b)]
     ]
 end
