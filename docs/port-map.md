@@ -2,7 +2,7 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 49 ported, 26 replaced, 83 left out, 1129 not yet.
+1287 classes: 53 ported, 27 replaced, 83 left out, 1124 not yet.
 
 Materials ported: `Media.Solids.SS316` as `SS316`; trace substances as `WithTraces`; water of the Modelica Standard Library as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
@@ -294,7 +294,7 @@ To be recorded when a license is free:
 | `FittingsAndResistances.MassTranportCoefficient` | not yet |
 | `FittingsAndResistances.MinorLossEstimate` | not yet |
 | `FittingsAndResistances.MiterBend` | not yet |
-| `FittingsAndResistances.MultiPort` | not yet |
+| `FittingsAndResistances.MultiPort` | replaced by `connect`, which joins any number of ports |
 | `FittingsAndResistances.NominalLoss` | not yet |
 | `FittingsAndResistances.Orifice` | not yet |
 | `FittingsAndResistances.PerforatedPlate` | not yet |
@@ -304,7 +304,7 @@ To be recorded when a license is free:
 | `FittingsAndResistances.SmoothAdaptor` | not yet |
 | `FittingsAndResistances.SpacerGrid` | not yet |
 | `FittingsAndResistances.SpecifiedResistance` | not yet |
-| `FittingsAndResistances.TeeJunctionVolume` | not yet |
+| `FittingsAndResistances.TeeJunctionVolume` | ported as `MixingVolume` with three ports |
 | `FittingsAndResistances.TeeJunctionVolumeLoss` | not yet |
 | `FittingsAndResistances.TeeJunctionVolume_withResistances` | not yet |
 | `FittingsAndResistances.BaseClasses.PartialResistance` | not yet |
@@ -549,15 +549,15 @@ To be recorded when a license is free:
 | `Volumes.ExpansionTank` | not yet |
 | `Volumes.ExpansionTank_1Port` | not yet |
 | `Volumes.IdealCondenser` | not yet |
-| `Volumes.MixingVolume` | not yet |
+| `Volumes.MixingVolume` | ported as `MixingVolume` |
 | `Volumes.MoistureSeparator` | not yet |
 | `Volumes.Pressurizer` | not yet |
 | `Volumes.Pressurizer_Simple` | not yet |
 | `Volumes.Pressurizer_withWall` | not yet |
 | `Volumes.Separator` | not yet |
 | `Volumes.Separator_2phaseOnly` | not yet |
-| `Volumes.SimpleVolume` | not yet |
-| `Volumes.SimpleVolume_1Port` | not yet |
+| `Volumes.SimpleVolume` | ported as `MixingVolume` with two ports |
+| `Volumes.SimpleVolume_1Port` | ported as `MixingVolume` with one port |
 | `Volumes.Tank` | not yet |
 | `Volumes.Thermocline` | not yet |
 | `Volumes.BaseClasses.Icon_TwoVolume` | not yet |

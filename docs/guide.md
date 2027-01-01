@@ -220,7 +220,13 @@ As in TRANSFORM, an end of a pipe either sets the pressure (a volume is there) o
 
 Two volumes directly joined also run: ModelingToolkit removes one state. It then warns that there are more start values than states ("initialization system is overdetermined"), and the two start pressures must agree. Two resistances directly joined give an algebraic equation that is solved in every step.
 
-Where three or more ports meet, ModelingToolkit smooths the mixing below 1e-4 kg/s, and the mixture is then wrong: 0.01 and 0.03 g/s at 100 and 200 kJ/kg gave 152 instead of 175. Put a volume at a joint whose flows may be that small or stop.
+Where three or more ports meet, ModelingToolkit smooths the mixing below 1e-4 kg/s, and the mixture is then wrong: 0.01 and 0.03 g/s at 100 and 200 kJ/kg gave 152 instead of 175. Put a volume at a joint whose flows may be that small or stop:
+
+```julia
+@named tee = MixingVolume(medium = water, V = 0.001, n = 3, start = FixedStart(p = 1.0e5, T = 300.0))
+```
+
+It has the ports `tee.port_1` to `tee.port_3`, which all set the pressure. `heights` tells how high each is, and `heat_port = true` adds a port for heat.
 
 ## Many equal pipes
 

@@ -8,7 +8,6 @@ water = Water()
         @named a = MassFlowSource(; medium, m_flow = scale, h = 1.0e5, C = 1.0e-3)
         @named b = MassFlowSource(; medium, m_flow = 3scale, h = 2.0e5, C = 2.0e-3)
         @named volume = MixingVolume(; medium, V = 0.01scale, n = 3, start = FixedStart(p = 1.0e5, h = 3.0e5, C = 5.0e-3))
-        @named pipe = GenericPipe(; medium, geometry = StraightPipe(diameter = 0.02, length = 1.0), pressure_at_a = false, pressure_at_b = true, start = FixedStart(p = 1.0e5, h = 3.0e5))
         @named out = MassFlowSource(; medium, m_flow = -4scale, h = 1.0e5)
         eqs = [connect(a.port, volume.port_1), connect(b.port, volume.port_2), connect(volume.port_3, out.port)]
         @named m = System(eqs, t, [], []; systems = [a, b, volume, out])
@@ -55,4 +54,13 @@ end
     @test all(isapprox.(sol[sys.volume.port_1.p] .- sol[sys.volume.port_2.p], sol[sys.volume.rho] * 9.80665 * 4; rtol = 1.0e-9))
     @test minimum(sol[sys.volume.port_1.m_flow]) < -1 < 1 < maximum(sol[sys.volume.port_1.m_flow])
     @test maximum(sol[sys.volume.T]) > 300.5 # warm water came back
+end
+
+@testset "lifting the fluid takes energy, by hand" begin
+    @named a = MassFlowSource(; medium = water, m_flow = 1.0, h = 1.0e5)
+    @named volume = MixingVolume(; medium = water, V = 0.001, heights = [-50, 50], start = FixedStart(p = 2.0e6, h = 1.0e5))
+    @named out = MassFlowSource(; medium = water, m_flow = -1.0, h = 1.0e5)
+    @named m = System([connect(a.port, volume.port_1), connect(volume.port_2, out.port)], t, [], []; systems = [a, volume, out])
+    sys, sol = simulate(m, 60.0)
+    @test final(sol, sys.volume.h) ≈ 1.0e5 - 9.80665 * 100 atol = 1
 end
