@@ -104,6 +104,32 @@ To search from somewhere else, make a new `ODEProblem` from the same `sys`, with
 )
 ```
 
+## Water that boils
+
+`Water()` is liquid, boiling water or steam, whichever its pressure and enthalpy say. Nothing in the pipe has to be switched. Here steam condenses to water in a cooled pipe:
+
+```julia
+@named condenser = GenericPipe(
+    medium = water, geometry = StraightPipe(diameter = 0.02, length = 12.0), n = n,
+    heat_transfer = ConstantCoefficient(3000.0), start = FixedStart(p = 1.0e6, T = 500.0)
+)
+@named steam = MassFlowSource(medium = water, m_flow = 0.05, T = 500.0)
+@named vessel = PressureBoundary(medium = water, p = 1.0e6, T = 500.0)
+@named cooling = FixedTemperature(T = 380.0, n = n)
+@named condensing = System(
+    [connect(steam.port, condenser.port_a), connect(condenser.port_b, vessel.port), connect(cooling.port, condenser.heat_port)],
+    t, [], []; systems = [condenser, steam, vessel, cooling]
+)
+sys_c = mtkcompile(condensing)
+sol_c = solve(ODEProblem(sys_c, [], (0.0, 200.0)), FBDF(); reltol = 1.0e-6, abstol = 1.0e-6)
+sol_c[sys_c.condenser.T[1]][end]              # steam and water together at 10 bar: 453 K
+```
+
+- To start or feed it as boiling water, give the enthalpy `h` in place of `T`.
+- Take a `ConstantCoefficient` for now: `TwoRegionNusselt` has no value for boiling water, and the run stops.
+- With hardly any flow (a pressure loss of a few Pa), set `friction = WallFriction(properties = :mean)` and a tolerance of 1e-8. At 1e-6 the error allowed in a pressure of 10 bar is already 1 Pa, and a third of such runs got stuck.
+- Prefer a `FixedStart` and let the run settle. In a tall boiling pipe a `SteadyStart` did not find its state from half of the guesses tried. It then says so and stops.
+
 ## Swap a correlation, or write one
 
 ```julia

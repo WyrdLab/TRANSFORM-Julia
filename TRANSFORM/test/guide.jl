@@ -13,6 +13,11 @@ end
 heat = sol[sys.pipe.pipe.Q_flow[1]][end]
 @test heat > 0
 @test heat ≈ -sol[sys.pipe.wall.Q_flow_r[1, 1]][end] # outward there
+# The steam has become water at the temperature of the wall
+@test SciMLBase.successful_retcode(sol_c)
+@test final(sol_c, sys_c.condenser.T[1]) ≈ saturation_temperature(final(sol_c, sys_c.condenser.p[1]))
+@test 380 < final(sol_c, sys_c.condenser.T[n]) < 450
+@test final(sol_c, sys_c.condenser.m_flow[n + 1]) ≈ 0.05 rtol = 1.0e-3
 # A thicker wall with a cooler outside gives the water less heat
 @test final(sol_thicker, sys.pipe.pipe.T[n]) < final(sol, sys.pipe.pipe.T[n])
 

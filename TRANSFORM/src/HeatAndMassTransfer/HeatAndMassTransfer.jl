@@ -8,6 +8,7 @@ using ..Math, ..Media, ..Utilities
 
 include("interfaces.jl")
 include("boundary_conditions.jl")
+include("Volumes/HeatCapacitor.jl")
 include("Correlations/internal_flow.jl")
 include("DiscretizedModels/CylinderWall.jl")
 

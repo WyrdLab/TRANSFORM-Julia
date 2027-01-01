@@ -125,7 +125,13 @@ function saturation_pressure(T)
     return 1.0e6 * (2C / (-B + sqrt(B^2 - 4A * C)))^4
 end
 
-in_region1(p, T) = 273.15 <= T <= 623.15 && p <= 100.0e6 && p >= saturation_pressure(T)
-# For a temperature found from the enthalpy: with a margin for its rounding, so that saturated water and water at the
-# edges go both ways
-near_region1(p, T) = 273.15 - 1.0e-4 <= T <= 623.15 + 1.0e-4 && p <= 100.0e6 && p >= saturation_pressure(T) * (1 - 1.0e-5)
+"Saturation temperature of water in K, IAPWS-IF97 region 4: the inverse of [`saturation_pressure`](@ref)."
+function saturation_temperature(p)
+    n = REGION4
+    b = (p / 1.0e6)^(1 // 4)
+    E = b^2 + n[3] * b + n[6]
+    F = n[1] * b^2 + n[4] * b + n[7]
+    G = n[2] * b^2 + n[5] * b + n[8]
+    d = 2G / (-F - sqrt(F^2 - 4E * G))
+    return (n[10] + d - sqrt((n[10] + d)^2 - 4 * (n[9] + n[10] * d))) / 2
+end

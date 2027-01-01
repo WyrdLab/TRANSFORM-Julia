@@ -19,7 +19,8 @@ heat_transfer_coefficient(::ConstantCoefficient, parameters, f) = parameters.alp
     TwoRegionNusselt(; Nu_laminar = 4.36)
 
 `Nu_laminar` in laminar flow, Dittus-Boelter in turbulent flow. With the exponent 0.4 for a fluid that is heated, in both
-directions, as in TRANSFORM: for water that is cooled (Pr = 7) this is about 20 % too high.
+directions, as in TRANSFORM: for water that is cooled (Pr = 7) this is about 20 % too high. Not for a boiling fluid, which has
+no Prandtl number: the run stops there.
 """
 Base.@kwdef struct TwoRegionNusselt <: AbstractHeatTransfer
     Nu_laminar::Float64 = 4.36
