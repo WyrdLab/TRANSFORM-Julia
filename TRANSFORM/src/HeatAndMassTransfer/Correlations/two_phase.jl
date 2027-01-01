@@ -4,8 +4,8 @@ export chen_boiling, konkov_dryout_quality, groeneveld_delorme_film, shah_conden
 
 "The change of TRANSFORM's `Math.spliceSigmoid`, from `neg` at `x < 0` to `pos` at `x > 0`, without its cut at 1e-9 of the way."
 splice_sigmoid(pos, neg, x) = neg + (pos - neg) / (1 + exp(-100x))
-# Dittus-Boelter, and a straight line below Re = 1: at 0 the slope of `Re^0.8` is infinite, which the solver cannot use
-turbulent(Re, Pr) = nusselt_dittus_boelter(max(1, Re), Pr) * min(1, Re)
+# Dittus-Boelter, and a straight line below Re = 0.001: at 0 the slope of `Re^0.8` is infinite, which the solver cannot use
+turbulent(Re, Pr) = nusselt_dittus_boelter(max(1.0e-3, Re), Pr) * min(1, Re / 1.0e-3)
 
 """
     chen_boiling(sat, D, G, x, dT, dp)

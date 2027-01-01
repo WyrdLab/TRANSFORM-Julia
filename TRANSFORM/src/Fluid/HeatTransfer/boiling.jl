@@ -33,6 +33,7 @@ end
 @noinline function boiling_tube_coefficient(medium, numbers)
     p, h, G, D, T_wall, p_first, h_first, p_last, h_last, Nu_laminar, q_dryout, dx = numbers
     sat = saturation_state(medium, p)
+    0.001 <= plain(dx) <= 0.5 || return oftype(h, NaN) # so that the run stops
     one_phase(mu, cp, lambda) = lambda / D * nusselt_two_region(G * D / mu, mu * cp / lambda, Nu_laminar)
     laminar(lambda) = lambda / D * Nu_laminar
     bulk = fluid_state(medium, p, h)
@@ -56,7 +57,7 @@ end
     warm = if xs - dry_from <= -dx
         wet
     else
-        entered_wet = splice_tanh(1, 0, 0.95 - min(end_quality(medium, p_first, h_first), end_quality(medium, p_last, h_last)), 0.05)
+        entered_wet = splice_tanh(1, 0, 0.95 - min(end_quality(medium, p_first, h_first, sat), end_quality(medium, p_last, h_last, sat)), 0.05)
         drops = entered_wet * splice_tanh(1, 0, T_wall - bulk.T + 1, 1)
         center, width = 0.95 + 0.15drops, 0.05 + 0.05drops
         film = x - center < width ? max(groeneveld_delorme_film(medium, sat, p, D, G, xs, T_wall), laminar(lambda_steam)) : steam
@@ -69,8 +70,9 @@ end
     return condensing_wall(warm, film, steam, bulk.T, sat.T, T_wall, p_reduced)
 end
 quality(sat, h) = (h - sat.h_l) / (sat.h_v - sat.h_l)
-function end_quality(medium, p, h)
+# At its own pressure, or where the fluid does not boil there, at that of `sat`
+function end_quality(medium, p, h, sat)
     x = quality(saturation_state(medium, p), h)
-    return isnan(x) ? one(x) : x # no boiling line, so no drops
+    return isnan(x) ? quality(sat, h) : x
 end
 @register_symbolic boiling_tube_coefficient(m::AbstractMedium, numbers::AbstractVector)

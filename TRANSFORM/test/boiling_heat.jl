@@ -114,6 +114,7 @@ end
     after(ends) = coefficient(p, h, 1000, 0.012, 800.0; ends)
     @test after((wet, dry)) == after((dry, wet)) == after((wet, wet)) < 0.8 * after((dry, dry))
     @test after(((15.0e6, 2.62e6), dry)) == after((dry, dry)) # 2.62 MJ/kg is dry at 15 MPa, but not at 7 MPa
+    @test after(((16.6e6, 1.0e6), dry)) == after((wet, dry)) # liquid where nothing boils
     # Without flow only nucleate boiling is left, by hand from Forster and Zuber, or else conduction
     w = saturation_state(Water(), 1.0e5)
     dp = saturation_pressure(w.T + 1) - 1.0e5
@@ -124,6 +125,10 @@ end
     # A wider change to the dry wall lowers the coefficient before dryout
     @test coefficient(p, mixture(s, 0.5), 1000, 0.012, 600.0; dx_dryout = 0.3) < 0.9 * coefficient(p, mixture(s, 0.5), 1000, 0.012, 600.0)
     @test_throws ArgumentError BoilingTube(dx_dryout = 0)
+    @test isnan(coefficient(p, h, 1000, 0.012, 600.0; dx_dryout = 1))
+    # Slow flow, Re = 0.25: the value of TRANSFORM's equations
+    w = saturation_state(Water(), 1.0e3)
+    @test coefficient(1.0e3, mixture(w, 0.7), 0.1, 0.012, w.T + 1) ≈ 256.61 rtol = 1.0e-4
     # Liquid, boiling, dried out and steam follow without a jump, and there is always a number. Each steep place is halved until
     # only a jump would be left.
     function jump(f, a, b)
