@@ -35,7 +35,7 @@ V_flow = at(999.0, sys.pump.V_flow)
 @test at(999.0, sys.top.T - sys.bottom.T) ≈ 2.0e5 / at(999.0, sys.pump.m_flow) / 4340 rtol = 0.02 # cp at 440 K
 # At rest: the cooler is cold, the heater stays hot, and the boron is where it was
 @test abs(final(sol, sys.pump.m_flow)) < 1.0e-6
-@test final(sol, sys.pump.W) == 0
+@test final(sol, sys.pump.W) < 1.0e-12 # W; not always exactly 0, by rounding
 @test final(sol, sys.cooler.T[2]) ≈ 350 atol = 0.01
 @test final(sol, sys.heater.T[n]) > 440
 @test all(isapprox.(sol[sys.top.C[1]], 1.0e-3; rtol = 1.0e-5))

@@ -115,7 +115,7 @@ TRANSFORM: `Fluid.Machines.Pump` and `Pump_Controlled` with `controlType = "RPM"
 - `power`: in its place a [`PowerCurve`](@ref), for any flow. All the power heats the fluid. Below a hundredth of the `V_flow` of the parabola or of the largest
   flow of the curve, part of it is lost, because the fluid would become infinitely hot without flow. Where that matters, give the lost part as heat to a
   `MixingVolume` behind the pump.
-- `check`: whether nothing may flow back. This takes 0.005 % of the head without flow, or of the largest one in a curve, and at least of 1 m.
+- `check`: whether nothing may flow back. This takes 0.005 % of the head without flow; of a `HeadCurve`, of the largest head in size, or of 1 m if that is more.
 - The density is that of the fluid that would enter at `port_a`, also when the flow turns back, as in `Pump_Controlled`.
 - `n_parallel`: number of equal pumps. The ports carry the flow of all, `m_flow` and `W` are of one.
 """

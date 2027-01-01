@@ -320,7 +320,7 @@ using OrdinaryDiffEqBDF: NLNewton
 careful = FBDF(nlsolve = NLNewton(always_new = true))
 ```
 
-In trials with five one-way valves next to 23 resistances from 3 to 1,000,000 Pa/(kg/s), 20 of 230 runs stopped with `FBDF()` and none with this. Of 360 runs of a `FluidInertia` with a check, 14 stopped and none, and of 150 starts of a pump on a shaft 10 and 4. It takes two to four times as long in a pipe of 10 or 50 volumes, and it is not better everywhere: a sealed pipe that is heated stopped with it and not with `FBDF()`.
+In trials with five one-way valves next to 23 resistances from 3 to 1,000,000 Pa/(kg/s), 20 of 230 runs stopped with `FBDF()` and none with this. Of 360 runs of a `FluidInertia` with a check, 14 stopped and none, and of 150 starts of a pump on a shaft 7 and 1. It takes two to four times as long in a pipe of 10 or 50 volumes, and it is not better everywhere: a sealed pipe that is heated stopped with it and not with `FBDF()`.
 
 Pressure and enthalpy are what the solver integrates, so the mass is only as exact as the tolerance. A closed volume with 9.8 kg of water that was cooled until it began to boil lost 7 g at 1e-6 and 0.03 g at 1e-8. Check the mass where a closed loop starts or stops boiling.
 
