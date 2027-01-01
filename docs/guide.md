@@ -127,7 +127,7 @@ sol_c[sys_c.condenser.T[1]][end]              # steam and water together at 10 b
 
 - To start or feed it as boiling water, give the enthalpy `h` in place of `T`.
 - Take a `ConstantCoefficient` for now: `TwoRegionNusselt` has no value for boiling water, and the run stops.
-- With hardly any flow (a pressure loss of a few Pa), set `friction = WallFriction(properties = :mean)` and a tolerance of 1e-8. At 1e-6 the error allowed in a pressure of 10 bar is already 1 Pa, and a third of such runs got stuck.
+- With hardly any flow (a pressure loss of a few Pa), set `friction = WallFriction(properties = :mean)` and a tolerance of 1e-8. At 1e-6 the error allowed in a pressure of 10 bar is already 1 Pa, and a quarter of such runs got stuck.
 - Prefer a `FixedStart` and let the run settle. In a tall boiling pipe a `SteadyStart` did not find its state from half of the guesses tried. It then says so and stops.
 
 ## Swap a correlation, or write one

@@ -1,7 +1,7 @@
 # Water against the check values that IAPWS prints in its releases, and against finite differences
 include("setup.jl")
 using TRANSFORM.Media: ForwardDiff
-using TRANSFORM.Media: region1_pT, region2_pT, region2_T_ph, boundary23_pressure, P_BOIL_MAX, water_viscosity, water_conductivity
+using TRANSFORM.Media: region1_pT, region2_pT, region2_T_ph, boundary23_pressure, boundary23_temperature, P_BOIL_MAX, water_viscosity, water_conductivity
 
 @testset "IAPWS-IF97, liquid: tables 5 and 35" begin
     for (p, T, v, h, cp) in (
@@ -40,6 +40,7 @@ end
         @test saturation_temperature(p) ≈ T rtol = 1.0e-8
     end
     @test boundary23_pressure(623.15) ≈ 0.165291643e8 rtol = 1.0e-8
+    @test boundary23_temperature(0.165291643e8) ≈ 623.15 rtol = 1.0e-8
 end
 
 @testset "IAPWS viscosity R12-08 table 4, conductivity R15-11 table 4" begin
@@ -83,10 +84,26 @@ end
     for (p, T) in ((20.0e6, 623.15), (100.0e6, 623.15), (1.0e5, 273.15), (saturation_pressure(500.0), 500.0), (saturation_pressure(373.0), 373.0), (1.0e5, 1073.15), (30.0e6, 1073.15), (P_BOIL_MAX + 0.1, 623.15))
         @test temperature(Water(), p, enthalpy(Water(), p, T)) ≈ T atol = 1.0e-6
     end
-    for T in 623.5:0.37:863.0
+    for T in [623.15000000001; 623.5:0.37:863.0]
         p = boundary23_pressure(T)
         @test temperature(Water(), p, enthalpy(Water(), p, T)) ≈ T atol = 1.0e-6
     end
+end
+
+@testset "close to the boiling line" begin
+    for p in exp10.(range(log10(700), log10(P_BOIL_MAX), 300))
+        T = saturation_temperature(p)
+        l, v = region1_pT(p, T).h, region2_pT(p, T).h
+        boils(h) = isnan(fluid_state(Water(), p, h).cp)
+        @test !boils(l - 1.0e-4) && boils(l + 1.0e-4) && boils(v - 1.0e-4) && !boils(v + 1.0e-4)
+    end
+    for T in 280.0:1.7:623.0
+        p = saturation_pressure(T)
+        h = enthalpy(Water(), p, T)
+        @test enthalpy(Water(), p, temperature(Water(), p, h)) ≈ h
+        @test saturation_temperature(p) ≈ T
+    end
+    @test saturation_temperature(saturation_pressure(647.096)) ≈ 647.096
 end
 
 @testset "derivatives and whole numbers take the same formula" begin
@@ -97,6 +114,10 @@ end
         @test ForwardDiff.partials(fluid_state(Water(), dual(p), h).rho, 1) ≈ s.rho_p rtol = 1.0e-6
     end
     @test ForwardDiff.value(enthalpy(Water(), saturation_pressure(500.0), dual(500.0))) == enthalpy(Water(), saturation_pressure(500.0), 500.0)
+    for slope in (-1.0, 1.0) # where two backward equations of steam meet
+        p, h = 4.0e6, 3.5e6
+        @test ForwardDiff.value(fluid_state(Water(), ForwardDiff.Dual(p, slope), h).T) == temperature(Water(), p, h)
+    end
     for h in (1_000_000, 2_000_000, 3_000_000)
         @test fluid_state(Water(), Int32(7_000_000), Int32(h)) ≈ fluid_state(Water(), 7.0e6, float(h)) nans = true
     end
@@ -105,14 +126,15 @@ end
 @testset "outside the range there is no number" begin
     @test isnan(temperature(Water(), 1.0e5, -1.0e4)) # ice
     @test isnan(temperature(Water(), 500.0, 1.0e6)) # ice and steam
-    @test isnan(temperature(Water(), 1.0e5, enthalpy(Water(), 1.0e5, 1073.15) + 0.1))
-    @test isnan(temperature(Water(), 1.0e5, enthalpy(Water(), 1.0e5, 273.15) - 0.1))
+    @test isnan(temperature(Water(), 1.0e5, enthalpy(Water(), 1.0e5, 1073.15) + 0.001))
+    @test isnan(temperature(Water(), 1.0e5, enthalpy(Water(), 1.0e5, 273.15) - 0.001))
     @test isnan(saturation_temperature(30.0e6)) && isnan(saturation_temperature(500.0))
     @test isnan(saturation_pressure(700.0)) && isnan(saturation_pressure(270.0))
     @test isnan(enthalpy(Water(), 1.0e5, 1100.0))
     @test isnan(enthalpy(Water(), 100.00005e6, 300.0))
     @test all(isnan(temperature(Water(), 220.0e5, h)) for h in 1.75e6:1.0e4:2.5e6) # around the critical point
     @test isnan(enthalpy(Water(), 220.0e5, 640.0))
+    @test isnan(enthalpy(Water(), 90139685, 846)) # by 0.1 Pa
     @test_throws ArgumentError LinearLiquid(kappa_T = 0.0)
     @test_throws ArgumentError LinearLiquid(rho_ref = 1000.0, cp = 4000.0, kappa_T = 1.0e-10, beta_T = 4.0e-4)
 end

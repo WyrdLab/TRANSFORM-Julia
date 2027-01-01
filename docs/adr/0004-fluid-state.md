@@ -15,9 +15,9 @@ The derivatives of the density jump at the boiling line. That is left as it is. 
 | Flow | Friction | Tolerance | Runs that finish |
 |:--|:--|--:|--:|
 | 200 kg/(m² s) | upstream | 1e-6 | 50 |
-| 3 kg/(m² s) | upstream | 1e-6 | 33 |
-| 3 kg/(m² s) | mean | 1e-6 | 36 |
-| 3 kg/(m² s) | upstream | 1e-8 | 39 |
+| 3 kg/(m² s) | upstream | 1e-6 | 36 |
+| 3 kg/(m² s) | mean | 1e-6 | 38 |
+| 3 kg/(m² s) | upstream | 1e-8 | 41 |
 | 3 kg/(m² s) | mean | 1e-8 | 50 |
 
 With so little flow the pressure loss is below 1 Pa, less than the error that 1e-6 allows in the pressure, and the cooling pipe sucks steam back in. The solver then jumps between two flows that both fit its tolerance. Hence `WallFriction(properties = :mean)` and the advice in the guide.

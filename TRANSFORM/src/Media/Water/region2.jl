@@ -198,9 +198,9 @@ function region2_T_ph(p, h)
     P = p / 1.0e6
     e = h / 2.0e6
     k = h / 1.0e3
-    T = if P <= 4
+    T = if plain(P) <= 4
         backward(REGION2A_T_PH, P, e - 2.1)
-    elseif P <= 905.84278514723 - 0.67955786399241 * k + 1.2809002730136e-4 * k^2
+    elseif plain(P - (905.84278514723 - 0.67955786399241 * k + 1.2809002730136e-4 * k^2)) <= 0
         backward(REGION2B_T_PH, P - 2, e - 2.6)
     else
         backward(REGION2C_T_PH, P + 25, e - 1.8)
@@ -212,5 +212,6 @@ function region2_T_ph(p, h)
     return T
 end
 
-"The pressure in Pa that separates steam (region 2) from the region around the critical point (region 3), from 623.15 K up."
+# The border between steam (region 2) and the region around the critical point (region 3), from 623.15 K to 863.15 K
 boundary23_pressure(T) = 1.0e6 * (348.05185628969 - 1.1671859879975 * T + 1.0192970039326e-3 * T^2)
+boundary23_temperature(p) = 572.54459862746 + sqrt((p / 1.0e6 - 13.91883977887) / 1.0192970039326e-3)
