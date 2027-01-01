@@ -54,7 +54,8 @@ const COMPRESSIBILITY_REF = (
 
 """
 What the conductivity of water has more near the critical point, in W/(m·K), for the state `s` of `region1_pT` or `region2_pT`.
-For boiling steam 3 % of the whole at 7 MPa and 22 % at 16 MPa.
+For boiling steam 3 % of the whole at 7 MPa and 22 % at 16 MPa. Where two of the five ranges meet, the release itself makes the
+conductivity jump by up to 0.03 %.
 """
 function critical_conductivity(T, s)
     Tr, d = T / 647.096, 1 / (322.0 * s.v)

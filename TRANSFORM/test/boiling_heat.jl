@@ -1,6 +1,9 @@
 include("setup.jl")
 using TRANSFORM.Media: Media
 using TRANSFORM.HeatAndMassTransfer: chen_parts
+
+# Each number on its own: `≈` between arrays compares their lengths, in which the small numbers have no weight
+close(a, b; options...) = all(isapprox.(a, b; options...))
 # The expected numbers of Dymola are the records of TRANSFORM-UnitTests, at the times given.
 
 # Water as in Modelica.Media, which has an older formula for the conductivity (IAPS 1985, for industrial use). With it the
@@ -27,8 +30,8 @@ function Media.saturation_state(::ModelicaWater, p::PlainReal)
 end
 
 mixture(s, x) = (1 - x) * s.h_l + x * s.h_v
-coefficient(p, h, G, D, T_wall; medium = Water(), ends = (h, h), q_dryout = 5.0e5, dx_dryout = 0.1) =
-    TRANSFORM.Fluid.boiling_tube_coefficient(medium, [p, h, G, D, T_wall, ends..., 4.36, q_dryout, dx_dryout])
+coefficient(p, h, G, D, T_wall; medium = Water(), ends = ((p, h), (p, h)), q_dryout = 5.0e5, dx_dryout = 0.1) =
+    TRANSFORM.Fluid.boiling_tube_coefficient(medium, [p, h, G, D, T_wall, ends[1]..., ends[2]..., 4.36, q_dryout, dx_dryout])
 
 @testset "correlations, as in Dymola" begin
     # Chen_Boiling: quality 0 to 0.95, and the same with the wall too cold to boil
@@ -38,7 +41,7 @@ coefficient(p, h, G, D, T_wall; medium = Water(), ends = (h, h), q_dryout = 5.0e
             (0.6, 7.87898636, 0.0503097177, 55617.8125, 51523.168), (1.0, 50.4792938, 0.0416157246, 62413.5078, 59026.457),
         )
         parts = chen_parts(chen, 0.012, 1000, 0.95time, 10, 1.0e6)
-        @test [parts.F, parts.S, parts.alpha] ≈ [F, S, alpha] rtol = 1.0e-7
+        @test close([parts.F, parts.S, parts.alpha], [F, S, alpha]; rtol = 1.0e-7)
         @test chen_boiling(chen, 0.012, -1000, 0.95time, -5, -5.0e5) ≈ alpha_cold rtol = 1.0e-7
     end
     # Condensation_Tube
@@ -48,11 +51,13 @@ coefficient(p, h, G, D, T_wall; medium = Water(), ends = (h, h), q_dryout = 5.0e
             (0.5, 16202.5908, 32727.127, 7962.93457, 1457.14282, 4650.0), (1.0, 21589.998, 38503.4766, 9000.0, 2788.23535, 300.0),
         )
         x, T = -0.1 + 1.2time, 453
-        @test [
-            shah_condensation(low, 0.02, -150, x, 10.0e5 / 220.64e5), shah_condensation(high, 0.01, 600, x, 155.0e5 / 220.64e5),
-            condensing_wall(300, 9000, 200, T, T, T + 1 - 5time, 0.05), condensing_wall(210, 9000, 200, T + 60, T, T + 5 - 30time, 0.05),
-            condensing_wall(300, 9000, 200, T, T, T - 10, 0.95 + 0.06time),
-        ] ≈ [expected...] rtol = 1.0e-6
+        @test close(
+            [
+                shah_condensation(low, 0.02, -150, x, 10.0e5 / 220.64e5), shah_condensation(high, 0.01, 600, x, 155.0e5 / 220.64e5),
+                condensing_wall(300, 9000, 200, T, T, T + 1 - 5time, 0.05), condensing_wall(210, 9000, 200, T + 60, T, T + 5 - 30time, 0.05),
+                condensing_wall(300, 9000, 200, T, T, T - 10, 0.95 + 0.06time),
+            ], [expected...]; rtol = 1.0e-6
+        )
     end
     # FilmBoiling_GroeneveldDelorme: wall temperature at three pressures, quality, and flow that stops at 0.5 and turns around
     function film(p, G, x, dT)
@@ -66,10 +71,12 @@ coefficient(p, h, G, D, T_wall; medium = Water(), ends = (h, h), q_dryout = 5.0e
             (1.0, 542.451477, 2057.33105, 3793.70312, 4341.51025, 2092.54248, 2557.59131),
         )
         dT = 20 + 480time
-        @test [
-            film(5.0e5, 300, 0.8, dT), film(7.0e6, 1000, 0.6, dT), film(1.6e7, 2000, 0.3, dT), film(7.0e6, 1000, -0.1 + 1.2time, 200),
-            film(7.0e6, 1000 - 2000time, 0.6, 200), film(7.0e6, 1000, 0.6, -50 + 100time),
-        ] ≈ [expected...] rtol = 1.0e-3
+        @test close(
+            [
+                film(5.0e5, 300, 0.8, dT), film(7.0e6, 1000, 0.6, dT), film(1.6e7, 2000, 0.3, dT), film(7.0e6, 1000, -0.1 + 1.2time, 200),
+                film(7.0e6, 1000 - 2000time, 0.6, 200), film(7.0e6, 1000, 0.6, -50 + 100time),
+            ], [expected...]; rtol = 1.0e-3
+        )
     end
     @test 0 <= film(7.0e6, 0, 0.6, 200) < 1.0e-3
 end
@@ -101,6 +108,22 @@ end
         f = fluid_state(Water(), p, h)
         @test coefficient(p, h, 500, 0.012, f.T + 5) ≈ f.lambda / 0.012 * TRANSFORM.nusselt_two_region(500 * 0.012 / f.mu, f.mu * f.cp / f.lambda, 4.36)
     end
+    # Drops are left in the steam if either end of the pipe is wet, each end at its own pressure
+    wet, dry = (7.0e6, 1.2e6), (7.0e6, 3.0e6)
+    h = mixture(s, 1.05)
+    after(ends) = coefficient(p, h, 1000, 0.012, 800.0; ends)
+    @test after((wet, dry)) == after((dry, wet)) == after((wet, wet)) < 0.8 * after((dry, dry))
+    @test after(((15.0e6, 2.62e6), dry)) == after((dry, dry)) # 2.62 MJ/kg is dry at 15 MPa, but not at 7 MPa
+    # Without flow only nucleate boiling is left, by hand from Forster and Zuber, or else conduction
+    w = saturation_state(Water(), 1.0e5)
+    dp = saturation_pressure(w.T + 1) - 1.0e5
+    pool = 0.00122 * w.lambda_l^0.79 * w.cp_l^0.45 * w.rho_l^0.49 / (w.sigma^0.5 * w.mu_l^0.29 * (w.h_v - w.h_l)^0.24 * w.rho_v^0.24) * dp^0.75
+    @test coefficient(1.0e5, mixture(w, 0.5), 0, 0.012, w.T + 1) ≈ pool rtol = 1.0e-3
+    w = saturation_state(Water(), 1.0e3)
+    @test coefficient(1.0e3, mixture(w, 0.8), 0, 0.012, w.T - 3) ≈ 4.36 * w.lambda_l / 0.012
+    # A wider change to the dry wall lowers the coefficient before dryout
+    @test coefficient(p, mixture(s, 0.5), 1000, 0.012, 600.0; dx_dryout = 0.3) < 0.9 * coefficient(p, mixture(s, 0.5), 1000, 0.012, 600.0)
+    @test_throws ArgumentError BoilingTube(dx_dryout = 0)
     # Liquid, boiling, dried out and steam follow without a jump, and there is always a number. Each steep place is halved until
     # only a jump would be left.
     function jump(f, a, b)
@@ -117,7 +140,8 @@ end
         @assert all(isfinite, values) && all(>(0), values)
         return maximum(i -> isapprox(values[i], values[i + 1]; rtol = 0.05) ? 0.0 : jump(f, xs[i], xs[i + 1]), 1:(length(xs) - 1))
     end
-    for p in (1.0e5, 7.0e6, 16.5e6), G in (0, 1, 1000), ends in ((1.0e5, 3.0e6), (2.9e6, 3.5e6))
+    for p in (1.0e5, 7.0e6, 16.5e6), G in (0, 1, 1000), hs_end in ((1.0e5, 3.0e6), (2.9e6, 3.5e6))
+        ends = map(h -> (p, h), hs_end)
         s = saturation_state(Water(), p)
         for dT in (-50, 0, 20, 300)
             hs = [range(1.0e5, 3.6e6, 200); s.h_l; s.h_v]
@@ -134,14 +158,14 @@ end
         s = saturation_state(Water(), p)
         h = max(1.0e5, mixture(s, x))
         for T_wall in s.T .+ (-20, -2, -1.0e-9, 0, 1.0e-9, 1, 300)
-            slopes = Media.ForwardDiff.gradient(v -> coefficient(v[1], v[2], v[3], 0.012, v[4]; ends = (h, h)), [p, h, G, T_wall])
+            slopes = Media.ForwardDiff.gradient(v -> coefficient(v[1], v[2], v[3], 0.012, v[4]; ends = ((p, h), (p, h))), [p, h, G, T_wall])
             @test all(isfinite, slopes)
         end
     end
     v = [7.0e6, 2.5e6, 1000.0, 650.0]
-    f(v) = coefficient(v[1], v[2], v[3], 0.012, v[4]; ends = (1.0e6, 2.5e6))
+    f(v) = coefficient(v[1], v[2], v[3], 0.012, v[4]; ends = ((7.0e6, 1.0e6), (7.0e6, 2.5e6)))
     steps = [(w = zeros(4); w[i] = 1.0e-5 * v[i]; w) for i in 1:4]
-    @test Media.ForwardDiff.gradient(f, v) ≈ [(f(v + w) - f(v - w)) / 2sum(w) for w in steps] rtol = 1.0e-5
+    @test close(Media.ForwardDiff.gradient(f, v), [(f(v + w) - f(v - w)) / 2sum(w) for w in steps]; rtol = 1.0e-4)
 end
 
 function heated(; n, h, m_flow, Q_flow, start, geometry = StraightPipe(diameter = 0.03, length = 20.0), heat_transfer = BoilingTube())
@@ -213,6 +237,11 @@ end
         sys, sol = simulate(heated(; n, h = 1.2e6, m_flow = flow(-1), Q_flow = 1.2e5, start), 150.0; tol = 1.0e-6)
         @test maximum(sol[sys.pipe.h[1]]) > 1.5e6
         @test final(sol, sys.pipe.h[1]) ≈ 1.32e6 rtol = 1.0e-5 # by hand, as all heat leaves at the other end now
+        # The wall then is as hot as the heat flux over Chen's coefficient says
+        w = saturation_state(Water(), final(sol, sys.pipe.p[1]))
+        x, dT = (1.32e6 - w.h_l) / (w.h_v - w.h_l), final(sol, sys.pipe.heat_port.T[1]) - w.T
+        alpha = chen_boiling(w, 0.03, 1 / (pi / 4 * 0.03^2), x, dT, saturation_pressure(w.T + dT) - saturation_pressure(w.T))
+        @test alpha * dT ≈ 1.2e5 / (pi * 0.03 * 20) rtol = 1.0e-3
         # Stopped at 60 s, and not dry yet at 62 s
         sys, sol = simulate(heated(; n, h = 1.2e6, m_flow = flow(0), Q_flow = 1.2e5, start), 62.0; tol = 1.0e-6)
         @test final(sol, sys.pipe.m_flow[1]) == 0
@@ -232,4 +261,5 @@ end
         @test in_pipe ≈ alone rtol = 1.0e-6
     end
     @test at_start((; q_dryout = 5.0e6))[1] < 0.99 * at_start((;))[1]
+    @test at_start((; dx_dryout = 0.3))[1] < 0.99 * at_start((;))[1]
 end

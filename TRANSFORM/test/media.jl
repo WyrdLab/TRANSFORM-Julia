@@ -113,10 +113,10 @@ end
             (16.0e6, 0.4662847, 0.1327508, 6.706302e-5, 2.336243e-5),
         )
         s = saturation_state(Water(), p)
-        @test [s.lambda_l, s.lambda_v, s.mu_l, s.mu_v] ≈ [lambda_l, lambda_v, mu_l, mu_v] rtol = 5.0e-4
+        @test all(isapprox.([s.lambda_l, s.lambda_v, s.mu_l, s.mu_v], [lambda_l, lambda_v, mu_l, mu_v]; rtol = 5.0e-4))
         below, above = fluid_state(Water(), p, s.h_l - 1.0e-3), fluid_state(Water(), p, s.h_v + 1.0e-3)
-        @test [s.T, s.rho_l, s.cp_l, s.mu_l, s.lambda_l] ≈ [below.T, below.rho, below.cp, below.mu, below.lambda] rtol = 1.0e-6
-        @test [s.T, s.rho_v, s.cp_v, s.mu_v, s.lambda_v] ≈ [above.T, above.rho, above.cp, above.mu, above.lambda] rtol = 1.0e-6
+        @test all(isapprox.([s.T, s.rho_l, s.cp_l, s.mu_l, s.lambda_l], [below.T, below.rho, below.cp, below.mu, below.lambda]; rtol = 1.0e-6))
+        @test all(isapprox.([s.T, s.rho_v, s.cp_v, s.mu_v, s.lambda_v], [above.T, above.rho, above.cp, above.mu, above.lambda]; rtol = 1.0e-6))
     end
     for (p, T, lambda) in ((7.0e6, 600.0, 0.06044332), (16.0e6, 700.0, 0.08193349), (30.0e6, 800.0, 0.1099468))
         @test fluid_state(Water(), p, enthalpy(Water(), p, T)).lambda ≈ lambda rtol = 5.0e-5

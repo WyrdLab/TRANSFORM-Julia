@@ -2,8 +2,10 @@
 # fluid, `G` the mass flux in kg/(m² s), whose sign has no effect, `D` the diameter and `x` the steam quality.
 export chen_boiling, konkov_dryout_quality, groeneveld_delorme_film, shah_condensation, condensing_wall
 
-"The change of TRANSFORM's `Math.spliceSigmoid`, from `neg` at `x < 0` to `pos` at `x > 0`."
+"The change of TRANSFORM's `Math.spliceSigmoid`, from `neg` at `x < 0` to `pos` at `x > 0`, without its cut at 1e-9 of the way."
 splice_sigmoid(pos, neg, x) = neg + (pos - neg) / (1 + exp(-100x))
+# Dittus-Boelter, and a straight line below Re = 1: at 0 the slope of `Re^0.8` is infinite, which the solver cannot use
+turbulent(Re, Pr) = nusselt_dittus_boelter(max(1, Re), Pr) * min(1, Re)
 
 """
     chen_boiling(sat, D, G, x, dT, dp)
@@ -14,13 +16,13 @@ the fluid. For qualities of about 1 to 70 % below the critical heat flux. TRANSF
 """
 chen_boiling(sat, D, G, x, dT, dp) = chen_parts(sat, D, G, x, dT, dp).alpha
 function chen_parts(sat, D, G, x, dT, dp)
-    Re = max(1, abs(G) * (1 - x) * D / sat.mu_l) # at 0 the slope of `Re^0.8` is infinite, which the solver cannot use
+    Re = abs(G) * (1 - x) * D / sat.mu_l
     Pr = sat.cp_l * sat.mu_l / sat.lambda_l
     x_limit = splice_sigmoid(0.98, x, x - 0.96)
     martinelli = (x_limit / (1 - x_limit))^0.9 * (sat.rho_l / sat.rho_v)^0.5 * (sat.mu_v / sat.mu_l)^0.1 # its inverse
     F = splice_sigmoid(2.35 * (martinelli + 0.213)^0.736, 1, martinelli - 0.1)
     S = 1 / (1 + 2.53e-6 * (Re * F^1.25)^1.17)
-    convection = sat.lambda_l / D * nusselt_dittus_boelter(Re, Pr) * F
+    convection = sat.lambda_l / D * turbulent(Re, Pr) * F
     pool = 0.00122 * sat.lambda_l^0.79 * sat.cp_l^0.45 * sat.rho_l^0.49 /
         (sat.sigma^0.5 * sat.mu_l^0.29 * (sat.h_v - sat.h_l)^0.24 * sat.rho_v^0.24)
     # (`plain`: at exactly 0 the derivative of the power is infinite)
@@ -103,7 +105,7 @@ Coefficient of steam that condenses in a tube while it flows, for the temperatur
 """
 function shah_condensation(sat, D, G, x, p_reduced)
     x = clamp(x, 1.0e-4, 0.99)
-    liquid = sat.lambda_l / D * nusselt_dittus_boelter(max(1, abs(G) * D / sat.mu_l), sat.cp_l * sat.mu_l / sat.lambda_l)
+    liquid = sat.lambda_l / D * turbulent(abs(G) * D / sat.mu_l, sat.cp_l * sat.mu_l / sat.lambda_l)
     return liquid * ((1 - x)^0.8 + 3.8 * x^0.76 * (1 - x)^0.04 / clamp(p_reduced, 1.0e-4, 1)^0.38)
 end
 
