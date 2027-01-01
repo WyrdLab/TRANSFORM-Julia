@@ -25,7 +25,7 @@ end
 @testset "a volume that fills, by hand" begin
     medium = WithTraces(water; salt = 1.0e-6)
     @named a = MassFlowSource(; medium, m_flow = 0.1, h = 2.0e6, C = 1.0e-6)
-    @named volume = MixingVolume(; medium, V = 1.0, n = 1, start = FixedStart(p = 1.0e5, h = 2.0e6, C = [0.25e-6;;]))
+    @named volume = MixingVolume(; medium, V = 1.0, n = 1, start = FixedStart(p = [1.0e5], h = [2.0e6], C = [0.25e-6;;]))
     @named m = System([connect(a.port, volume.port_1)], t, [], []; systems = [a, volume])
     sys, sol = simulate(m, 20.0)
     m_0 = sol[sys.volume.rho][1]

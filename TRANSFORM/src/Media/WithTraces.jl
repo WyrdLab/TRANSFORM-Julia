@@ -5,8 +5,7 @@ export WithTraces, trace_sizes, trace_names
 
 The fluid `medium` that carries traces of other substances along, such as `WithTraces(Water(); boron = 1e-3, tritium = 1e-12)`.
 They move with the fluid and have no effect on its properties. Each number is the usual size of the concentration, for the
-solver: with the tolerance 1e-6 it is exact to about a millionth of that size, so give a smaller one to follow what is left
-of a substance that fades away.
+solver, whose absolute tolerance is a part of it. Give a smaller one to follow what is left of a substance that fades away.
 
 Concentrations are an amount per kg of fluid, in the unit you like: kg, mol, atoms or Bq. Components take them as `C`, a
 number for all substances or an array with one for each, in the order given here. In Modelica these are the `extraPropertiesNames`

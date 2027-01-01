@@ -11,19 +11,20 @@ the flow. A port that is not connected is closed. TRANSFORM: `Fluid.Volumes.Mixi
 - `start`: a [`FixedStart`](@ref) or a [`SteadyStart`](@ref).
 """
 @component function MixingVolume(; name, medium, V, start, n = 2, heights = 0, heat_port = false, g_n = 9.80665)
+    one(x) = x isa AbstractVector ? only(x) : x # a start for a single volume may be a vector, as in a pipe
     ports = [FluidPort(; name = Symbol(:port_, i), medium) for i in 1:n]
     sizes = trace_sizes(medium)
     pars = @parameters begin
         V = V, [description = "Volume in m³"]
         heights[1:n] = filled(heights, n), [description = "Height of each port above the middle in m"]
         g_n = g_n, [description = "Gravitational acceleration in m/s²"]
-        p_start = start.p, [description = "Start pressure in Pa"]
+        p_start = one(start.p), [description = "Start pressure in Pa"]
     end
     if start.h === nothing
-        given = @parameters T_start = start.T [description = "Start temperature in K"]
+        given = @parameters T_start = one(start.T) [description = "Start temperature in K"]
         h_start = enthalpy(medium, p_start, T_start)
     else
-        given = @parameters h_start = start.h [description = "Start specific enthalpy in J/kg"]
+        given = @parameters h_start = one(start.h) [description = "Start specific enthalpy in J/kg"]
     end
     vars = @variables begin
         p(t), [description = "Pressure in the middle"]

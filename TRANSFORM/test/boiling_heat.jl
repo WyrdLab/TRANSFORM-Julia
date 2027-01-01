@@ -161,6 +161,9 @@ end
 @testset "steam that enters dry above the known boiling line stays dry" begin
     at_outlet(p_first) = coefficient(1.0e7, 2.8e6, 1000, 0.012, 800.0; ends = ((p_first, 2.59e6), (1.0e7, 2.8e6)))
     @test at_outlet(16529165.0) ≈ at_outlet(16529164.0) rtol = 1.0e-3
+    # And below the lowest boiling pressure
+    low(p_last) = coefficient(1.0e3, 2.7e6, 0.1, 0.012, 450.0; ends = ((1.0e3, 2.7e6), (p_last, 2.8e6)))
+    @test low(611.0) ≈ low(612.0) rtol = 1.0e-3
 end
 
 @testset "derivatives of the coefficient" begin

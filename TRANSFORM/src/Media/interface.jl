@@ -11,7 +11,8 @@ A new medium defines two functions, with `p`, `h` and `T` declared as `::PlainRe
 - `fluid_state(m, p, h)`, which returns a [`FluidState`](@ref);
 - `enthalpy(m, p, T)` in J/kg, for start values and boundaries given by temperature.
 
-A medium that boils also defines [`saturation_state`](@ref) and [`saturation_pressure`](@ref), for the heat transfer there.
+A medium that boils also defines [`saturation_state`](@ref) and [`saturation_pressure`](@ref), for the heat transfer there,
+and [`highest_boiling_pressure`](@ref) if they end below the critical point.
 
 The fluid must be compressible, if only a little: `rho_p + rho_h / rho > 0`. The pressure of a volume follows from it.
 
