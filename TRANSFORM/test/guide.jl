@@ -20,6 +20,9 @@ heat = sol[sys.pipe.pipe.Q_flow[1]][end]
 @test final(sol_c, sys_c.condenser.m_flow[n + 1]) ≈ 0.05 rtol = 1.0e-3
 @test final(sol_d, sys_d.line.C[5, 1]) ≈ 2.0e-3 rtol = 2.0e-3
 @test final(sol_d, sys_d.line.C[5, 2]) == 0
+@test SciMLBase.successful_retcode(sol_t)
+@test sol_t(3.0, idxs = sys_t.tripped.m_flow) > 5 && abs(final(sol_t, sys_t.tripped.m_flow)) < 1.0e-5
+@test 0 < final(sol_t, sys_t.flywheel.w) < 100
 # A thicker wall with a cooler outside gives the water less heat
 @test final(sol_thicker, sys.pipe.pipe.T[n]) < final(sol, sys.pipe.pipe.T[n])
 

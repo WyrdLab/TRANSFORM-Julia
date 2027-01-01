@@ -22,4 +22,10 @@ Errors found in TRANSFORM (commit `ebe12139`) while porting, each shown with an 
 
 **Pump curves near rest.** TRANSFORM bounds the speed below 5 % of the nominal one, so that it does not divide by 0, and the affinity laws do not hold there. `HeadCurve` and `PowerCurve` do not divide. `PowerCurve` keeps the laws, and `HeadCurve` does so down to a few percent of the speed, where the resistance of a pump at rest is rounded.
 
+**A pump on a shaft near rest.** The torque is the power over the speed. TRANSFORM lets it fall in a straight line below 5 % speed; here it follows the affinity laws down to about 0.1 %. Started from rest the two agree within 0.02 % after 3 s. After a trip with an efficiency in place of a power curve, a small flow backward drives the shaft in TRANSFORM, which brings the flow to zero. Here the shaft then keeps its speed. In the recorded trip both end at zero flow; with a parabola in place of the curve 0.15 % of the flow goes back here. Neither is a real pump: give a power curve and a check.
+
+**Height of a fitting.** A `Fitting` with a height counts the work of lifting the fluid, as a pipe does in both libraries. TRANSFORM's `ElevationChange` leaves it out: 9.8 J/kg for each metre.
+
+**Fittings at low flow.** Below 1 Pa the root of the pressure loss is rounded here (`dp_small`), and the coefficients of bends and cones are taken at a Reynolds number of 10 at least. A sudden change of diameter has the coefficients of turbulent flow at any flow; TRANSFORM has Idelchik's tables below a Reynolds number of 10,000.
+
 **Conduction along a pipe's wall.** TRANSFORM puts the first node of the wall at the end of the pipe when the fluid's first node is there, so that heat crosses 1.5 cells to the second. Here the nodes are in the middle of their cells. In a wall of two cells this gives 1.5 times TRANSFORM's axial heat flow with the default ends, twice with the pressure set at both, and the same with it set at neither; with more cells the difference fades. An insulated wall with a cosine temperature agrees with the exact rate of its grid.

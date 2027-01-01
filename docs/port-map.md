@@ -2,7 +2,7 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 72 ported, 41 replaced, 84 left out, 1090 not yet.
+1287 classes: 101 ported, 64 replaced, 84 left out, 1038 not yet.
 
 Materials ported: `Media.Solids.SS316` as `SS316`; trace substances as `WithTraces`; water of the Modelica Standard Library as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
@@ -174,10 +174,10 @@ To be recorded when a license is free:
 | `ClosureRelations.MassTransfer.Models.Lumped.PhaseInterface.Interface_GasKineticTheory` | not yet |
 | `ClosureRelations.MassTransfer.Models.Lumped.PhaseInterface.Interface_MassTransportCoefficient` | not yet |
 | `ClosureRelations.MassTransfer.Models.Lumped.PhaseInterface.PartialPhaseInterface` | not yet |
-| `ClosureRelations.PressureLoss.Functions.Bends.K_miterBend` | not yet |
-| `ClosureRelations.PressureLoss.Functions.Bends.K_smoothBend` | not yet |
-| `ClosureRelations.PressureLoss.Functions.Diffusers.K_conicalConfuser` | not yet |
-| `ClosureRelations.PressureLoss.Functions.Diffusers.K_conicalDiffuser` | not yet |
+| `ClosureRelations.PressureLoss.Functions.Bends.K_miterBend` | ported as `miter_bend_loss` |
+| `ClosureRelations.PressureLoss.Functions.Bends.K_smoothBend` | ported as `Bend` |
+| `ClosureRelations.PressureLoss.Functions.Diffusers.K_conicalConfuser` | ported as `Cone` |
+| `ClosureRelations.PressureLoss.Functions.Diffusers.K_conicalDiffuser` | ported as `Cone` |
 | `ClosureRelations.PressureLoss.Functions.HeatExchangers.BellDelawareSTHX_ShellSide.dp_of_m_flow` | not yet |
 | `ClosureRelations.PressureLoss.Functions.HeatExchangers.BellDelawareSTHX_ShellSide.fRe2_CentralCross` | not yet |
 | `ClosureRelations.PressureLoss.Functions.HeatExchangers.BellDelawareSTHX_ShellSide.fRe2_EndCross` | not yet |
@@ -193,12 +193,12 @@ To be recorded when a license is free:
 | `ClosureRelations.PressureLoss.Functions.HeatExchangers.BellDelawareSTHX_ShellSide.Internal.m_flow_of_dp_der` | not yet |
 | `ClosureRelations.PressureLoss.Functions.Orifices.K_suddenContraction` | not yet |
 | `ClosureRelations.PressureLoss.Functions.Orifices.K_suddenContraction_LaminarAndTransition` | not yet |
-| `ClosureRelations.PressureLoss.Functions.Orifices.K_suddenContraction_Turbulent` | not yet |
+| `ClosureRelations.PressureLoss.Functions.Orifices.K_suddenContraction_Turbulent` | ported as `sudden_change` |
 | `ClosureRelations.PressureLoss.Functions.Orifices.K_suddenExpansion` | not yet |
 | `ClosureRelations.PressureLoss.Functions.Orifices.K_suddenExpansion_LaminarAndTransition` | not yet |
-| `ClosureRelations.PressureLoss.Functions.Orifices.K_suddenExpansion_Turbulent` | not yet |
-| `ClosureRelations.PressureLoss.Functions.Orifices.K_thinOrifice` | not yet |
-| `ClosureRelations.PressureLoss.Functions.SpacerGrids.K_spacerGrid_Rehme` | not yet |
+| `ClosureRelations.PressureLoss.Functions.Orifices.K_suddenExpansion_Turbulent` | ported as `sudden_change` |
+| `ClosureRelations.PressureLoss.Functions.Orifices.K_thinOrifice` | ported as `orifice_loss` |
+| `ClosureRelations.PressureLoss.Functions.SpacerGrids.K_spacerGrid_Rehme` | ported as `SpacerGrid` |
 | `ClosureRelations.PressureLoss.Functions.Tees.K_branchConverging_Crane` | not yet |
 | `ClosureRelations.PressureLoss.Functions.Tees.K_branchDiverging_Crane` | not yet |
 | `ClosureRelations.PressureLoss.Functions.Tees.K_runConverging_Crane` | not yet |
@@ -286,31 +286,31 @@ To be recorded when a license is free:
 | `ClosureRelations.VoidFraction.Functions.SlipRatio.S_simpleVelocity` | not yet |
 | `FittingsAndResistances.Buoyancy_specifyFriction` | not yet |
 | `FittingsAndResistances.Buoyancy_withFriction` | not yet |
-| `FittingsAndResistances.Elbow` | not yet |
-| `FittingsAndResistances.ElevationChange` | not yet |
-| `FittingsAndResistances.Entrance` | not yet |
-| `FittingsAndResistances.Exit` | not yet |
+| `FittingsAndResistances.Elbow` | ported as `Fitting` with `Bend` |
+| `FittingsAndResistances.ElevationChange` | ported as `Fitting` with `dheight`, which needs a loss above 0 too |
+| `FittingsAndResistances.Entrance` | ported as `Fitting` with `FixedLoss` |
+| `FittingsAndResistances.Exit` | ported as `Fitting` with `FixedLoss` |
 | `FittingsAndResistances.GasKineticTheory` | not yet |
 | `FittingsAndResistances.MassTranportCoefficient` | not yet |
-| `FittingsAndResistances.MinorLossEstimate` | not yet |
-| `FittingsAndResistances.MiterBend` | not yet |
+| `FittingsAndResistances.MinorLossEstimate` | replaced by an equation |
+| `FittingsAndResistances.MiterBend` | ported as `Fitting` with `FixedLoss` and `miter_bend_loss` |
 | `FittingsAndResistances.MultiPort` | replaced by `connect`, which joins any number of ports |
-| `FittingsAndResistances.NominalLoss` | not yet |
-| `FittingsAndResistances.Orifice` | not yet |
-| `FittingsAndResistances.PerforatedPlate` | not yet |
+| `FittingsAndResistances.NominalLoss` | ported as `Valve` with `LiquidFlow` and `flow_area` |
+| `FittingsAndResistances.Orifice` | ported as `Fitting` with `FixedLoss` and `orifice_loss` |
+| `FittingsAndResistances.PerforatedPlate` | ported as `Fitting` with `FixedLoss` and `orifice_loss` |
 | `FittingsAndResistances.PipeLoss` | not yet |
 | `FittingsAndResistances.PressureLoss` | not yet |
-| `FittingsAndResistances.SharpEdgedAdaptor` | not yet |
-| `FittingsAndResistances.SmoothAdaptor` | not yet |
-| `FittingsAndResistances.SpacerGrid` | not yet |
+| `FittingsAndResistances.SharpEdgedAdaptor` | ported as `Fitting` with `sudden_change`, for turbulent flow |
+| `FittingsAndResistances.SmoothAdaptor` | ported as `Fitting` with `Cone` |
+| `FittingsAndResistances.SpacerGrid` | ported as `Fitting` with `SpacerGrid` |
 | `FittingsAndResistances.SpecifiedResistance` | ported as `Valve` with `LinearFlow`, for a resistance above 0 |
 | `FittingsAndResistances.TeeJunctionVolume` | ported as `MixingVolume` with three ports |
 | `FittingsAndResistances.TeeJunctionVolumeLoss` | not yet |
 | `FittingsAndResistances.TeeJunctionVolume_withResistances` | not yet |
-| `FittingsAndResistances.BaseClasses.PartialResistance` | not yet |
-| `FittingsAndResistances.BaseClasses.PartialResistanceInterface` | not yet |
+| `FittingsAndResistances.BaseClasses.PartialResistance` | replaced by the options of `Fitting` |
+| `FittingsAndResistances.BaseClasses.PartialResistanceInterface` | replaced by the options of `Fitting` |
 | `FittingsAndResistances.BaseClasses.PartialResistance_wHeat` | not yet |
-| `FittingsAndResistances.BaseClasses.PartialResistancenew` | not yet |
+| `FittingsAndResistances.BaseClasses.PartialResistancenew` | replaced by the options of `Fitting` |
 | `Interfaces.FluidPort` | ported as `FluidPort` |
 | `Interfaces.FluidPort_Flow` | ported as `FluidPort` |
 | `Interfaces.FluidPort_State` | ported as `FluidPort` |
@@ -323,10 +323,10 @@ To be recorded when a license is free:
 | `Machines.Pump` | ported as `Pump`, for a given speed and impeller, with the density at the inlet; with a `MixingVolume` behind it for its volume |
 | `Machines.Pump_Controlled` | ported as `Pump`, for a given speed and impeller; for a given flow partly as `MassFlowPump`, which does not find the speed |
 | `Machines.Pump_FourQuadrant` | not yet |
-| `Machines.Pump_Mechanical` | not yet |
+| `Machines.Pump_Mechanical` | ported as `Pump` with `speed = Shaft(...)` |
 | `Machines.Pump_PressureBooster` | not yet |
 | `Machines.Pump_SimpleMassFlow` | ported as `MassFlowPump` |
-| `Machines.Pump_wShaft` | not yet |
+| `Machines.Pump_wShaft` | ported as `Pump` with `speed = Shaft(...)` |
 | `Machines.ReverseVapourEnthalpy` | not yet |
 | `Machines.SteamTurbine` | not yet |
 | `Machines.Turbine_SinglePhase` | not yet |
@@ -343,7 +343,7 @@ To be recorded when a license is free:
 | `Machines.BaseClasses.PartialTurboPump` | not yet |
 | `Machines.BaseClasses.SteamTurbineBase` | not yet |
 | `Machines.BaseClasses.SteamTurbineBaseold` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.PumpTripCoastdown` | not yet |
+| `Machines.BaseClasses.PumpCharacteristics.PumpTripCoastdown` | replaced by an equation, `m_flow / (1 + t / t_half)` |
 | `Machines.BaseClasses.PumpCharacteristics.Efficiency.Constant` | ported as the number `efficiency` |
 | `Machines.BaseClasses.PumpCharacteristics.Efficiency.PartialEfficiencyChar` | not yet |
 | `Machines.BaseClasses.PumpCharacteristics.Efficiency.QuadraticCurve` | not yet |
@@ -484,34 +484,34 @@ To be recorded when a license is free:
 | `Pipes_Obsolete.ClosureModels.PumpCharacteristics.Models.Power.Constant` | left out because it is obsolete in TRANSFORM |
 | `Pipes_Obsolete.ClosureModels.PumpCharacteristics.Models.Power.PartialPowerChar` | left out because it is obsolete in TRANSFORM |
 | `Pipes_Obsolete.ClosureModels.PumpCharacteristics.Models.Power.QuadraticCurve` | left out because it is obsolete in TRANSFORM |
-| `Sensors.Density` | not yet |
-| `Sensors.DensityTwoPort` | not yet |
-| `Sensors.MassFlowRate` | not yet |
+| `Sensors.Density` | replaced by reading the variable, see the guide |
+| `Sensors.DensityTwoPort` | ported as `FluidSensor` |
+| `Sensors.MassFlowRate` | ported as `FluidSensor` |
 | `Sensors.MassFractions` | not yet |
 | `Sensors.MassFractionsTwoPort` | not yet |
 | `Sensors.MassFractionsTwoPort_multi` | not yet |
-| `Sensors.Pressure` | not yet |
-| `Sensors.PressureTemperature` | not yet |
-| `Sensors.PressureTemperatureTwoPort` | not yet |
-| `Sensors.RelativePressure` | not yet |
-| `Sensors.RelativeTemperature` | not yet |
-| `Sensors.SpecificEnthalpy` | not yet |
-| `Sensors.SpecificEnthalpyTwoPort` | not yet |
+| `Sensors.Pressure` | replaced by reading the variable, see the guide |
+| `Sensors.PressureTemperature` | replaced by reading the variable, see the guide |
+| `Sensors.PressureTemperatureTwoPort` | ported as `FluidSensor` |
+| `Sensors.RelativePressure` | replaced by reading the variable, see the guide |
+| `Sensors.RelativeTemperature` | replaced by reading the variable, see the guide |
+| `Sensors.SpecificEnthalpy` | replaced by reading the variable, see the guide |
+| `Sensors.SpecificEnthalpyTwoPort` | ported as `FluidSensor` |
 | `Sensors.SpecificEntropy` | not yet |
 | `Sensors.SpecificEntropyTwoPort` | not yet |
-| `Sensors.Temperature` | not yet |
-| `Sensors.TemperatureTwoPort` | not yet |
-| `Sensors.TraceSubstances` | not yet |
-| `Sensors.TraceSubstancesTwoPort` | not yet |
-| `Sensors.TraceSubstancesTwoPort_multi` | not yet |
-| `Sensors.VolumeFlowRate` | not yet |
-| `Sensors.BaseClasses.PartialAbsoluteSensor` | not yet |
+| `Sensors.Temperature` | replaced by reading the variable, see the guide |
+| `Sensors.TemperatureTwoPort` | ported as `FluidSensor` |
+| `Sensors.TraceSubstances` | replaced by reading the variable, see the guide |
+| `Sensors.TraceSubstancesTwoPort` | ported as `FluidSensor` |
+| `Sensors.TraceSubstancesTwoPort_multi` | ported as `FluidSensor` |
+| `Sensors.VolumeFlowRate` | ported as `FluidSensor` |
+| `Sensors.BaseClasses.PartialAbsoluteSensor` | replaced by reading the variable, see the guide |
 | `Sensors.BaseClasses.PartialMultiSensor_1values` | not yet |
 | `Sensors.BaseClasses.PartialMultiSensor_2values` | not yet |
 | `Sensors.BaseClasses.PartialRelativeIcon_withValueIndicator` | not yet |
-| `Sensors.BaseClasses.PartialRelativeSensor` | not yet |
+| `Sensors.BaseClasses.PartialRelativeSensor` | replaced by reading the variable, see the guide |
 | `Sensors.BaseClasses.PartialRotationIcon_withValueIndicator` | not yet |
-| `Sensors.BaseClasses.PartialTwoPortSensor` | not yet |
+| `Sensors.BaseClasses.PartialTwoPortSensor` | replaced by reading the variable, see the guide |
 | `TraceComponents.DecayBed_Simple` | not yet |
 | `TraceComponents.SimpleSeparator` | not yet |
 | `TraceComponents.TraceDecayAdsorberBed` | not yet |
@@ -858,14 +858,14 @@ To be recorded when a license is free:
 | `Resistances.Mass.Specified_Resistance` | not yet |
 | `Resistances.Mass.Sphere` | not yet |
 | `Resistances.Mass.BaseClasses.PartialResistance` | not yet |
-| `Sensors.HeatFlowRate` | not yet |
-| `Sensors.RelativeTemperature` | not yet |
-| `Sensors.Temperature` | not yet |
-| `Sensors.BaseClasses.PartialAbsoluteSensor` | not yet |
+| `Sensors.HeatFlowRate` | replaced by reading the variable, see the guide |
+| `Sensors.RelativeTemperature` | replaced by reading the variable, see the guide |
+| `Sensors.Temperature` | replaced by reading the variable, see the guide |
+| `Sensors.BaseClasses.PartialAbsoluteSensor` | replaced by reading the variable, see the guide |
 | `Sensors.BaseClasses.PartialRelativeIcon_withValueIndicator` | not yet |
-| `Sensors.BaseClasses.PartialRelativeSensor` | not yet |
+| `Sensors.BaseClasses.PartialRelativeSensor` | replaced by reading the variable, see the guide |
 | `Sensors.BaseClasses.PartialRotationIcon_withValueIndicator` | not yet |
-| `Sensors.BaseClasses.PartialTwoPortSensor` | not yet |
+| `Sensors.BaseClasses.PartialTwoPortSensor` | replaced by reading the variable, see the guide |
 | `Volumes.SimpleWall` | not yet |
 | `Volumes.SimpleWall_Cylinder` | not yet |
 | `Volumes.SimpleWall_noMedia` | not yet |
@@ -1294,7 +1294,7 @@ To be recorded when a license is free:
 | Class | Here |
 |:--|:--|
 | `SimpleMotor` | not yet |
-| `Rotational.Sources.VariableSpeed` | not yet |
+| `Rotational.Sources.VariableSpeed` | replaced by the `speed` of a `Pump`, or `Speed` of ModelingToolkitStandardLibrary |
 
 ## Utilities
 
