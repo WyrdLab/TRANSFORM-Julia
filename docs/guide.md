@@ -132,6 +132,23 @@ sol_c[sys_c.condenser.T[1]][end]              # steam and water together at 10 b
 - With hardly any flow (a pressure loss of a few Pa), set `friction = WallFriction(properties = :mean)` and a tolerance of 1e-8. At 1e-6 the error allowed in a pressure of 10 bar is already 1 Pa, and a quarter of such runs got stuck.
 - Prefer a `FixedStart` and let the run settle. In a tall boiling pipe a `SteadyStart` did not find its state from half of the guesses tried. It then says so and stops.
 
+## Trace substances
+
+Small amounts of other substances travel along in a medium made with `WithTraces`. Give each a name and its usual size, in an amount per kg of fluid:
+
+```julia
+borated = WithTraces(water; boron = 1.0e-3, tritium = 1.0e-12)
+@named inlet = MassFlowSource(medium = borated, m_flow = 1.0, T = 320.0, C = [2.0e-3, 0.0])
+@named line = GenericPipe(medium = borated, geometry = StraightPipe(diameter = 0.05, length = 10.0), n = 5, start = FixedStart(p = 1.0e5, T = 320.0))
+@named outlet = PressureBoundary(medium = borated, p = 1.0e5, T = 320.0)
+@named dosing = System([connect(inlet.port, line.port_a), connect(line.port_b, outlet.port)], t, [], []; systems = [inlet, line, outlet])
+sys_d = mtkcompile(dosing)
+sol_d = solve(ODEProblem(sys_d, [], (0.0, 60.0)), FBDF(); reltol = 1.0e-6, abstol = 1.0e-6)
+sol_d[sys_d.line.C[5, 1]][end]                # boron in the last volume: 2 g/kg
+```
+
+`C[i, k]` is substance `k` in volume `i`. Everything that is connected needs the same substances. They do not decay, react or settle on a wall yet.
+
 ## Swap a correlation, or write one
 
 ```julia

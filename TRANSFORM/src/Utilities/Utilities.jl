@@ -7,7 +7,7 @@ using ModelingToolkit
 using ModelingToolkit: t_nounits as t
 using Symbolics: Symbolics, Num, unwrap
 
-export semi_linear, at, filled, Quantities, quantity!, closure_system, FixedStart, SteadyStart, starting
+export semi_linear, at, filled, Quantities, quantity!, closure_system, FixedStart, SteadyStart, starting, start_traces
 
 include("start.jl")
 

@@ -24,8 +24,8 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
     shape, option = geometry, friction # the names `geometry` and `friction` become systems below
     heat = heat_transfer
 
-    @named port_a = FluidPort()
-    @named port_b = FluidPort()
+    @named port_a = FluidPort(; medium)
+    @named port_b = FluidPort(; medium)
     geometry = pipe_geometry(shape, n; name = :geometry)
     friction = closure_system(option; name = :friction)
     systems = [port_a, port_b, geometry, friction]
@@ -130,8 +130,40 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
         push!(eqs, D(h[i]) ~ (E_b[i] / V + D(p[i])) / rho[i])
     end
 
+    # Trace substances, d(rho V C)/dt = the net flow, solved for the derivative of C
+    sizes = trace_sizes(medium)
+    traces = eachindex(sizes)
+    if !isempty(sizes)
+        trace_start = @parameters C_start[1:n, traces] = filled(start_traces(start.C, n, traces), n, length(sizes)) [description = "Start concentrations per kg of fluid"]
+        pars = [pars; trace_start]
+        trace_vars = @variables begin
+            (C(t))[1:n, traces], [description = "Concentration of each trace substance, per kg of fluid"]
+            (C_scaled(t))[1:n, traces], [description = "The same over its usual size"]
+            (C_flow(t))[1:(n + 1), traces], [description = "Flow rate of each trace substance through each face, one pipe"]
+        end
+        vars = [vars; trace_vars]
+    end
+    for k in traces
+        C_a, C_b = instream(port_a.C_outflow[k]), instream(port_b.C_outflow[k])
+        push!(eqs, port_a.C_outflow[k] ~ C[1, k], port_b.C_outflow[k] ~ C[n, k])
+        for i in 1:(n + 1)
+            push!(eqs, C_flow[i, k] ~ semi_linear(m_flow[i], i == 1 ? C_a : C[i - 1, k], i == n + 1 ? C_b : C[i, k]))
+        end
+        for i in 1:n
+            mass = rho[i] * at(geometry.area, i) * at(geometry.dlength, i)
+            push!(eqs, C[i, k] ~ sizes[k] * C_scaled[i, k])
+            push!(eqs, D(C_scaled[i, k]) ~ (C_flow[i, k] - C_flow[i + 1, k] - C[i, k] * m_b[i]) / (sizes[k] * mass))
+        end
+    end
+
     start_values = [p => [p_start[i] for i in 1:n], h => h_start]
     # In units of 10 g/s and 10 kW, see ADR 5
     balances = [[100 * m_b[i] for i in 1:n]; [E_b[i] / 1.0e4 for i in 1:n]]
-    return System(eqs, t, vars, pars; name, systems, starting(start, start_values, balances)...)
+    conditions = starting(start, start_values, balances)
+    if !isempty(sizes)
+        # Also in a steady start: ModelingToolkit 11.50 fails (NaN or BoundsError) when it has to find these as well
+        fixed = Any[C_scaled => [C_start[i, k] / sizes[k] for i in 1:n, k in traces]]
+        conditions = (; conditions..., initial_conditions = [get(conditions, :initial_conditions, Any[]); fixed])
+    end
+    return System(eqs, t, vars, pars; name, systems, conditions...)
 end

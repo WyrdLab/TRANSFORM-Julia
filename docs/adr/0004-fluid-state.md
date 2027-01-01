@@ -26,4 +26,6 @@ In Dymola the same pipe (`Condensing_BoilingLine`) stands still unless two setti
 
 Outside its range a medium returns `NaN`, never a value at the edge. The enthalpy of the temperature found must be the one given: steam would otherwise pass as water.
 
-**Trace substances** are left out. A trial shows that they fit: a port with an array of stream variables, `(C_outflow(t))[1:n]`, mixes and transports two substances correctly at 1 and 3 kg/s (for very small flows see [ADR 2](0002-pressure-or-flow-at-a-port.md)). They will be one more field of the port with `n = 0` as the default.
+**Trace substances** belong to the medium: `WithTraces(Water(); boron = 1e-3)`, as the `extraPropertiesNames` of a Modelica medium. So a component needs no keyword more, and ports that do not fit are refused by `connect`. The alternative, a keyword in each component, lets them disagree. The concentrations over their usual size are the states, because the solver has one absolute tolerance for all: unscaled, 1e-6 of something would disappear in it.
+
+Concentrations always start at the given values, also in a `SteadyStart`. ModelingToolkit 11.50.2 fails (`NaN`, or a `BoundsError`) when it has to find them together with pressure and enthalpy. Without sources in the fluid the steady value is that of the inlet, so little is lost.

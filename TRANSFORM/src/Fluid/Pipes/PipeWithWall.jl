@@ -11,8 +11,8 @@ keywords are those of `GenericPipe`. Only for a round pipe of one diameter, a [`
         name, medium, geometry::StraightPipe, material, thickness, start, heat_transfer = TwoRegionNusselt(), start_wall = FixedStart(T = 298.15),
         n = 1, n_r = 1, n_parallel = 1, options...
     )
-    @named port_a = FluidPort()
-    @named port_b = FluidPort()
+    @named port_a = FluidPort(; medium)
+    @named port_b = FluidPort(; medium)
     @named heat_port = HeatPort(; n)
     @named pipe = GenericPipe(; medium, geometry, start, heat_transfer, n, n_parallel, options...)
     @named wall = CylinderWall(;
