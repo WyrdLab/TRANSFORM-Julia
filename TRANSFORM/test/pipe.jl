@@ -48,6 +48,29 @@ end
     @test energy(length(sol.t)) - energy(1) ≈ final(sol, sys.energy_in) rtol = 1.0e-4
 end
 
+@testset "lifting water costs enthalpy" begin
+    # 100 m up an insulated pipe: each kilogram gives up g times the height
+    @named m = PipeBetween(; n = 4, p_b = 2.0e5, start = SteadyStart(p = 7.0e5, T = 300.0), geometry = StraightPipe(diameter = 0.05, length = 100.0, height = 100.0))
+    sys, sol = simulate(m, 1.0)
+    @test final(sol, sys.pipe.port_b.h_outflow) - final(sol, sys.source.port.h_outflow) ≈ -9.80665 * 100 rtol = 1.0e-4
+end
+
+@testset "sealed and heated" begin
+    # Nothing flows, so the heat all stays as internal energy, and the pressure rises steeply
+    heat, time = 1000.0, 20.0
+    @named left = MassFlowSource(; medium = water, m_flow = 0.0, T = 300.0)
+    @named right = MassFlowSource(; medium = water, m_flow = 0.0, T = 300.0)
+    @named pipe = GenericPipe(; medium = water, geometry = shape, n = 2, pressure_at_b = true, heat_transfer = ConstantCoefficient(2000.0), start = FixedStart(p = 2.0e5, T = 300.0))
+    @named hot = FixedHeatFlow(; Q_flow = heat / 2, n = 2)
+    @named m = System([connect(left.port, pipe.port_a), connect(pipe.port_b, right.port), connect(hot.port, pipe.heat_port)], t, [], []; systems = [left, right, pipe, hot])
+    sys, sol = simulate(m, time)
+    u(k) = sol[sys.pipe.h[1]][k] - sol[sys.pipe.p[1]][k] / sol[sys.pipe.rho[1]][k]
+    n_steps = length(sol.t)
+    @test sol[sys.pipe.p[1]][end] - 2.0e5 > 3.0e5
+    @test sol[sys.pipe.rho[1]][end] ≈ sol[sys.pipe.rho[1]][1] rtol = 1.0e-7
+    @test sol[sys.pipe.rho[1]][1] * π * 0.05^2 / 4 * 2 * (u(n_steps) - u(1)) ≈ heat * time rtol = 1.0e-4
+end
+
 @testset "standing water" begin
     # No flow: hydrostatic pressure, and the water takes the temperature of the wall
     @named m = PipeBetween(; m_flow = 0.0, T_wall = 320.0, n = 4, start = FixedStart(p = 2.0e5, T = 300.0), geometry = StraightPipe(diameter = 0.05, length = 2.0, height = 2.0))
