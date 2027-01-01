@@ -70,9 +70,9 @@ end
     return condensing_wall(warm, film, steam, bulk.T, sat.T, T_wall, p_reduced)
 end
 quality(sat, h) = (h - sat.h_l) / (sat.h_v - sat.h_l)
-# At its own pressure, or where the fluid does not boil there, at that of `sat`
+# At its own pressure, or at the highest one where the boiling line is known; where that is not known either, at that of `sat`
 function end_quality(medium, p, h, sat)
-    x = quality(saturation_state(medium, p), h)
+    x = quality(saturation_state(medium, min(p, highest_boiling_pressure(medium))), h)
     return isnan(x) ? quality(sat, h) : x
 end
 @register_symbolic boiling_tube_coefficient(m::AbstractMedium, numbers::AbstractVector)

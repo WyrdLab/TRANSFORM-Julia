@@ -108,4 +108,5 @@ function saturation_state(::Water, p::PlainReal)
         )
     )
 end
+highest_boiling_pressure(::Water) = P_BOIL_MAX
 saturation_pressure(::Water, T::PlainReal) = plain(T) > 647.096 ? oftype(float(T), P_CRITICAL) : saturation_pressure(T)

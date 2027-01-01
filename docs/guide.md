@@ -90,7 +90,7 @@ The price is that a number can be changed after compiling and an expression cann
 ## Choose a start
 
 - `FixedStart(p = ..., T = ...)`: the run starts there.
-- `SteadyStart(p = ..., T = ...)`: the run starts where nothing changes. The values only say where to search.
+- `SteadyStart(p = ..., T = ...)`: the run starts where nothing changes. The values only say where to search, except the concentrations `C` of traces, which start at the given values.
 
 Each value is a number or a vector with one for each volume. Inside, this is the difference between `initial_conditions` (fixed) and `guesses`; a user can override either in the `ODEProblem`.
 
@@ -131,6 +131,23 @@ sol_c[sys_c.condenser.T[1]][end]              # steam and water together at 10 b
 - A pipe without flow that gets a fixed heat flow boils dry and gets hotter until the run stops at 1073 K, the end of the water formulas.
 - With hardly any flow (a pressure loss of a few Pa), set `friction = WallFriction(properties = :mean)` and a tolerance of 1e-8. At 1e-6 the error allowed in a pressure of 10 bar is already 1 Pa, and a quarter of such runs got stuck.
 - Prefer a `FixedStart` and let the run settle. In a tall boiling pipe a `SteadyStart` did not find its state from half of the guesses tried. It then says so and stops.
+
+## Trace substances
+
+Small amounts of other substances travel along in a medium made with `WithTraces`. Give each a name and its usual size, in an amount per kg of fluid:
+
+```julia
+borated = WithTraces(water; boron = 1.0e-3, tritium = 1.0e-12)
+@named inlet = MassFlowSource(medium = borated, m_flow = 1.0, T = 320.0, C = [2.0e-3, 0.0])
+@named line = GenericPipe(medium = borated, geometry = StraightPipe(diameter = 0.05, length = 10.0), n = 5, start = FixedStart(p = 1.0e5, T = 320.0))
+@named outlet = PressureBoundary(medium = borated, p = 1.0e5, T = 320.0)
+@named dosing = System([connect(inlet.port, line.port_a), connect(line.port_b, outlet.port)], t, [], []; systems = [inlet, line, outlet])
+sys_d = mtkcompile(dosing)
+sol_d = solve(ODEProblem(sys_d, [], (0.0, 60.0)), FBDF(); reltol = 1.0e-6, abstol = 1.0e-6)
+sol_d[sys_d.line.C[5, 1]][end]                # boron in the last volume: 2 g/kg
+```
+
+`C[i, k]` is substance `k` in volume `i`. Everything that is connected needs the same substances, in any order: a port has a variable for each, such as `line.port_a.C_boron`. They do not decay, react or settle on a wall yet.
 
 ## Swap a correlation, or write one
 
@@ -203,7 +220,13 @@ As in TRANSFORM, an end of a pipe either sets the pressure (a volume is there) o
 
 Two volumes directly joined also run: ModelingToolkit removes one state. It then warns that there are more start values than states ("initialization system is overdetermined"), and the two start pressures must agree. Two resistances directly joined give an algebraic equation that is solved in every step.
 
-Where three or more ports meet, ModelingToolkit smooths the mixing below 1e-4 kg/s, and the mixture is then wrong: 0.01 and 0.03 g/s at 100 and 200 kJ/kg gave 152 instead of 175. Put a volume at a joint whose flows may be that small or stop.
+Where three or more ports meet, ModelingToolkit smooths the mixing below 1e-4 kg/s, and the mixture is then wrong: 0.01 and 0.03 g/s at 100 and 200 kJ/kg gave 152 instead of 175. Put a volume at a joint whose flows may be that small or stop:
+
+```julia
+@named tee = MixingVolume(medium = water, V = 0.001, n = 3, start = FixedStart(p = 1.0e5, T = 300.0))
+```
+
+It has the ports `tee.port_1` to `tee.port_3`, which all set the pressure. `heights` tells how high each is, and `heat_port = true` adds a port for heat.
 
 ## Many equal pipes
 
@@ -212,6 +235,8 @@ Where three or more ports meet, ModelingToolkit smooths the mixing below 1e-4 kg
 ## Solvers and tolerance
 
 Start with `FBDF()` and `reltol = abstol = 1e-6`. Dymola's usual 1e-4 is not enough here: one pipe with a wall was 1.3 K off at 1e-3 and 0.03 K at 1e-4, and took longer than at 1e-6, where it was 0.0002 K off. `Rodas5P()` is more exact for the same tolerance in small models.
+
+Pressure and enthalpy are what the solver integrates, so the mass is only as exact as the tolerance. A closed volume with 9.8 kg of water that was cooled until it began to boil lost 7 g at 1e-6 and 0.03 g at 1e-8. Check the mass where a closed loop starts or stops boiling.
 
 From about 50 volumes add `sparse = true, sparsity = true` to the `ODEProblem`. At 100 volumes it makes the run many times faster.
 

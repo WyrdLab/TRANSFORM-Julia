@@ -7,7 +7,7 @@ using ModelingToolkit
 using ModelingToolkit: t_nounits as t
 using Symbolics: Symbolics, Num, unwrap
 
-export semi_linear, at, filled, Quantities, quantity!, closure_system, FixedStart, SteadyStart, starting
+export semi_linear, at, filled, Quantities, quantity!, closure_system, FixedStart, SteadyStart, starting, start_traces
 
 include("start.jl")
 
@@ -52,7 +52,7 @@ function quantity!(q::Quantities, name::Symbol, value)
     elseif value isa Real && !(value isa Num)
         s = only(@parameters $name = value)
         push!(q.parameters, s)
-    elseif value isa AbstractVector && eltype(value) <: Real && !(eltype(value) <: Num)
+    elseif value isa AbstractVector && all(x -> x isa Real && !(x isa Num), value)
         s = only(@parameters $name[1:length(value)] = collect(Float64, value))
         push!(q.parameters, s)
     elseif value isa AbstractVector

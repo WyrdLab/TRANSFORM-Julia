@@ -16,6 +16,8 @@ include("PressureLoss/friction.jl")
 include("PressureLoss/models.jl")
 include("HeatTransfer/models.jl")
 include("HeatTransfer/boiling.jl")
+include("Volumes/balances.jl")
+include("Volumes/MixingVolume.jl")
 include("Pipes/GenericPipe.jl")
 include("Pipes/PipeWithWall.jl")
 

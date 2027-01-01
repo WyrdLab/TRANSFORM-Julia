@@ -1,4 +1,4 @@
-export AbstractMedium, PlainReal, FluidState, fluid_state, temperature, density, enthalpy, saturation_state, saturation_pressure
+export AbstractMedium, PlainReal, FluidState, fluid_state, temperature, density, enthalpy, saturation_state, saturation_pressure, highest_boiling_pressure
 
 """
     AbstractMedium
@@ -11,7 +11,8 @@ A new medium defines two functions, with `p`, `h` and `T` declared as `::PlainRe
 - `fluid_state(m, p, h)`, which returns a [`FluidState`](@ref);
 - `enthalpy(m, p, T)` in J/kg, for start values and boundaries given by temperature.
 
-A medium that boils also defines [`saturation_state`](@ref) and [`saturation_pressure`](@ref), for the heat transfer there.
+A medium that boils also defines [`saturation_state`](@ref) and [`saturation_pressure`](@ref), for the heat transfer there,
+and [`highest_boiling_pressure`](@ref) if they end below the critical point.
 
 The fluid must be compressible, if only a little: `rho_p + rho_h / rho > 0`. The pressure of a volume follows from it.
 
@@ -74,6 +75,9 @@ const SATURATION = (:T, :sigma, :p_critical, :h_l, :h_v, :rho_l, :rho_v, :cp_l, 
 The pressure at which the fluid boils at the temperature `T`; above the critical temperature the critical pressure.
 """
 function saturation_pressure end
+
+"    highest_boiling_pressure(m)\n\nUp to this pressure [`saturation_state`](@ref) has values."
+highest_boiling_pressure(::AbstractMedium) = Inf
 
 # In the equations of a model the state is a symbolic array of seven elements
 # (`@noinline`: a model calls it once per volume, and a copy of its code in each place would take minutes to compile.)

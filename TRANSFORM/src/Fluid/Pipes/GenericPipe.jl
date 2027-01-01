@@ -24,8 +24,8 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
     shape, option = geometry, friction # the names `geometry` and `friction` become systems below
     heat = heat_transfer
 
-    @named port_a = FluidPort()
-    @named port_b = FluidPort()
+    @named port_a = FluidPort(; medium)
+    @named port_b = FluidPort(; medium)
     geometry = pipe_geometry(shape, n; name = :geometry)
     friction = closure_system(option; name = :friction)
     systems = [port_a, port_b, geometry, friction]
@@ -118,20 +118,45 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
         end
     end
 
-    # Mass and energy balances, d(rho V)/dt = m_b and d((rho h - p) V)/dt = E, solved for the derivatives of p and h
+    # Mass and energy balances
     for i in 1:n
         V = at(geometry.area, i) * at(geometry.dlength, i)
-        (; rho_p, rho_h) = fluid[i]
         lift = (m_flow[i] + m_flow[i + 1]) / 2 * g_n * at(geometry.dheight, i)
         push!(eqs, rho[i] ~ fluid[i].rho, T[i] ~ fluid[i].T, mu[i] ~ fluid[i].mu)
         push!(eqs, m_b[i] ~ m_flow[i] - m_flow[i + 1])
         push!(eqs, E_b[i] ~ H_flow[i] - H_flow[i + 1] + Q_flow[i] - lift - h[i] * m_b[i])
-        push!(eqs, D(p[i]) ~ (m_b[i] - rho_h / rho[i] * E_b[i]) / (V * (rho_p + rho_h / rho[i])))
-        push!(eqs, D(h[i]) ~ (E_b[i] / V + D(p[i])) / rho[i])
+        append!(eqs, mass_and_energy(fluid[i], p[i], h[i], rho[i], V, m_b[i], E_b[i]))
+    end
+
+    # Trace substances
+    sizes = trace_sizes(medium)
+    traces = eachindex(sizes)
+    if !isempty(sizes)
+        trace_start = @parameters C_start[1:n, traces] = filled(start_traces(start.C, n, traces), n, length(sizes)) [description = "Start concentrations per kg of fluid"]
+        pars = [pars; trace_start]
+        trace_vars = @variables begin
+            (C(t))[1:n, traces], [description = "Concentration of each trace substance, per kg of fluid"]
+            (C_scaled(t))[1:n, traces], [description = "The same over its usual size"]
+            (C_flow(t))[1:(n + 1), traces], [description = "Flow rate of each trace substance through each face, one pipe"]
+        end
+        vars = [vars; trace_vars]
+    end
+    for k in traces
+        C_a, C_b = instream(outflow_traces(port_a, medium)[k]), instream(outflow_traces(port_b, medium)[k])
+        push!(eqs, outflow_traces(port_a, medium)[k] ~ C[1, k], outflow_traces(port_b, medium)[k] ~ C[n, k])
+        for i in 1:(n + 1)
+            push!(eqs, C_flow[i, k] ~ semi_linear(m_flow[i], i == 1 ? C_a : C[i - 1, k], i == n + 1 ? C_b : C[i, k]))
+        end
+        for i in 1:n
+            mass = rho[i] * at(geometry.area, i) * at(geometry.dlength, i)
+            append!(eqs, trace_balance(C_scaled[i, k], sizes[k], mass, C[i, k], m_b[i], C_flow[i, k] - C_flow[i + 1, k]))
+        end
     end
 
     start_values = [p => [p_start[i] for i in 1:n], h => h_start]
     # In units of 10 g/s and 10 kW, see ADR 5
     balances = [[100 * m_b[i] for i in 1:n]; [E_b[i] / 1.0e4 for i in 1:n]]
-    return System(eqs, t, vars, pars; name, systems, starting(start, start_values, balances)...)
+    conditions = starting(start, start_values, balances)
+    isempty(sizes) || (conditions = with_traces(conditions, [C_scaled => [C_start[i, k] / sizes[k] for i in 1:n, k in traces]]))
+    return System(eqs, t, vars, pars; name, systems, conditions...)
 end
