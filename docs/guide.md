@@ -1,0 +1,213 @@
+# ModelingToolkit for someone who knows TRANSFORM
+
+The code on this page runs as a test, from top to bottom.
+
+## The idea
+
+| In TRANSFORM | Here |
+|:--|:--|
+| `model` | a Julia function marked `@component` that returns a `System` |
+| `connector` with `flow` and `stream` | the same, a function marked `@connector` |
+| `connect(a, b)` | `connect(a, b)`, also of three or more |
+| `parameter Real x = 1` | a keyword of the function; a number becomes a parameter |
+| input variable `input Real x = ...` | the same keyword, given an expression in time |
+| `replaceable package Medium` | keyword `medium = Water()` |
+| `replaceable model HeatTransfer` | keyword `heat_transfer = TwoRegionNusselt()` |
+| `redeclare` with your own | your own type with one or two methods |
+| `pipe(wall(d = 2))` from outside | `sys.pipe.wall.d => 2` when you run it |
+| `start=`, `fixed=true` / `false` | `FixedStart(...)` / `SteadyStart(...)` |
+| `semiLinear`, `inStream` | `semi_linear`, `instream` |
+| translate | `mtkcompile`, then `ODEProblem` |
+| simulate | `solve` |
+| result file | the solution: `sol[sys.pipe.T[1]]` |
+
+## A first model
+
+Water flows through a steel pipe whose outside is kept hot.
+
+```julia
+using TRANSFORM, ModelingToolkit, OrdinaryDiffEqBDF
+using ModelingToolkit: t_nounits as t, D_nounits as D
+
+water = Water()
+n = 5 # volumes along the pipe
+
+@named source = MassFlowSource(medium = water, m_flow = 0.5, T = 300.0)
+@named sink = PressureBoundary(medium = water, p = 2.0e5, T = 300.0)
+@named pipe = PipeWithWall(
+    medium = water, geometry = StraightPipe(diameter = 0.05, length = 2.0), n = n,
+    material = SS316(), thickness = 0.005, n_r = 2,
+    start = FixedStart(p = 2.0e5, T = 300.0), start_wall = FixedStart(T = 300.0)
+)
+@named outside = FixedTemperature(T = 350.0, n = n)
+
+@named model = System(
+    [
+        connect(source.port, pipe.port_a)
+        connect(pipe.port_b, sink.port)
+        connect(outside.port, pipe.heat_port)
+    ], t, [], []; systems = [source, sink, pipe, outside]
+)
+
+sys = mtkcompile(model)
+prob = ODEProblem(sys, [], (0.0, 60.0))
+sol = solve(prob, FBDF(); reltol = 1.0e-6, abstol = 1.0e-6)
+```
+
+`@named` gives the component the name of its variable. SI units everywhere, temperatures in kelvin.
+
+Every variable can be read from the solution, a state or not:
+
+```julia
+sol[sys.pipe.pipe.T[n]]                       # at every step
+sol(30.0, idxs = sys.pipe.pipe.T[n])          # at 30 s
+sol[sys.pipe.pipe.Q_flow[1]][end]             # heat from the wall into the first volume, at the end
+```
+
+## Change a number
+
+Any parameter, however deep, is reached by its path. Nothing has to be passed up through the layers, and nothing is compiled again:
+
+```julia
+thicker = remake(prob; p = [sys.pipe.wall.thickness => 0.01, sys.outside.T => 340.0])
+sol_thicker = solve(thicker, FBDF(); reltol = 1.0e-6, abstol = 1.0e-6)
+```
+
+The wall takes its radius from the pipe. Change `sys.pipe.pipe.geometry.diameter` and both follow.
+
+What changes the *equations* is a keyword, and needs compiling again: the medium, a correlation, the number of volumes.
+
+## Let a number vary
+
+A boundary takes an expression in time where it takes a number. This is the "everything is an input" of TRANSFORM:
+
+```julia
+@named pulsing = MassFlowSource(medium = water, m_flow = 0.5 + 0.2 * sin(t), T = 300.0)
+```
+
+The price is that a number can be changed after compiling and an expression cannot, except for the parameters in it.
+
+## Choose a start
+
+- `FixedStart(p = ..., T = ...)`: the run starts there.
+- `SteadyStart(p = ..., T = ...)`: the run starts where nothing changes. The values only say where to search.
+
+Each value is a number or a vector with one for each volume. Inside, this is the difference between `initial_conditions` (fixed) and `guesses`; a user can override either in the `ODEProblem`.
+
+To search from somewhere else, make a new `ODEProblem` from the same `sys`, with `sys.pipe.pipe.T_start => ...`. `remake` keeps the old guess. (A `FixedStart` can be changed by either.) The search ends when each balance is met to the `abstol` of `solve`: with 1e-6 that is 1e-8 kg/s and 0.01 W for the fluid and 1e-5 W for the wall. For water, 0.01 W is 0.002 K at a flow of 1 g/s but 2 K at 1 mg/s, so tighten it for very small flows.
+
+```julia
+@named steady = PipeWithWall(
+    medium = water, geometry = StraightPipe(diameter = 0.05, length = 2.0), n = n,
+    material = SS316(), thickness = 0.005,
+    start = SteadyStart(p = 2.0e5, T = 310.0), start_wall = SteadyStart(T = 330.0)
+)
+```
+
+## Swap a correlation, or write one
+
+```julia
+@named pipe2 = GenericPipe(
+    medium = LinearLiquid(), geometry = StraightPipe(diameter = 0.05, length = 2.0),
+    heat_transfer = ConstantCoefficient(2000.0), start = FixedStart(p = 2.0e5, T = 300.0)
+)
+```
+
+Your own needs a type for its numbers and a method for its formula:
+
+```julia
+Base.@kwdef struct PowerLaw <: AbstractHeatTransfer
+    C::Float64 = 0.023
+    exponent::Float64 = 0.8
+end
+
+TRANSFORM.Fluid.heat_transfer_coefficient(::PowerLaw, parameters, f) =
+    parameters.C * f.Re^parameters.exponent * f.Pr^0.4 * f.lambda / f.diameter
+
+@named pipe3 = GenericPipe(
+    medium = water, geometry = StraightPipe(diameter = 0.05, length = 2.0),
+    heat_transfer = PowerLaw(C = 0.025), start = FixedStart(p = 2.0e5, T = 300.0)
+)
+```
+
+Its numbers are parameters like any other, at `pipe3.heat_transfer.C`. A formula with `if`, or a long one, goes into a function of its own with `@register_symbolic`, as in `internal_flow.jl`. A medium works the same way: a type, `fluid_state` and `enthalpy`.
+
+## Write a component
+
+A tank that is always full and well stirred:
+
+```julia
+using TRANSFORM.Fluid: FluidPort
+using TRANSFORM.Utilities: semi_linear
+
+@component function StirredTank(; name, medium, volume, p_start = 1.0e5, T_start = 300.0)
+    @named port_a = FluidPort()
+    @named port_b = FluidPort()
+    pars = @parameters volume = volume p_start = p_start T_start = T_start
+    vars = @variables h(t) T(t)
+    fluid = fluid_state(medium, port_a.p, h)
+    eqs = [
+        port_a.p ~ port_b.p
+        port_a.m_flow + port_b.m_flow ~ 0 # the density hardly changes
+        port_a.h_outflow ~ h
+        port_b.h_outflow ~ h
+        T ~ fluid.T
+        fluid.rho * volume * D(h) ~
+            semi_linear(port_a.m_flow, instream(port_a.h_outflow), h) +
+            semi_linear(port_b.m_flow, instream(port_b.h_outflow), h)
+    ]
+    return System(
+        eqs, t, vars, pars; name, systems = [port_a, port_b],
+        initial_conditions = [h => enthalpy(medium, p_start, T_start)]
+    )
+end
+
+@named feed = MassFlowSource(medium = water, m_flow = 1.0, T = 320.0)
+@named tank = StirredTank(medium = water, volume = 0.1)
+@named drain = PressureBoundary(medium = water, p = 1.0e5, T = 300.0)
+```
+
+An equation is written with `~`; `=` is Julia's assignment. Arrays of equations are ordinary Julia arrays, so a loop over volumes is an ordinary loop.
+
+## Connect volumes to resistances
+
+As in TRANSFORM, an end of a pipe either sets the pressure (a volume is there) or the flow (a resistance is there): `pressure_at_a` and `pressure_at_b`. Alternate them. The pipe's default, pressure at `a` and flow at `b`, lets pipes follow one another.
+
+Two volumes directly joined also run: ModelingToolkit removes one state. It then warns that there are more start values than states ("initialization system is overdetermined"), and the two start pressures must agree. Two resistances directly joined give an algebraic equation that is solved in every step.
+
+Where three or more ports meet, ModelingToolkit smooths the mixing below 1e-4 kg/s, and the mixture is then wrong: 0.01 and 0.03 g/s at 100 and 200 kJ/kg gave 152 instead of 175. Put a volume at a joint whose flows may be that small or stop.
+
+## Many equal pipes
+
+`n_parallel = 100`: the ports carry the flow of all hundred, everything inside is one pipe.
+
+## Solvers and tolerance
+
+Start with `FBDF()` and `reltol = abstol = 1e-6`. Dymola's usual 1e-4 is not enough here: one pipe with a wall was 1.3 K off at 1e-3 and 0.03 K at 1e-4, and took longer than at 1e-6, where it was 0.0002 K off. `Rodas5P()` is more exact for the same tolerance in small models.
+
+From about 50 volumes add `sparse = true, sparsity = true` to the `ODEProblem`. At 100 volumes it makes the run many times faster.
+
+The first run of a model compiles it: seconds for 10 volumes, about half a minute for 300, minutes for 1,000. Later runs, also with other parameters, need no compiling. See [ADR 8](adr/0008-number-of-volumes.md).
+
+## What was awkward before
+
+The README of the old Dyad trial listed what stood in the way. Tried again in ModelingToolkit 11.50:
+
+| Then | Now |
+|:--|:--|
+| A parameter cannot become a variable without a new model | Solved for boundaries: the keyword takes either. A new component does it with `quantity!`. |
+| Start value: fixed or a guess? | Two separate things, see above |
+| A parameter deep inside must be passed through each layer | Solved, by path |
+| No sub-folders, so no two components with one name | Solved by Julia modules |
+| Unit types clash with component names | No unit types here; units are in the text. But Julia's own names clash: `Pipe` is taken. |
+| `*_flow` names | Used |
+| `connect` with more than two | Works |
+| Values that are not states | Works, and for models without any state |
+| Replaceable models | Keywords, see above |
+| `if` / `elseif` / `else` | In an ordinary function. In an equation itself, `ifelse` |
+| "Cyclic guesses" error in a chain of resistances | Gone: a chain without states or guesses runs |
+| An extra `analysis` for each simulation | Gone |
+| Several tests at once fail | Works |
+| Constants such as `pi` | `π` is part of Julia; others from the package PhysicalConstants |
+| Ports with other names mapped automatically | Still no: write a small adapter component |
+| A diagram | None. This is the largest loss against Dymola. |

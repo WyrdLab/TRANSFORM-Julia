@@ -1,0 +1,11 @@
+# Findings about TRANSFORM
+
+Errors found in TRANSFORM (commit `ebe12139`) while porting, each shown with an outside source: **none so far.**
+
+## Chosen differently here, not an error there
+
+**Friction in one form.** TRANSFORM, like Modelica.Fluid, calculates the flow from the pressure loss with the Colebrook-White equation and the pressure loss from the flow with the Swamee-Jain approximation. It documents that the two differ, mostly between laminar and turbulent flow. Which one a pipe uses follows from its momentum balance (`from_dp`). For 1 kg/s of water in a pipe of 10 mm, roughness 0.025 mm, by hand: 210,874 and 212,622 Pa for each metre. This port has the first only.
+
+**Static head.** TRANSFORM weighs the fluid in a pipe with the density upstream, which it documents. The head then jumps where the flow turns around, and a smooth curve hides the jump. This port takes the density of what is in each part of the pipe, so that there is no jump and standing water has its hydrostatic pressure.
+
+**Conduction along a pipe's wall.** TRANSFORM puts the first node of the wall at the end of the pipe when the fluid's first node is there, so that heat crosses 1.5 cells to the second. Here the nodes are in the middle of their cells. In a wall of two cells this gives 1.5 times TRANSFORM's axial heat flow with the default ends, twice with the pressure set at both, and the same with it set at neither; with more cells the difference fades. An insulated wall with a cosine temperature agrees with the exact rate of its grid.

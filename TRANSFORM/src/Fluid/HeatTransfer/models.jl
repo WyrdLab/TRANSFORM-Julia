@@ -1,0 +1,28 @@
+export AbstractHeatTransfer, ConstantCoefficient, TwoRegionNusselt, heat_transfer_coefficient
+
+"""
+    AbstractHeatTransfer
+
+Heat transfer between the fluid and the wall of a pipe. A new one defines
+`heat_transfer_coefficient(option, parameters, f)` in W/(m²·K), with `f` the fluid in one volume: `Re`, `Pr`, `lambda` and
+`diameter`. `parameters` holds the numbers of the option, as parameters of the model.
+"""
+abstract type AbstractHeatTransfer end
+
+"    ConstantCoefficient(alpha)\n\nThe same heat transfer coefficient `alpha`, in W/(m²·K), in every volume."
+struct ConstantCoefficient <: AbstractHeatTransfer
+    alpha::Float64
+end
+heat_transfer_coefficient(::ConstantCoefficient, parameters, f) = parameters.alpha
+
+"""
+    TwoRegionNusselt(; Nu_laminar = 4.36)
+
+`Nu_laminar` in laminar flow, Dittus-Boelter in turbulent flow. With the exponent 0.4 for a fluid that is heated, in both
+directions, as in TRANSFORM: for water that is cooled (Pr = 7) this is about 20 % too high.
+"""
+Base.@kwdef struct TwoRegionNusselt <: AbstractHeatTransfer
+    Nu_laminar::Float64 = 4.36
+end
+heat_transfer_coefficient(::TwoRegionNusselt, parameters, f) =
+    nusselt_two_region(f.Re, f.Pr, parameters.Nu_laminar) * f.lambda / f.diameter
