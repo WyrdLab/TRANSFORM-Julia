@@ -1,5 +1,6 @@
-
-using TRANSFORM
+# All tests, or those named: `julia --project=test test/runtests.jl media pipe`
 using Test
-    
-include("../generated/tests.jl")
+files = isempty(ARGS) ? ["media", "friction", "conduction", "pipe", "dymola", "guide"] : ARGS
+@testset "$f" for f in files
+    include("$f.jl")
+end

@@ -1,0 +1,127 @@
+export GenericPipe
+
+"""
+    GenericPipe(; name, medium, geometry, start, n = 1, friction = WallFriction(), heat_transfer = nothing,
+         pressure_at_a = true, pressure_at_b = false, n_parallel = 1, g_n = 9.80665)
+
+Flow through a pipe, divided along its length into `n` volumes with their own pressure and enthalpy. TRANSFORM:
+`Fluid.Pipes.GenericPipe_MultiTransferSurface`, with a steady momentum balance and one heat transfer surface.
+
+- `port_a`, `port_b`: the ends. `m_flow[1]` enters at `a`; `m_flow[n + 1]` leaves at `b`.
+- `heat_port`: the inner face of the wall, one element per volume; only with a `heat_transfer`.
+- `pressure_at_a`, `pressure_at_b`: whether the pipe sets the pressure at that end (a volume is there), or the flow (a
+  resistance is there). Join an end that sets the pressure to something that sets the flow.
+- `start`: a [`FixedStart`](@ref) or a [`SteadyStart`](@ref).
+- `n_parallel`: the pipe stands for this many identical ones. The flows at the ports are those of all of them; every
+  variable inside is that of one.
+"""
+@component function GenericPipe(;
+        name, medium, geometry, start, n = 1, friction = WallFriction(), heat_transfer = nothing,
+        pressure_at_a = true, pressure_at_b = false, n_parallel = 1, g_n = 9.80665
+    )
+    pressure_at_a && pressure_at_b && n == 1 &&
+        throw(ArgumentError("a pipe that sets the pressure at both ends needs at least two volumes"))
+    shape, option = geometry, friction # the names `geometry` and `friction` become systems below
+    heat = heat_transfer
+
+    @named port_a = FluidPort()
+    @named port_b = FluidPort()
+    geometry = pipe_geometry(shape, n; name = :geometry)
+    friction = closure_system(option; name = :friction)
+    systems = [port_a, port_b, geometry, friction]
+
+    p_start, T_start = (x isa Number ? fill(float(x), n) : x for x in (start.p, start.T))
+    pars = @parameters begin
+        n_parallel = n_parallel, [description = "Number of identical pipes"]
+        g_n = g_n, [description = "Gravitational acceleration in m/s²"]
+        p_start[1:n] = p_start, [description = "Start pressure in Pa"]
+        T_start[1:n] = T_start, [description = "Start temperature in K"]
+    end
+    vars = @variables begin
+        (p(t))[1:n], [description = "Pressure"]
+        (h(t))[1:n], [description = "Specific enthalpy"]
+        (T(t))[1:n], [description = "Temperature"]
+        (rho(t))[1:n], [description = "Density"]
+        (mu(t))[1:n], [description = "Viscosity"]
+        (m_flow(t))[1:(n + 1)], [description = "Mass flow rate through each face, one pipe"]
+        (H_flow(t))[1:(n + 1)], [description = "Enthalpy flow rate through each face, one pipe"]
+        (Q_flow(t))[1:n], [description = "Heat flow rate into each volume, one pipe"]
+        (m_b(t))[1:n], [description = "Net mass flow rate into each volume"]
+        (E_b(t))[1:n], [description = "Net energy flow rate into each volume, less h times m_b"]
+    end
+
+    # The fluid that would come in at each end
+    h_a, h_b = instream(port_a.h_outflow), instream(port_b.h_outflow)
+    inside(i) = (; p = p[i], rho = rho[i], mu = mu[i])
+    outside(port, h) = (; p = port.p, fluid_state(medium, port.p, h)...)
+    fluid = [fluid_state(medium, p[i], h[i]) for i in 1:n]
+
+    eqs = Equation[
+        port_a.m_flow ~ n_parallel * m_flow[1]
+        port_b.m_flow ~ -n_parallel * m_flow[n + 1]
+        port_a.h_outflow ~ h[1]
+        port_b.h_outflow ~ h[n]
+        H_flow[1] ~ semi_linear(m_flow[1], h_a, h[1])
+        H_flow[n + 1] ~ semi_linear(m_flow[n + 1], h[n], h_b)
+    ]
+    append!(eqs, [H_flow[i] ~ semi_linear(m_flow[i], h[i - 1], h[i]) for i in 2:n])
+
+    # Momentum. A segment joins the centres of two volumes, or a centre and an end of the pipe. At an end that sets the
+    # pressure there is no segment: that volume's pressure is the one at the end, and its whole length lies before the
+    # next segment's centre.
+    part(i) = ((i == 1 && pressure_at_a) || (i == n && pressure_at_b)) ? 1 : 1 // 2
+    function segment(i, left, right, parts)
+        over(x) = sum(w * at(x, j) for (j, w) in parts)
+        j = first(first(parts))
+        g = (; length = over(geometry.dlength), diameter = at(geometry.diameter, j), area = at(geometry.area, j), roughness = at(geometry.roughness, j))
+        # Each part is as heavy as the fluid of the volume it lies in, whichever way the fluid flows. TRANSFORM takes the density
+        # upstream, which makes the static head jump where the flow turns around.
+        head = g_n * sum(w * at(geometry.dheight, j) * rho[j] for (j, w) in parts)
+        push!(eqs, m_flow[i] ~ segment_m_flow(option, friction, left.p - right.p - head, left, right, g))
+    end
+    pressure_at_a ? push!(eqs, port_a.p ~ p[1]) : segment(1, outside(port_a, h_a), inside(1), [(1, n == 1 && pressure_at_b ? 1 : 1 // 2)])
+    for i in 2:n
+        segment(i, inside(i - 1), inside(i), [(i - 1, part(i - 1)), (i, part(i))])
+    end
+    pressure_at_b ? push!(eqs, port_b.p ~ p[n]) : segment(n + 1, inside(n), outside(port_b, h_b), [(n, n == 1 && pressure_at_a ? 1 : 1 // 2)])
+
+    # Heat transfer
+    if heat === nothing
+        append!(eqs, [Q_flow[i] ~ 0 for i in 1:n])
+    else
+        @named heat_port = HeatPort(; n)
+        heat_transfer = closure_system(heat; name = :heat_transfer)
+        push!(systems, heat_port, heat_transfer)
+        coefficients = @variables begin
+            (Re(t))[1:n], [description = "Reynolds number"]
+            (alpha(t))[1:n], [description = "Heat transfer coefficient in W/(m²·K)"]
+        end
+        append!(vars, coefficients)
+        for i in 1:n
+            diameter, area = at(geometry.diameter, i), at(geometry.area, i)
+            f = (; Re = Re[i], Pr = mu[i] * fluid[i].cp / fluid[i].lambda, fluid[i].lambda, diameter)
+            push!(eqs, Re[i] ~ diameter * abs(m_flow[i] + m_flow[i + 1]) / 2 / (area * mu[i]))
+            push!(eqs, alpha[i] ~ heat_transfer_coefficient(heat, heat_transfer, f))
+            push!(eqs, Q_flow[i] ~ alpha[i] * at(geometry.perimeter, i) * at(geometry.dlength, i) * (heat_port.T[i] - T[i]))
+            push!(eqs, heat_port.Q_flow[i] ~ n_parallel * Q_flow[i])
+        end
+    end
+
+    # Mass and energy balances, d(rho V)/dt = m_b and d((rho h - p) V)/dt = E, solved for the derivatives of p and h
+    for i in 1:n
+        V = at(geometry.area, i) * at(geometry.dlength, i)
+        (; rho_p, rho_h) = fluid[i]
+        lift = (m_flow[i] + m_flow[i + 1]) / 2 * g_n * at(geometry.dheight, i)
+        push!(eqs, rho[i] ~ fluid[i].rho, T[i] ~ fluid[i].T, mu[i] ~ fluid[i].mu)
+        push!(eqs, m_b[i] ~ m_flow[i] - m_flow[i + 1])
+        push!(eqs, E_b[i] ~ H_flow[i] - H_flow[i + 1] + Q_flow[i] - lift - h[i] * m_b[i])
+        push!(eqs, D(p[i]) ~ (m_b[i] - rho_h / rho[i] * E_b[i]) / (V * (rho_p + rho_h / rho[i])))
+        push!(eqs, D(h[i]) ~ (E_b[i] / V + D(p[i])) / rho[i])
+    end
+
+    start_values = [p => [p_start[i] for i in 1:n], h => [enthalpy(medium, p_start[i], T_start[i]) for i in 1:n]]
+    # In kg/s and MW: an error of 1 kg/s then weighs as much as 1 MJ/kg of enthalpy, and the search converges from a start
+    # without flow. With the energy in W it often does not.
+    balances = [[m_b[i] for i in 1:n]; [E_b[i] / 1.0e6 for i in 1:n]]
+    return System(eqs, t, vars, pars; name, systems, starting(start, start_values, balances)...)
+end

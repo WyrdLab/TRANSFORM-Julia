@@ -1,8 +1,19 @@
+"""
+TRANSFORM in Julia: components for thermal-hydraulic systems, built on ModelingToolkit. See `docs/guide.md`.
+"""
 module TRANSFORM
 
-include("../generated/types.jl")
-include("../generated/definitions.jl")
-include("../generated/experiments.jl")
-include("../generated/precompilation.jl")
-    
-end # module TRANSFORM
+using Reexport: @reexport
+
+include("Math/Math.jl")
+include("Utilities/Utilities.jl")
+include("Media/Media.jl")
+include("HeatAndMassTransfer/HeatAndMassTransfer.jl")
+include("Fluid/Fluid.jl")
+
+using .Math: Math
+using .Utilities: Utilities, FixedStart, SteadyStart
+@reexport using .Media, .HeatAndMassTransfer, .Fluid
+export FixedStart, SteadyStart
+
+end
