@@ -17,8 +17,8 @@ end
     from_zero = HeadCurve([0.0, 0.1, 0.15], [60.0, 30.0, 0.0])
     @test pump_head(parabola, 0.1, 1.0) ≈ 30 && pump_head(parabola, 0.0, 1.0) == 50
     @test pump_head(parabola, 0.05, 1.0) ≈ 50 - 20 / 4 rtol = 1.0e-3
-    @test pump_head(curve, 0.01, 1.0) == 20
-    @test pump_head(from_zero, 0.15, 1.0) ≈ 0 atol = 1.0e-12
+    @test pump_head(curve, 0.01, 1.0) ≈ 20 rtol = 1.0e-7
+    @test pump_head(from_zero, 0.15, 1.0) ≈ 0 atol = 1.0e-6
     for (c, size) in ((parabola, 0.1), (curve, 0.01), (from_zero, 0.1))
         for speed in (0.0, 1.0e-6, 0.01, 0.5, 1.0, 1.3)
             # A larger flow has a smaller head, with no jump, also backward and at rest
@@ -44,13 +44,33 @@ end
     curve = HeadCurve([0.0, 0.01, 0.015], [40.0, 20.0, 0.0])
     power = PowerCurve([0.0, 0.01, 0.015], [2.0e3, 3.0e3, 3.3e3]; rho = 996.0)
     for f in (pump_head, pump_power), x in (-0.01, 0.0, 0.01)
-        @test ForwardDiff.derivative(speed -> f(f === pump_head ? curve : power, x, speed), 0.0) == 0
+        g(speed) = f(f === pump_head ? curve : power, x, speed)
+        @test ForwardDiff.derivative(g, 0.0) ≈ (g(1.0e-8) - g(0.0)) / 1.0e-8 atol = 1.0e-3
     end
     @test ForwardDiff.derivative(V -> pump_head(curve, V, 0.0), 0.0) < 0
     # At rest between equal pressures
     @named pump = Pump(; medium = water, head = curve, efficiency = 0.7, speed = 0)
     sys, sol = simulate(lifting(pump, water, 1.0e5, 1.0e5), 1.0)
     @test abs(final(sol, sys.pump.m_flow)) < 1.0e-6
+end
+
+@testset "pumps that fade to rest" begin
+    # Between equal pressures, with curves that begin at, above and below 0 flow
+    curves = (HeadCurve([0.0, 0.01], [40.0, 20.0]), HeadCurve([0.0, 0.01, 0.015], [40.0, 20.0, 0.0]), HeadCurve([0.008, 0.01, 0.012], [20.6, 20.0, 18.0]), HeadCurve([-0.01, 0.0], [40.0, 20.0]), QuadraticHead(V_flow = 0.01, head = 20.0))
+    for head in curves, check in (false, true), tol in (1.0e-6, 1.0e-8)
+        @named pump = Pump(; medium = LinearLiquid(), head, efficiency = 0.7, check, speed = max(0, 1 - 2t))
+        sys, sol = simulate(lifting(pump, LinearLiquid(), 6.0e5, 6.0e5), 2.0; tol)
+        @test sol[sys.pump.V_flow][1] > 0.005
+        @test abs(final(sol, sys.pump.V_flow)) < 1.0e-4
+    end
+    # A check holds back also for a curve with flows below 0 only
+    @named pump = Pump(; medium = water, head = HeadCurve([-0.02, -0.01], [40.0, 30.0]), efficiency = 0.7, check = true)
+    sys, sol = simulate(lifting(pump, water, 6.0e5, 9.0e5), 1.0)
+    @test final(sol, sys.pump.V_flow) == 0
+    powers = [3.0e3, 1.0e3]
+    power = PowerCurve([0.0, 0.01], powers; rho = 1000.0)
+    powers .= 100
+    @test pump_power(power, 0.0025, 1.0) ≈ 2500
 end
 
 @testset "power by the affinity laws, by hand" begin

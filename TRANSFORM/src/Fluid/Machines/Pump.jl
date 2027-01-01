@@ -38,25 +38,29 @@ struct HeadCurve <: AbstractPumpHead
     V_flows::Vector{Float64}
     heads::Vector{Float64}
     slopes::Vector{Float64}
-    HeadCurve(V_flows, heads) = new(V_flows, heads, smooth_slopes(V_flows, heads))
+    HeadCurve(V_flows, heads) = new(collect(Float64, V_flows), collect(Float64, heads), smooth_slopes(V_flows, heads)) # copies
 end
-flow_size(curve::HeadCurve) = curve.V_flows[end]
+flow_size(curve::HeadCurve) = maximum(abs, curve.V_flows)
 function pump_head(curve::HeadCurve, V_flow::PlainReal, speed::PlainReal)
     (; V_flows, heads, slopes) = curve
-    speed = plain(speed) > 0 ? speed : zero(speed)
+    speed = plain(speed) >= 0 ? speed : zero(speed)
     # Resistance of the parabola through both ends; above 0, so that a flat curve does not divide by 0
     fall = max(1.0e-30, abs(heads[1] - heads[end]) / max(1.0e-30, abs(V_flows[end] * abs(V_flows[end]) - V_flows[1] * abs(V_flows[1]))))
-    # Not flat at 0, where nothing else may resist the flow through a pump at rest
-    bend(x) = plain(x) < 0 ? zero(x) : fall * x * sqrt(x^2 + (0.01 * flow_size(curve))^2)
+    bend(x) = plain(x) < 0 ? zero(x) : fall * x^2
+    # Not flat at 0 in a pump at rest, where nothing else may resist the flow; of no effect from 5 % speed on
+    small = 0.01 * flow_size(curve)
+    rounding = fall * (V_flow * sqrt(V_flow^2 + small^2) - V_flow * abs(V_flow)) * 1.0e-4 / (1.0e-4 + speed^2)
     # No division by the speed, except between the ends, where it is not 0. `plain`: a derivative must not choose the branch
     below, above = speed * V_flows[1] - V_flow, V_flow - speed * V_flows[end]
-    if plain(above) >= 0
-        return speed^2 * heads[end] + speed * slopes[end] * above - bend(above - speed * max(0, -slopes[end]) / 2fall)
+    head = if plain(above) >= 0
+        speed^2 * heads[end] + speed * slopes[end] * above - bend(above - speed * max(0, -slopes[end]) / 2fall)
     elseif plain(below) > 0
         from = speed * (V_flows[1] + min(0, slopes[1]) / 2fall)
-        return speed^2 * heads[1] - speed * slopes[1] * below + bend((plain(from) < 0 ? from : zero(from)) - V_flow)
+        speed^2 * heads[1] - speed * slopes[1] * below + bend((plain(from) <= 0 ? from : zero(from)) - V_flow)
+    else
+        speed^2 * along(V_flows, heads, slopes, V_flow / speed)
     end
-    return speed^2 * along(V_flows, heads, slopes, V_flow / speed)
+    return head - rounding
 end
 function along(xs, ys, slopes, x)
     i = clamp(searchsortedlast(xs, plain(x)), 1, length(xs) - 1)
@@ -75,11 +79,11 @@ struct PowerCurve
     powers::Vector{Float64}
     slopes::Vector{Float64}
     rho::Float64
-    PowerCurve(V_flows, powers; rho) = new(V_flows, powers, smooth_slopes(V_flows, powers), rho)
+    PowerCurve(V_flows, powers; rho) = new(collect(Float64, V_flows), collect(Float64, powers), smooth_slopes(V_flows, powers), rho) # copies
 end
 function pump_power(curve::PowerCurve, V_flow::PlainReal, speed::PlainReal)
     (; V_flows, powers, slopes) = curve
-    speed = plain(speed) > 0 ? speed : zero(speed)
+    speed = plain(speed) >= 0 ? speed : zero(speed)
     below, above = V_flow - speed * V_flows[1], V_flow - speed * V_flows[end]
     plain(above) >= 0 && return max(0, speed^3 * powers[end] + speed^2 * slopes[end] * above)
     plain(below) < 0 && return max(0, speed^3 * powers[1] + speed^2 * slopes[1] * below)
@@ -98,7 +102,7 @@ TRANSFORM: `Fluid.Machines.Pump` and `Pump_Controlled` with `controlType = "RPM"
 - `speed`: over the nominal one; a number or an expression in time.
 - `efficiency`, for a pump that pushes forward: the shaft power is the flow times the pressure rise over `rho * efficiency`. Where the flow
   turns back or the pressure falls it is 0, as in a pump at rest; for a running pump it is not right there.
-- `power`: in its place a [`PowerCurve`](@ref), for any flow. All the power heats the fluid. Below a hundredth of the `V_flow` of the parabola or of the last
+- `power`: in its place a [`PowerCurve`](@ref), for any flow. All the power heats the fluid. Below a hundredth of the `V_flow` of the parabola or of the largest
   flow of the curve, part of it is lost, because the fluid would become infinitely hot without flow. Where that matters, give the lost part as heat to a
   `MixingVolume` behind the pump.
 - `check`: whether nothing may flow back. This takes 0.005 % of the head without flow at the nominal speed.

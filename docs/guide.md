@@ -253,7 +253,7 @@ watts = PowerCurve([0.0, 0.01, 0.015], [2.0e3, 3.0e3, 3.3e3]; rho = 996.0)
 @named dosing_pump = MassFlowPump(medium = water, m_flow = 0.2)
 ```
 
-`speed` is a part of the nominal one. Flow, head and power follow it by the affinity laws, down to a pump at rest, which is then a resistance. (Below 1 % of the nominal flow the resistance is rounded, and the laws do not hold exactly.) The curves are fixed when the model is compiled; `speed` and `efficiency` can be changed after. A pump has no volume: put one on each side, or a boundary. An `efficiency` holds while the pump pushes forward. For a running pump whose flow turns back or stops, give a `PowerCurve`. There is no shaft with inertia yet.
+`speed` is a part of the nominal one. Flow, head and power follow it by the affinity laws, down to a pump at rest, which is then a resistance. (Near rest the resistance is rounded, so the laws do not hold exactly: for a `QuadraticHead` below some percent of the nominal flow, for a `HeadCurve` below some percent of the nominal speed.) The curves are fixed when the model is compiled; `speed` and `efficiency` can be changed after. A pump has no volume: put one on each side, or a boundary. An `efficiency` holds while the pump pushes forward. For a running pump whose flow turns back or stops, give a `PowerCurve`. There is no shaft with inertia yet.
 
 ## Many equal pipes
 
