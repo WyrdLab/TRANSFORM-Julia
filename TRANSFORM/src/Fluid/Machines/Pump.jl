@@ -43,7 +43,7 @@ struct HeadCurve <: AbstractPumpHead
     HeadCurve(V_flows, heads) = new(collect(Float64, V_flows), collect(Float64, heads), smooth_slopes(V_flows, heads)) # copies
 end
 flow_size(curve::HeadCurve) = maximum(abs, curve.V_flows)
-head_size(curve::HeadCurve) = max(pump_head(curve, 0.0, 1.0), maximum(abs, curve.heads)) # above 0 also if nothing is left at 0 flow
+head_size(curve::HeadCurve) = max(1.0, pump_head(curve, 0.0, 1.0), maximum(abs, curve.heads)) # above 0 also if nothing is left at 0 flow
 function pump_head(curve::HeadCurve, V_flow::PlainReal, speed::PlainReal)
     (; V_flows, heads, slopes) = curve
     speed = plain(speed) >= 0 ? speed : zero(speed)
@@ -115,7 +115,7 @@ TRANSFORM: `Fluid.Machines.Pump` and `Pump_Controlled` with `controlType = "RPM"
 - `power`: in its place a [`PowerCurve`](@ref), for any flow. All the power heats the fluid. Below a hundredth of the `V_flow` of the parabola or of the largest
   flow of the curve, part of it is lost, because the fluid would become infinitely hot without flow. Where that matters, give the lost part as heat to a
   `MixingVolume` behind the pump.
-- `check`: whether nothing may flow back. This takes 0.005 % of the head without flow at the nominal speed.
+- `check`: whether nothing may flow back. This takes 0.005 % of the head without flow, or of the largest one in a curve, and at least of 1 m.
 - The density is that of the fluid that would enter at `port_a`, also when the flow turns back, as in `Pump_Controlled`.
 - `n_parallel`: number of equal pumps. The ports carry the flow of all, `m_flow` and `W` are of one.
 """
@@ -152,8 +152,8 @@ TRANSFORM: `Fluid.Machines.Pump` and `Pump_Controlled` with `controlType = "RPM"
         port_a.m_flow ~ n_parallel * m_flow
     ]
     if check
-        # Either the flow or the missing head follows from s, as in `CheckValve`; an open one costs 0.005 % of the head without flow
-        @variables s(t) [description = "Flow over its usual size, or below 0 the missing head over a tenth of that without flow", guess = 1.0]
+        # Either the flow or the missing head follows from s, as in `CheckValve`; an open one costs 0.005 % of `head_size`
+        @variables s(t) [description = "Flow over its usual size, or below 0 the missing head over a tenth of its usual size", guess = 1.0]
         push!(vars, s)
         flow = ramp(s, 1.0e-3)
         push!(eqs, V_flow ~ flow_size(head) * flow)

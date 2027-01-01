@@ -10,6 +10,8 @@ ends: join them to something that sets the pressure. TRANSFORM: the models in `F
   the diameter changes, `port_a.p - port_b.p` is the loss only, as everywhere in TRANSFORM.
 - `dheight`: how much higher `port_b` is than `port_a` in m. The fluid on the way is that which would enter at `port_a`, also when the flow turns back. TRANSFORM: `ElevationChange`.
 - `dp_small`: below this loss in Pa less flows, see `signed_root`.
+
+A coefficient K below 1e-6, as of a cone that does not change the diameter, counts as 1e-6.
 """
 @component function Fitting(; name, medium, loss, dheight = 0, dp_small = 1.0, g_n = 9.80665)
     option = loss

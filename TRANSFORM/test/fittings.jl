@@ -114,6 +114,17 @@ end
     end
 end
 
+@testset "thin steam through a narrow hole, by hand" begin
+    fitting = Fitting(; name = :hole, medium = water, loss = FixedLoss(orifice_loss(0.01); area = 0.001))
+    @named a = PressureBoundary(; medium = water, p = 1.0e5 + 100cos(t), T = 450.0)
+    @named b = PressureBoundary(; medium = water, p = 1.0e5, T = 450.0)
+    @named m = System([connect(a.port, fitting.port_a), connect(fitting.port_b, b.port)], t, [], []; systems = [a, b, fitting])
+    sys, sol = simulate(m, 3.0)
+    rho = sol(0.0; idxs = sys.b.p) / (461.526 * 450) # an ideal gas, within 1.5 %
+    @test sol(0.0; idxs = sys.hole.m_flow) ≈ 0.001 * sqrt(2rho * 100 / orifice_loss(0.01)) rtol = 1.5e-2
+    @test sol(3.0; idxs = sys.hole.m_flow) ≈ -0.001 * sqrt(-2rho * 100cos(3.0) / orifice_loss(0.01)) rtol = 1.5e-2
+end
+
 @testset "fittings without loss" begin
     for loss in (Cone(diameter_a = 0.05, diameter_b = 0.05, half_angle = 0.2), sudden_change(diameter_a = 0.05, diameter_b = 0.05), Bend(diameter = 0.05, angle = 0.0))
         fitting = Fitting(; name = :none, medium = water, loss)

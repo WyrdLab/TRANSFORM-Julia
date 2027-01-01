@@ -34,6 +34,17 @@ sys, sol = simulate(m, 1.0)
 @test sol(0.5; idxs = sys.sensor.T) ≈ 375 rtol = 1.0e-4
 @test sol(0.5; idxs = sys.sensor.rho) ≈ 498.521 rtol = 1.0e-4
 
+# The water behind the valve has no state at the pressure of the sensor, and far more of the substance; the sensor shows only what passes
+medium = WithTraces(Water(); A = 1.0e-3)
+@named a = PressureBoundary(; medium, p = 2.0e7, T = 600.0, C = [1.0e-12])
+@named b = PressureBoundary(; medium, p = 1.5e7, T = 616.0, C = [1.0e6])
+@named sensor = FluidSensor(; medium)
+@named valve = Valve(; medium, flow = LinearFlow(5.0e6))
+@named m = System([connect(a.port, sensor.port_a), connect(sensor.port_b, valve.port_a), connect(valve.port_b, b.port)], t, [], []; systems = [a, b, sensor, valve])
+sys, sol = simulate(m, 1.0)
+@test final(sol, sys.sensor.T) ≈ 600 && final(sol, sys.sensor.C[1]) ≈ 1.0e-12
+@test final(sol, sys.sensor.V_flow) ≈ 1 / 675.118 rtol = 1.0e-4
+
 # A sensor opens a valve: water that warms from 300 to 350 K lets more through
 water = Water()
 @named a = PressureBoundary(; medium = water, p = 3.0e5, T = 310.0 + 20 * t)

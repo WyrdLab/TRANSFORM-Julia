@@ -255,7 +255,7 @@ One component, `Fitting`, with the pressure loss as an option:
 @named inlet = Fitting(medium = water, loss = FixedLoss(0.5; K_back = 1.0, diameter = 0.05), dheight = 2.0) # from a vessel, 2 m up
 ```
 
-`FixedLoss` takes any coefficient K from a handbook. If you know the loss at one flow instead, a `Valve` with `LiquidFlow(flow_area(; m_flow, dp, rho))` is the same as TRANSFORM's `NominalLoss`, except for very small flows. Like a valve, a fitting sets the flow at both ends.
+`FixedLoss` takes any coefficient K from a handbook. If you know the loss at one flow instead, a `Valve` with `LiquidFlow(flow_area(; m_flow, dp, rho))` has the same square law as TRANSFORM's `NominalLoss`; at small pressure losses each rounds it in its own way. Like a valve, a fitting sets the flow at both ends.
 
 ## Sensors
 
@@ -320,7 +320,7 @@ using OrdinaryDiffEqBDF: NLNewton
 careful = FBDF(nlsolve = NLNewton(always_new = true))
 ```
 
-In trials with five one-way valves next to 23 resistances from 3 to 1,000,000 Pa/(kg/s), 20 of 230 runs stopped with `FBDF()` and none with this. Of 360 runs of a `FluidInertia` with a check, 14 stopped and none, and of 150 starts of a pump on a shaft 10 and 3. It takes two to four times as long in a pipe of 10 or 50 volumes, and it is not better everywhere: a sealed pipe that is heated stopped with it and not with `FBDF()`.
+In trials with five one-way valves next to 23 resistances from 3 to 1,000,000 Pa/(kg/s), 20 of 230 runs stopped with `FBDF()` and none with this. Of 360 runs of a `FluidInertia` with a check, 14 stopped and none, and of 150 starts of a pump on a shaft 10 and 4. It takes two to four times as long in a pipe of 10 or 50 volumes, and it is not better everywhere: a sealed pipe that is heated stopped with it and not with `FBDF()`.
 
 Pressure and enthalpy are what the solver integrates, so the mass is only as exact as the tolerance. A closed volume with 9.8 kg of water that was cooled until it began to boil lost 7 g at 1e-6 and 0.03 g at 1e-8. Check the mass where a closed loop starts or stops boiling.
 

@@ -73,6 +73,14 @@ end
         sys, sol = simulate(lifting(pump, water, 6.0e5, 7.0e5), 1.0)
         @test final(sol, sys.pump.V_flow) == 0
     end
+    # Nor if it has none at all; a constant head needs a resistance next to the pump
+    @named pump = Pump(; medium = water, head = HeadCurve([0.0, 0.01], [0.0, 0.0]), efficiency = 0.7, check = true)
+    @named a = PressureBoundary(; medium = water, p = 6.0e5, T = 300.0)
+    @named b = PressureBoundary(; medium = water, p = 7.0e5, T = 300.0)
+    @named line = Valve(; medium = water, flow = LinearFlow(1.0e4))
+    @named m = System([connect(a.port, pump.port_a), connect(pump.port_b, line.port_a), connect(line.port_b, b.port)], t, [], []; systems = [a, b, pump, line])
+    sys, sol = simulate(m, 1.0)
+    @test final(sol, sys.pump.V_flow) == 0
     # A pump at rest is a resistance, also with a curve that ends as high as it begins: 1 bar are 10.2 m, by hand with its range of 5 m at 0.02 m3/s
     @named pump = Pump(; medium = LinearLiquid(), head = HeadCurve([0.0, 0.01, 0.02], [20.0, 25.0, 20.0]), efficiency = 0.7, speed = 0)
     sys, sol = simulate(lifting(pump, LinearLiquid(), 6.0e5, 7.0e5), 1.0)

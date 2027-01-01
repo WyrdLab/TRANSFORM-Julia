@@ -22,7 +22,8 @@ Only for what flows between two components. Everything else needs no sensor: see
         rho(t), [description = "Density"]
     end
     x = max(-1, min(1, m_flow / m_flow_small))
-    passing(a, b) = (a + b) / 2 + (a - b) * x * (3 - x^2) / 4
+    # Beyond the change only the side it comes from: the other may have no state at this pressure, or a far larger concentration
+    passing(a, b) = ifelse(x >= 1, a, ifelse(x <= -1, b, (a + b) / 2 + (a - b) * x * (3 - x^2) / 4))
     h_a, h_b = instream(port_a.h_outflow), instream(port_b.h_outflow)
     a, b = fluid_state(medium, p, h_a), fluid_state(medium, p, h_b) # each alone: water of half the enthalpy may boil
     eqs = [
