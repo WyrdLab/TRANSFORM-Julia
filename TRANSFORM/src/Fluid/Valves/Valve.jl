@@ -9,7 +9,7 @@ the pressure `p` and density `rho` of the fluid that would enter at each side in
 """
 abstract type AbstractValveFlow end
 
-"    LinearFlow(R)\n\nA flow in proportion to the pressure loss: `R` in Pa/(kg/s), above 0. TRANSFORM: `ValveLinear`, `SpecifiedResistance`."
+"    LinearFlow(R)\n\nA flow in proportion to the pressure loss: `R` in Pa/(kg/s), above 0. With a check function less flows below 10 Pa. TRANSFORM: `ValveLinear`, `SpecifiedResistance`."
 struct LinearFlow <: AbstractValveFlow
     R::Float64
 end
@@ -22,7 +22,7 @@ end
     LiquidFlow(A; dp_small = 10.0)
 
 `A * sqrt(rho * dp)`, for a fluid whose density hardly changes in the valve. `A` is the flow coefficient in m², called Av in
-TRANSFORM's `ValveIncompressible`; find it with [`flow_area`](@ref). Below the pressure loss `dp_small` in Pa less flows, see
+TRANSFORM's `ValveIncompressible`; find it with [`flow_area`](@ref). Below the pressure loss `dp_small` in Pa the root is rounded, see
 `signed_root`.
 """
 struct LiquidFlow <: AbstractValveFlow
@@ -37,7 +37,7 @@ valve_m_flow(::LiquidFlow, parameters, a, b, check) =
     GasFlow(A; choked = 0.5, dp_small = 10.0)
 
 As [`LiquidFlow`](@ref) for a gas or steam, which expands in the valve. The flow is largest (choked) where the pressure loss is the part
-`choked` of the pressure before the valve, called `Fxt` in TRANSFORM's `ValveCompressible` (IEC 60534).
+`choked` of the pressure before the valve, called `Fxt` in TRANSFORM's `ValveCompressible` (IEC 60534). Keep `dp_small` far below that.
 """
 struct GasFlow <: AbstractValveFlow
     A::Float64
