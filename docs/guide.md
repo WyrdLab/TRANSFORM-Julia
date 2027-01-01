@@ -239,9 +239,21 @@ area = flow_area(m_flow = 1.3, dp = 2.0e5, rho = 950.0)  # from one known point 
 @named orifice = Valve(medium = water, flow = LinearFlow(1.0e4), check = true)  # 1e4 Pa for each kg/s, one way only
 ```
 
-`CheckValve(; medium)` lets fluid pass one way and takes 100 Pa while open.
+`CheckValve(; medium)` lets fluid pass one way and takes 100 Pa while open. If a one-way valve stops the solver, tighten the tolerance to 1e-8. In trials with five one-way valves, each next to 23 resistances from 3 to 1,000,000 Pa/(kg/s), it happened in 18 of 115 runs at 1e-6 and in 2 at 1e-8, mostly where the two differed more than a hundredfold.
 
-A valve sets the flow at both ends, so put something that sets the pressure on each side. `opening` is a number or an expression. Where it jumps, name the times: `solve(...; tstops = [3.0, 4.0])`. The solver may otherwise step over a valve that opens from 3 to 4 s and never see it. The same holds for every other value that jumps. Water that turns to steam inside a valve (`ValveVaporizing`) is not there yet: `LiquidFlow` does not limit its flow.
+A valve sets the flow at both ends, so put something that sets the pressure on each side. `opening` is a number or an expression. Where it jumps, name the times: `solve(...; tstops = [3.0, 4.0])`. The solver may otherwise step over a valve that opens from 3 to 4 s and never see it. The same holds for every other value that jumps. Heat that jumps can stop the solver where water boils, because the temperature of the wall must then jump too: let it change within a millisecond or more instead. Water that turns to steam inside a valve (`ValveVaporizing`) is not there yet: `LiquidFlow` does not limit its flow.
+
+## Pumps
+
+```julia
+head = QuadraticHead(V_flow = 0.01, head = 20.0)              # or HeadCurve(V_flows, heads), through points
+@named circulator = Pump(medium = water, head = head, efficiency = 0.7, speed = max(0.0, 1 - t / 60))
+watts = PowerCurve([0.0, 0.01, 0.015], [2.0e3, 3.0e3, 3.3e3]; rho = 996.0)
+@named measured = Pump(medium = water, head = head, power = watts, check = true, n_parallel = 2)
+@named dosing_pump = MassFlowPump(medium = water, m_flow = 0.2)
+```
+
+`speed` is a part of the nominal one. Flow, head and power follow it by the affinity laws, down to a pump at rest, which is then a resistance. (Below 1 % of the nominal flow the resistance is rounded, and the laws do not hold exactly.) The curves are fixed when the model is compiled; `speed` and `efficiency` can be changed after. A pump has no volume: put one on each side, or a boundary. An `efficiency` holds while the pump pushes forward. For a running pump whose flow turns back or stops, give a `PowerCurve`. There is no shaft with inertia yet.
 
 ## Many equal pipes
 
