@@ -118,19 +118,17 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
         end
     end
 
-    # Mass and energy balances, d(rho V)/dt = m_b and d((rho h - p) V)/dt = E, solved for the derivatives of p and h
+    # Mass and energy balances
     for i in 1:n
         V = at(geometry.area, i) * at(geometry.dlength, i)
-        (; rho_p, rho_h) = fluid[i]
         lift = (m_flow[i] + m_flow[i + 1]) / 2 * g_n * at(geometry.dheight, i)
         push!(eqs, rho[i] ~ fluid[i].rho, T[i] ~ fluid[i].T, mu[i] ~ fluid[i].mu)
         push!(eqs, m_b[i] ~ m_flow[i] - m_flow[i + 1])
         push!(eqs, E_b[i] ~ H_flow[i] - H_flow[i + 1] + Q_flow[i] - lift - h[i] * m_b[i])
-        push!(eqs, D(p[i]) ~ (m_b[i] - rho_h / rho[i] * E_b[i]) / (V * (rho_p + rho_h / rho[i])))
-        push!(eqs, D(h[i]) ~ (E_b[i] / V + D(p[i])) / rho[i])
+        append!(eqs, mass_and_energy(fluid[i], p[i], h[i], rho[i], V, m_b[i], E_b[i]))
     end
 
-    # Trace substances, d(rho V C)/dt = the net flow, solved for the derivative of C
+    # Trace substances
     sizes = trace_sizes(medium)
     traces = eachindex(sizes)
     if !isempty(sizes)
@@ -151,8 +149,7 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
         end
         for i in 1:n
             mass = rho[i] * at(geometry.area, i) * at(geometry.dlength, i)
-            push!(eqs, C[i, k] ~ sizes[k] * C_scaled[i, k])
-            push!(eqs, D(C_scaled[i, k]) ~ (C_flow[i, k] - C_flow[i + 1, k] - C[i, k] * m_b[i]) / (sizes[k] * mass))
+            append!(eqs, trace_balance(C_scaled[i, k], sizes[k], mass, C[i, k], m_b[i], C_flow[i, k] - C_flow[i + 1, k]))
         end
     end
 
@@ -160,10 +157,6 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
     # In units of 10 g/s and 10 kW, see ADR 5
     balances = [[100 * m_b[i] for i in 1:n]; [E_b[i] / 1.0e4 for i in 1:n]]
     conditions = starting(start, start_values, balances)
-    if !isempty(sizes)
-        # Also in a steady start: ModelingToolkit 11.50 fails (NaN or BoundsError) when it has to find these as well
-        fixed = Any[C_scaled => [C_start[i, k] / sizes[k] for i in 1:n, k in traces]]
-        conditions = (; conditions..., initial_conditions = [get(conditions, :initial_conditions, Any[]); fixed])
-    end
+    isempty(sizes) || (conditions = with_traces(conditions, [C_scaled => [C_start[i, k] / sizes[k] for i in 1:n, k in traces]]))
     return System(eqs, t, vars, pars; name, systems, conditions...)
 end

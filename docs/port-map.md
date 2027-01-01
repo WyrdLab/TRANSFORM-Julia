@@ -4,7 +4,7 @@ One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to
 
 1287 classes: 49 ported, 26 replaced, 83 left out, 1129 not yet.
 
-Materials ported: `Media.Solids.SS316` as `SS316`; water of the Modelica Standard Library as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
+Materials ported: `Media.Solids.SS316` as `SS316`; trace substances as `WithTraces`; water of the Modelica Standard Library as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
 ## Dymola results that are missing
 
@@ -384,7 +384,7 @@ To be recorded when a license is free:
 | `Machines.BaseClasses.WetSteamEfficiency.eta_Constant` | not yet |
 | `Machines.BaseClasses.WetSteamEfficiency.eta_Variable` | not yet |
 | `Pipes.GenericPipe` | ported as `GenericPipe` |
-| `Pipes.GenericPipe_MultiTransferSurface` | ported as `GenericPipe`, with one heat transfer surface; no trace substances, dynamic momentum or axial conduction in the fluid |
+| `Pipes.GenericPipe_MultiTransferSurface` | ported as `GenericPipe`, with one heat transfer surface; no dynamic momentum or axial conduction in the fluid |
 | `Pipes.GenericPipe_wWall_wTraceMass` | not yet |
 | `Pipes.GenericPipe_withWall` | ported as `PipeWithWall` |
 | `Pipes.GenericPipe_withWallAndInsulation` | not yet |
