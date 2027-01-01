@@ -24,8 +24,6 @@ With so little flow the pressure loss is below 1 Pa, less than the error that 1e
 
 In Dymola the same pipe (`Condensing_BoilingLine`) stands still unless two settings smooth it. Here it needs neither, and takes 0.08 s for 300 s at the tolerance 1e-7 (Dymola's record: 0.09 s at 1e-4, possibly on another machine).
 
-Still to come for boiling: a heat transfer option that also receives the temperature of the wall, the pressure and the enthalpy.
-
 Outside its range a medium returns `NaN`, never a value at the edge. The enthalpy of the temperature found must be the one given: steam would otherwise pass as water.
 
 **Trace substances** are left out. A trial shows that they fit: a port with an array of stream variables, `(C_outflow(t))[1:n]`, mixes and transports two substances correctly at 1 and 3 kg/s (for very small flows see [ADR 2](0002-pressure-or-flow-at-a-port.md)). They will be one more field of the port with `n = 0` as the default.

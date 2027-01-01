@@ -5,7 +5,7 @@ module Math
 
 using Symbolics: @register_symbolic
 
-export splice_tanh, cubic_hermite, monotone_through_zero
+export splice_tanh, cubic_hermite
 
 """
     splice_tanh(pos, neg, x, deltax)

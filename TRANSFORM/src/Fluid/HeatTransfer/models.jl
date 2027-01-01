@@ -4,8 +4,9 @@ export AbstractHeatTransfer, ConstantCoefficient, TwoRegionNusselt, heat_transfe
     AbstractHeatTransfer
 
 Heat transfer between the fluid and the wall of a pipe. A new one defines
-`heat_transfer_coefficient(option, parameters, f)` in W/(m²·K), with `f` the fluid in one volume: `Re`, `Pr`, `lambda` and
-`diameter`. `parameters` holds the numbers of the option, as parameters of the model.
+`heat_transfer_coefficient(option, parameters, f)` in W/(m²·K), with `f` the fluid in one volume: `Re`, `Pr`, `lambda`, `p`, `h`,
+the mass flux `G` in kg/(m²·s) without its sign, the `medium`, the `diameter`, the temperature `T_wall` of the wall, and the
+enthalpies `h_first` and `h_last` in the two volumes at the ends of the pipe. `parameters` holds the numbers of the option, as parameters of the model.
 """
 abstract type AbstractHeatTransfer end
 
@@ -20,7 +21,7 @@ heat_transfer_coefficient(::ConstantCoefficient, parameters, f) = parameters.alp
 
 `Nu_laminar` in laminar flow, Dittus-Boelter in turbulent flow. With the exponent 0.4 for a fluid that is heated, in both
 directions, as in TRANSFORM: for water that is cooled (Pr = 7) this is about 20 % too high. Not for a boiling fluid, which has
-no Prandtl number: the run stops there.
+no Prandtl number: the run stops there. Use [`BoilingTube`](@ref) for that.
 """
 Base.@kwdef struct TwoRegionNusselt <: AbstractHeatTransfer
     Nu_laminar::Float64 = 4.36

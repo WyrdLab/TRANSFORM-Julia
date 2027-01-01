@@ -111,7 +111,7 @@ To search from somewhere else, make a new `ODEProblem` from the same `sys`, with
 ```julia
 @named condenser = GenericPipe(
     medium = water, geometry = StraightPipe(diameter = 0.02, length = 12.0), n = n,
-    heat_transfer = ConstantCoefficient(3000.0), start = FixedStart(p = 1.0e6, T = 500.0)
+    heat_transfer = BoilingTube(), start = FixedStart(p = 1.0e6, T = 500.0)
 )
 @named steam = MassFlowSource(medium = water, m_flow = 0.05, T = 500.0)
 @named vessel = PressureBoundary(medium = water, p = 1.0e6, T = 500.0)
@@ -126,7 +126,9 @@ sol_c[sys_c.condenser.T[1]][end]              # steam and water together at 10 b
 ```
 
 - To start or feed it as boiling water, give the enthalpy `h` in place of `T`.
-- Take a `ConstantCoefficient` for now: `TwoRegionNusselt` has no value for boiling water, and the run stops.
+- `BoilingTube()` is the heat transfer for liquid, boiling, the dry wall after it, steam, and condensation. It is for water in a tube, upright or with a fast flow; its text (`?BoilingTube`) says what each part comes from. `TwoRegionNusselt` has no value for boiling water, and the run stops.
+- It does not know the critical heat flux. If you give the heat flux, compare it with that limit yourself: above it a real wall gets hundreds of kelvin hotter.
+- A pipe that is heated without flow boils dry and gets hotter until the run stops at 1073 K, the end of the water formulas.
 - With hardly any flow (a pressure loss of a few Pa), set `friction = WallFriction(properties = :mean)` and a tolerance of 1e-8. At 1e-6 the error allowed in a pressure of 10 bar is already 1 Pa, and a quarter of such runs got stuck.
 - Prefer a `FixedStart` and let the run settle. In a tall boiling pipe a `SteadyStart` did not find its state from half of the guesses tried. It then says so and stops.
 
