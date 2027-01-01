@@ -148,6 +148,7 @@ end
     @test_throws DimensionMismatch GenericPipe(; name = :a, medium = water, geometry = shape, n = 3, start = FixedStart(p = 2.0e5, T = [300.0, 310.0]))
     wall(n_r, T) = CylinderWall(; name = :a, material = SS316(), r_inner = 0.01, thickness = 0.01, length = 1.0, n_r, n_z = 2, start = FixedStart(; T))
     @test_throws DimensionMismatch wall(2, [400.0, 300.0])
+    @test_throws DimensionMismatch wall(1, [400.0; 300.0;;])
     sys, sol = simulate(wall(1, [400.0, 300.0]), 1.0e-3)
     @test [sol[sys.T[1, k]][1] for k in 1:2] == [400, 300]
 end

@@ -47,5 +47,8 @@ end
     @test isnan(enthalpy(Water(), 1.0e5, 400.0))
     @test all(isnan(temperature(Water(), 1.0e5, h)) for h in 5.0e5:1.0e4:5.0e6) # boiling water and steam
     @test all(isnan(temperature(Water(), 155.0e5, h)) for h in 1.7e6:1.0e4:5.0e6)
+    @test isnan(enthalpy(Water(), saturation_pressure(600.0) - 100, 600.0))
+    @test isnan(enthalpy(Water(), 100.00005e6, 300.0))
     @test_throws ArgumentError LinearLiquid(kappa_T = 0.0)
+    @test_throws ArgumentError LinearLiquid(rho_ref = 1000.0, cp = 4000.0, kappa_T = 1.0e-10, beta_T = 4.0e-4)
 end

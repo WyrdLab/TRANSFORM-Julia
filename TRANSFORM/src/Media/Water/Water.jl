@@ -15,7 +15,7 @@ end
 
 function fluid_state(::Water, p::PlainReal, h::PlainReal)
     T = region1_T_ph(p, h)
-    in_region1(p, T) || return FluidState(ntuple(_ -> oftype(T, NaN), 7)...)
+    near_region1(p, T) || return FluidState(ntuple(_ -> oftype(T, NaN), 7)...)
     s = region1_pT(p, T)
     # The enthalpy of steam also gives a temperature, a wrong one: it does not give the enthalpy back
     abs(s.h - h) < 1 || return FluidState(ntuple(_ -> oftype(T, NaN), 7)...)

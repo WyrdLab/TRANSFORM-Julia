@@ -17,7 +17,8 @@ Base.@kwdef struct LinearLiquid <: AbstractMedium
     p_ref::Float64 = 1.0e5
     T_ref::Float64 = 293.15
     function LinearLiquid(rho_ref, cp, mu, lambda, beta_T, kappa_T, p_ref, T_ref)
-        kappa_T > 0 || throw(ArgumentError("kappa_T must be positive: the pressure of a volume follows from its density"))
+        # Else the density of a volume does not tell its pressure, and the equation for it divides by zero or has the wrong sign
+        kappa_T > beta_T / (rho_ref * cp) || throw(ArgumentError("kappa_T must be larger than beta_T / (rho_ref * cp)"))
         return new(rho_ref, cp, mu, lambda, beta_T, kappa_T, p_ref, T_ref)
     end
 end

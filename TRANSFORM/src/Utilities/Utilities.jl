@@ -26,7 +26,7 @@ ModelingToolkit would otherwise repeat or drop elements without a word.
 function filled(x, n...)
     x isa AbstractArray || return fill(x, n...)
     size(x) == n && return x
-    n == (1, length(x)) && return reshape(x, n)
+    x isa AbstractVector && n == (1, length(x)) && return reshape(x, n)
     throw(DimensionMismatch("expected a number or an array of size $n, got size $(size(x))"))
 end
 

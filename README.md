@@ -18,4 +18,4 @@ julia --project=test -e 'using Pkg; Pkg.instantiate()'
 julia --project=test test/runtests.jl
 ```
 
-The first command takes some minutes, once. The tests take about two.
+The first command takes some minutes, once. The tests take about three.

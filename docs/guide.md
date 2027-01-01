@@ -94,7 +94,7 @@ The price is that a number can be changed after compiling and an expression cann
 
 Each value is a number or a vector with one for each volume. Inside, this is the difference between `initial_conditions` (fixed) and `guesses`; a user can override either in the `ODEProblem`.
 
-To search from somewhere else, make a new `ODEProblem` from the same `sys`, with `sys.pipe.pipe.T_start => ...`. `remake` keeps the old guess. (A `FixedStart` can be changed by either.) The search ends when each balance is met to the `abstol` of `solve`: with 1e-6 that is 1e-8 kg/s and 0.01 W for the fluid and 1e-5 W for the wall. With flows below 1 mg/s, tighten it.
+To search from somewhere else, make a new `ODEProblem` from the same `sys`, with `sys.pipe.pipe.T_start => ...`. `remake` keeps the old guess. (A `FixedStart` can be changed by either.) The search ends when each balance is met to the `abstol` of `solve`: with 1e-6 that is 1e-8 kg/s and 0.01 W for the fluid and 1e-5 W for the wall. For water, 0.01 W is 0.002 K at a flow of 1 g/s but 2 K at 1 mg/s, so tighten it for very small flows.
 
 ```julia
 @named steady = PipeWithWall(
