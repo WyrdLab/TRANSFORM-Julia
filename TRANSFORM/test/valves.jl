@@ -21,20 +21,23 @@ function between(valve, medium, p_a, p_b; T_a = 300.0, T_b = 300.0, options...)
 end
 
 @testset "a root that is smooth at zero" begin
+    slope(x, a, b) = Media.ForwardDiff.derivative(x -> signed_root(x, a, b, 1.0), x)
     for (a, b) in ((1.0, 1.0), (1.0, 1000.0), (700.0, 0.5), (5.0, 0.0))
         xs = range(-3, 3, 6001)
-        ys = signed_root.(xs, a, b, 1.0)
-        @test all(>=(0), diff(ys))
-        @test maximum(abs, diff(ys)) < 0.01 * sqrt(max(a, b)) # no jump
+        @test all(>=(0), diff(signed_root.(xs, a, b, 1.0)))
+        for x in (-1.0, 0.0, 1.0) # no kink where the formula changes
+            @test all(d -> isapprox(slope(x + d, a, b), slope(x, a, b); atol = 1.0e-6 * sqrt(max(a, b))), (-1.0e-9, 1.0e-9))
+        end
+        @test slope(-100.0, a, b) ≈ sqrt(b) / 20
         @test signed_root(0, a, b, 1.0) == 0
-        @test signed_root(2.0, a, b, 1.0) ≈ sqrt(2a) && signed_root(-2.0, a, b, 1.0) ≈ -sqrt(2b)
+        @test signed_root(1.0e3, a, b, 1.0) ≈ sqrt(1.0e3a) && signed_root(-1.0e3, a, b, 1.0) ≈ -sqrt(1.0e3b)
     end
 end
 
 @testset "gas that chokes, stops and turns, as in Dymola" begin
     # TRANSFORMTest.Fluid.Valves.ValveCompressible_Choking: three valves from 6 bar into a pressure that rises from 1 to 8 bar
     p_b = 1.0e5 + 7.0e5 * t
-    A = flow_area(m_flow = 0.3, dp = 3.0e5, rho = 4.0, p = 5.0e5) / quadratic_opening(0.9)
+    A = flow_area(m_flow = 0.3, dp = 3.0e5, rho = 4.0, p = 5.0e5) / 0.81
     valves = (
         Valve(; name = :valve, medium = SimpleAir(), flow = GasFlow(1.5e-4; choked = 0.6), opening = 0.8),
         Valve(; name = :valve, medium = SimpleAir(), flow = GasFlow(flow_area_Kv(6); choked = 0.5 * 0.75), opening = 0.75, check = true),
@@ -49,7 +52,16 @@ end
         for (time, expected) in zip((0.0, 0.25, 0.5, 0.75, 1.0), record)
             @test sol(time; idxs = sys.valve.m_flow) ≈ expected rtol = 1.0e-4
         end
+        # Air of 360 K passes forward, and of 300 K back
+        @test sol(0.0; idxs = sys.valve.port_b.h_outflow) ≈ enthalpy(SimpleAir(), 6.0e5, 360.0)
+        @test sol(1.0; idxs = sys.valve.port_a.h_outflow) ≈ enthalpy(SimpleAir(), 8.0e5, 300.0)
     end
+    # The same valve the other way round, choked backward
+    forward, backward = map(((1.0e6, 1.0e5), (1.0e5, 1.0e6))) do (p_a, p_b)
+        sys, sol = simulate(between(Valve(; name = :valve, medium = SimpleAir(), flow = GasFlow(1.0e-4)), SimpleAir(), p_a, p_b), 1.0)
+        final(sol, sys.valve.m_flow)
+    end
+    @test forward == -backward ≈ 1.0e-4 * 2 / 3 * sqrt(0.5e6 * density(SimpleAir(), 1.0e6, enthalpy(SimpleAir(), 1.0e6, 300.0)))
 end
 
 @testset "liquid through a valve that closes and opens, as in Dymola" begin
@@ -65,16 +77,49 @@ end
 @testset "a linear check valve and a square loss in a row, by hand" begin
     # CheckStopValve_Reversal: 1e4 m + 1e4 m^2 = 1e5 sin(2 pi t) forward, nothing backward; open both ways without `check`
     rho = density(Water(), 2.0e5, enthalpy(Water(), 2.0e5, 298.15))
-    for (check, back) in ((true, 0.0), (false, -2.7016))
+    for (check, back) in ((true, 0.0), (false, -2.67476))
         medium = Water()
         @named source = PressureBoundary(; medium, p = 2.0e5, T = 298.15)
         @named valve = Valve(; medium, flow = LinearFlow(1.0e4), check)
-        @named loss = Valve(; medium, flow = LiquidFlow(flow_area(; m_flow = 1.0, dp = 1.0e4, rho); dp_small = 1.0))
-        @named sink = PressureBoundary(; medium, p = 2.0e5 + 1.0e5 * sin(2pi * t), T = 298.15)
+        @named loss = Valve(; medium, flow = LiquidFlow(flow_area(; m_flow = 1.0, dp = 1.0e4, rho); dp_small = 0.1))
+        @named sink = PressureBoundary(; medium, p = 2.0e5 + 1.0e5 * sin(2pi * t), T = 350.0) # lighter, so less comes back
         @named m = System([connect(source.port, valve.port_a), connect(valve.port_b, loss.port_a), connect(loss.port_b, sink.port)], t, [], []; systems = [source, valve, loss, sink])
         sys, sol = simulate(m, 1.0)
-        @test sol(0.25; idxs = sys.valve.m_flow) ≈ back atol = 2.0e-4
+        @test sol(0.25; idxs = sys.valve.m_flow) ≈ back atol = 5.0e-5
         @test sol(0.75; idxs = sys.valve.m_flow) ≈ (sqrt(1 + 4 * 10) - 1) / 2 rtol = 1.0e-4
+    end
+end
+
+@testset "check valves without resistance, as in Dymola" begin
+    # TRANSFORMTest.Fluid.Valves.CheckValve_SmallResistance: one starts closed, the other open, each before a resistance
+    for (R, sign, record) in ((4.0e4, 1, (0.0155759146, 0.636618674, 0.954918742)), (5.0e4, -1, (0.254657477, 0.2546601, 0.763945699)))
+        @named a = PressureBoundary(; medium = Water(), p = 3.0e5, T = 300.0)
+        @named valve = CheckValve(; medium = Water(), dp_open = 1.0)
+        @named pipe = Valve(; medium = Water(), flow = LinearFlow(R))
+        @named b = PressureBoundary(; medium = Water(), p = 3.0e5 + sign * 8.0e4 * cos(2pi * t), T = 300.0)
+        @variables passed(t) = 0
+        eqs = [connect(a.port, valve.port_a), connect(valve.port_b, pipe.port_a), connect(pipe.port_b, b.port), D(passed) ~ valve.port_a.m_flow]
+        @named m = System(eqs, t, [passed], []; systems = [a, valve, pipe, b])
+        sys, sol = simulate(m, 1.5)
+        for (time, expected) in zip((0.45, 0.75, 1.5) .- (0.15, 0, 0), record)
+            @test sol(time; idxs = sys.passed) ≈ expected atol = 3.0e-5
+        end
+    end
+end
+
+@testset "flow that stops and turns next to small and large resistances" begin
+    # Each runs at 1e-6 and stays closed, or steam comes back where water went
+    checks = [Valve(; name = :valve, medium = Water(), flow, check = true) for flow in (LiquidFlow(1.0e-4), GasFlow(1.0e-4), LinearFlow(1.0e4))]
+    both_ways = Valve(; name = :valve, medium = Water(), flow = LiquidFlow(1.0e-4))
+    for valve in (checks..., CheckValve(; name = :valve, medium = Water()), both_ways), R in (100.0, 1.0e5)
+        @named a = PressureBoundary(; medium = Water(), p = 3.0e5, T = 300.0)
+        @named pipe = Valve(; medium = Water(), flow = LinearFlow(R))
+        @named b = PressureBoundary(; medium = Water(), p = 3.0e5 + 1.0e5 * cos(t), h = 2.9e6)
+        @named m = System([connect(a.port, valve.port_a), connect(valve.port_b, pipe.port_a), connect(pipe.port_b, b.port)], t, [], []; systems = [a, valve, pipe, b])
+        sys, sol = simulate(m, 10.0; tol = 1.0e-6)
+        back = sol(6.28; idxs = sys.pipe.m_flow)
+        @test valve === both_ways ? back < -0.01 : abs(back) < 1 / R # 1 Pa, where the pressure is known to 0.4
+        @test sol(Float64(pi); idxs = sys.pipe.m_flow) > 0.5
     end
 end
 
@@ -103,4 +148,7 @@ end
     @test flow_area(m_flow = 1.0, dp = 1.0e4, rho = 1000.0) ≈ 1 / sqrt(1.0e7)
     @test equal_percentage(1) == 1 && equal_percentage(0) == 0
     @test equal_percentage(0.8) / equal_percentage(0.7) ≈ 20^0.1
+    # Characteristics_OnOff: the part of the full flow at 5 and 10 % opening
+    @test equal_percentage(0.1; range = 30, linear = 0.1) ≈ 0.186934844 / 3.9911623 rtol = 1.0e-6
+    @test equal_percentage(0.05; range = 30, linear = 0.1) ≈ 0.186934844 / 3.9911623 / 2 rtol = 1.0e-6
 end

@@ -303,7 +303,7 @@ To be recorded when a license is free:
 | `FittingsAndResistances.SharpEdgedAdaptor` | not yet |
 | `FittingsAndResistances.SmoothAdaptor` | not yet |
 | `FittingsAndResistances.SpacerGrid` | not yet |
-| `FittingsAndResistances.SpecifiedResistance` | ported as `Valve` with `LinearFlow` |
+| `FittingsAndResistances.SpecifiedResistance` | ported as `Valve` with `LinearFlow`, for a resistance above 0 |
 | `FittingsAndResistances.TeeJunctionVolume` | ported as `MixingVolume` with three ports |
 | `FittingsAndResistances.TeeJunctionVolumeLoss` | not yet |
 | `FittingsAndResistances.TeeJunctionVolume_withResistances` | not yet |
@@ -521,12 +521,12 @@ To be recorded when a license is free:
 | `Types.Dynamics` | not yet |
 | `Types.ImpellerScaling` | not yet |
 | `Types.LumpedLocation` | not yet |
-| `Valves.CheckValve` | ported as `Valve` with `LinearFlow` and `check = true` |
+| `Valves.CheckValve` | ported as `CheckValve`, which takes a small pressure to open |
 | `Valves.StopValve` | replaced by `Valve` with `opening = 0`; open, it is no component |
 | `Valves.ValveCompressible` | ported as `Valve` with `GasFlow`; the critical ratio does not change with the opening |
 | `Valves.ValveCompressible2` | left out because it is obsolete in TRANSFORM |
-| `Valves.ValveDiscrete` | ported as `Valve` with `LinearFlow` and `opening = ifelse(open, 1, 0)` |
-| `Valves.ValveIncompressible` | ported as `Valve` with `LiquidFlow` |
+| `Valves.ValveDiscrete` | ported as `Valve` with `LinearFlow` and `opening = ifelse(open, 1, leak)` |
+| `Valves.ValveIncompressible` | ported as `Valve` with `LiquidFlow`; no filter for the opening and no least opening |
 | `Valves.ValveLinear` | ported as `Valve` with `LinearFlow` |
 | `Valves.ValveVaporizing` | not yet |
 | `Valves.BaseClasses.PartialTwoPort` | replaced by `passes_through` |

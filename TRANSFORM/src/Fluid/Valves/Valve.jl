@@ -1,4 +1,4 @@
-export Valve, LinearFlow, LiquidFlow, GasFlow, flow_area, flow_area_Kv, flow_area_Cv, equal_percentage, quadratic_opening
+export Valve, CheckValve, LinearFlow, LiquidFlow, GasFlow, flow_area, flow_area_Kv, flow_area_Cv, equal_percentage, quadratic_opening
 
 """
     AbstractValveFlow
@@ -9,20 +9,21 @@ the pressure `p` and density `rho` of the fluid that would enter at each side in
 """
 abstract type AbstractValveFlow end
 
-"    LinearFlow(R)\n\nA flow in proportion to the pressure loss: `R` in Pa/(kg/s). TRANSFORM: `ValveLinear`, `SpecifiedResistance`."
+"    LinearFlow(R)\n\nA flow in proportion to the pressure loss: `R` in Pa/(kg/s), above 0. TRANSFORM: `ValveLinear`, `SpecifiedResistance`."
 struct LinearFlow <: AbstractValveFlow
     R::Float64
 end
 function valve_m_flow(::LinearFlow, parameters, a, b, check)
     dp = a.p - b.p
-    return (check ? max(dp, 0) : dp) / parameters.R
+    return (check ? ramp(dp, 20.0) : dp) / parameters.R # without a kink at 0, see `signed_root`
 end
 
 """
     LiquidFlow(A; dp_small = 10.0)
 
 `A * sqrt(rho * dp)`, for a fluid whose density hardly changes in the valve. `A` is the flow coefficient in m², called Av in
-TRANSFORM's `ValveIncompressible`; find it with [`flow_area`](@ref). Below the pressure loss `dp_small` in Pa the root is smoothed.
+TRANSFORM's `ValveIncompressible`; find it with [`flow_area`](@ref). Below the pressure loss `dp_small` in Pa less flows, see
+`signed_root`.
 """
 struct LiquidFlow <: AbstractValveFlow
     A::Float64
@@ -56,7 +57,7 @@ end
     flow_area(; m_flow, dp, rho, p, choked = 0.5)
 
 The flow coefficient `A` in m² of an open valve that passes `m_flow` in kg/s at the pressure loss `dp`, with the density `rho` before
-it. With the pressure `p` before it: for a [`GasFlow`](@ref). `flow_area_Kv(Kv)` and `flow_area_Cv(Cv)` convert a
+it. For a `dp` far above the `dp_small` of the valve. With the pressure `p` before it: for a [`GasFlow`](@ref). `flow_area_Kv(Kv)` and `flow_area_Cv(Cv)` convert a
 coefficient in m³/h or in US gallons per minute.
 """
 function flow_area(; m_flow, dp, rho, p = Inf, choked = 0.5)
@@ -68,18 +69,24 @@ flow_area_Cv(Cv) = 24.0e-6 * Cv
 
 "Opening characteristic: the square of the opening."
 quadratic_opening(opening) = opening^2
-"Opening characteristic: each step of the opening changes the flow by the same percentage, 20-fold in all, and linear below 1 %."
-equal_percentage(opening) = ifelse(opening > 0.01, 20.0^(opening - 1), opening / 0.01 * 20.0^(0.01 - 1))
+"""
+    equal_percentage(opening; range = 20, linear = 0.01)
+
+Opening characteristic: each step of the opening changes the flow by the same percentage, `range`-fold in all. Below the opening
+`linear` it falls in a straight line to 0. For other numbers: `characteristic = x -> equal_percentage(x; range = 30)`.
+"""
+equal_percentage(opening; range = 20, linear = 0.01) =
+    ifelse(opening > linear, float(range)^(opening - 1), opening / linear * float(range)^(linear - 1))
 
 """
     Valve(; name, medium, flow, opening = 1, characteristic = identity, check = false)
 
 A valve without volume and without heat loss, which sets the flow at both ends: join them to something that sets the pressure.
-With the default opening it is a fixed resistance. TRANSFORM: `ValveLinear`, `ValveIncompressible`, `ValveCompressible`, `CheckValve`,
+With the default opening it is a fixed resistance. TRANSFORM: `ValveLinear`, `ValveIncompressible`, `ValveCompressible`,
 `StopValve`, `SpecifiedResistance`.
 
 - `flow`: a [`LinearFlow`](@ref), [`LiquidFlow`](@ref) or [`GasFlow`](@ref).
-- `opening`: 0 is closed, 1 open; a number or an expression in time.
+- `opening`: 1 is open, and 0 closed with the characteristics here; a number or an expression in time.
 - `characteristic`: the part of the full flow at an opening, such as [`quadratic_opening`](@ref) or [`equal_percentage`](@ref).
 - `check`: whether nothing may flow from `b` to `a`.
 """
@@ -99,6 +106,27 @@ With the default opening it is a fixed resistance. TRANSFORM: `ValveLinear`, `Va
         passes_through(port_a, port_b, medium)
     ]
     return System(eqs, t, [q.variables; m_flow], q.parameters; name, systems = [port_a, port_b, flow])
+end
+
+"""
+    CheckValve(; name, medium, R = 0, dp_open = 100.0)
+
+Lets fluid pass from `port_a` to `port_b` only. Its pressure loss in Pa is `dp_open`, which it takes to open, and `R` for each kg/s, which
+may be 0. TRANSFORM: `Fluid.Valves.CheckValve`, which opens at 0 Pa. There the solver here stopped next to a small resistance.
+"""
+@component function CheckValve(; name, medium, R = 0, dp_open = 100.0)
+    @named port_a = FluidPort(; medium)
+    @named port_b = FluidPort(; medium)
+    pars = @parameters R = R dp_open = dp_open
+    # Either the flow or the missing pressure follows from s, so R = 0 divides nothing by 0
+    @variables s(t) [description = "Mass flow rate in kg/s, or below 0 the missing pressure in bar", guess = 0.0]
+    flow = ramp(s, 2dp_open / 1.0e5)
+    eqs = [
+        port_a.m_flow ~ flow
+        port_a.p - port_b.p ~ R * flow + 1.0e5 * (s - flow)
+        passes_through(port_a, port_b, medium)
+    ]
+    return System(eqs, t, [s], pars; name, systems = [port_a, port_b])
 end
 
 "What flows in at one port leaves at the other, with `dh` J/kg more."
