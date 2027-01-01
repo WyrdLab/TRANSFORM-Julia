@@ -95,6 +95,11 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
     # Heat transfer
     if heat === nothing
         append!(eqs, [Q_flow[i] ~ 0 for i in 1:n])
+    elseif heat isa IdealHeatTransfer
+        @named heat_port = HeatPort(; n)
+        push!(systems, heat_port)
+        append!(eqs, [heat_port.T[i] ~ T[i] for i in 1:n])
+        append!(eqs, [heat_port.Q_flow[i] ~ n_parallel * Q_flow[i] for i in 1:n])
     else
         @named heat_port = HeatPort(; n)
         heat_transfer = closure_system(heat; name = :heat_transfer)

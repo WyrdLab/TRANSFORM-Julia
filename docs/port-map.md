@@ -2,7 +2,7 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 101 ported, 64 replaced, 84 left out, 1038 not yet.
+1287 classes: 108 ported, 64 replaced, 84 left out, 1031 not yet.
 
 Materials ported: `Media.Solids.SS316` as `SS316`; trace substances as `WithTraces`; water of the Modelica Standard Library as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
@@ -89,7 +89,7 @@ To be recorded when a license is free:
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Alphas_TwoPhase_3Region` | ported as `BoilingTube`, which is the one with five regions |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Alphas_TwoPhase_5Region` | ported as `BoilingTube` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.FlowAcrossTubeBundles_Grimison` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Ideal` | not yet |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Ideal` | ported as `IdealHeatTransfer` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Nus` | not yet |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Nus_SinglePhase_2Region` | ported as `TwoRegionNusselt` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.PartialHeatTransfer_setQ_flows` | not yet |
@@ -105,7 +105,7 @@ To be recorded when a license is free:
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaffledShell_BellDelaware` | not yet |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.FlowAcrossFinnedTubeBundles_BriggsYoung` | not yet |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.FlowAcrossTubeBundles_Grimison` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Ideal` | not yet |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Ideal` | ported as `IdealHeatTransfer` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Nus` | not yet |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Nus_DittusBoelter_Simple` | not yet |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Nus_McCartyWolf_Simple` | not yet |
@@ -620,10 +620,10 @@ To be recorded when a license is free:
 | `BoundaryConditions.Heat.Adiabatic_multi` | not yet |
 | `BoundaryConditions.Heat.Collector` | not yet |
 | `BoundaryConditions.Heat.Collector_2D` | not yet |
-| `BoundaryConditions.Heat.CounterFlow` | not yet |
+| `BoundaryConditions.Heat.CounterFlow` | ported as the `counter_flow` of `HeatConductance` |
 | `BoundaryConditions.Heat.HeatFlow` | ported as `FixedHeatFlow` |
 | `BoundaryConditions.Heat.HeatFlow_multi` | ported as `FixedHeatFlow` with `n` |
-| `BoundaryConditions.Heat.ParallelFlow` | not yet |
+| `BoundaryConditions.Heat.ParallelFlow` | ported as the `counter_flow` of `HeatConductance` |
 | `BoundaryConditions.Heat.Temperature` | ported as `FixedTemperature` |
 | `BoundaryConditions.Heat.Temperature_multi` | ported as `FixedTemperature` with `n` |
 | `BoundaryConditions.Mass.AdiabaticMass` | not yet |
@@ -846,7 +846,7 @@ To be recorded when a license is free:
 | `Resistances.Heat.Plane` | not yet |
 | `Resistances.Heat.Radiation` | not yet |
 | `Resistances.Heat.SemiInfinitePlane` | not yet |
-| `Resistances.Heat.Specified_Resistance` | not yet |
+| `Resistances.Heat.Specified_Resistance` | ported as `HeatConductance` |
 | `Resistances.Heat.Sphere` | not yet |
 | `Resistances.Heat.BaseClasses.PartialResistance` | not yet |
 | `Resistances.Mass.Convection` | not yet |
@@ -887,8 +887,8 @@ To be recorded when a license is free:
 | `LMTD_HX_A` | not yet |
 | `LMTD_HX_Q` | not yet |
 | `LMTD_HX_UA` | not yet |
-| `Simple_HX` | not yet |
-| `Simple_HX_A` | not yet |
+| `Simple_HX` | ported as `SimpleHX` |
+| `Simple_HX_A` | ported as `SimpleHX`, with `UA` from the area and both coefficients |
 | `UAdT_lm` | not yet |
 | `BaseClasses.InitialConditions` | not yet |
 | `BaseClasses.Partial_LMTD_HX` | not yet |
