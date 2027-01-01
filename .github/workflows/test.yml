@@ -8,6 +8,9 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+env:
+  # GitHub's machines have different processors; code compiled for one is else compiled again on the next, for ten minutes
+  JULIA_CPU_TARGET: generic
 jobs:
   test:
     runs-on: ubuntu-latest

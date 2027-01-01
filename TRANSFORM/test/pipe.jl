@@ -173,9 +173,10 @@ end
 end
 
 @testset "steady start with 1 mg/s" begin
-    # So little flow that a balance met only roughly would show
+    # So little flow that a balance met only roughly would show. At 1e-8 the search promises 1e-10 kg/s and 1e-4 W, which is
+    # 0.01 % of this flow and 0.02 K; at 1e-6 it may be 1 % and 2 K off, and how much depends on the processor.
     @named m = PipeBetween(; m_flow = 1.0e-6, T_a = 310.0, start = steady)
-    sys, sol = simulate(m, 1.0; tol = 1.0e-6)
+    sys, sol = simulate(m, 1.0; tol = 1.0e-8)
     @test sol[sys.pipe.T[1]][1] ≈ 310 atol = 0.05
     @test sol[sys.pipe.m_flow[2]][1] ≈ 1.0e-6 rtol = 1.0e-3
 end
