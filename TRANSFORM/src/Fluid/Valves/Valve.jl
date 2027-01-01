@@ -129,13 +129,13 @@ may be 0. Below `dp_open` it opens gradually, and passes at most 1 g/s for each 
     return System(eqs, t, [s], pars; name, systems = [port_a, port_b])
 end
 
-"What flows in at one port leaves at the other, with `dh` J/kg more."
-function passes_through(port_a, port_b, medium; dh = 0)
+"What flows in at one port leaves at the other, with `dh_a` J/kg more at `port_a` and `dh_b` at `port_b`."
+function passes_through(port_a, port_b, medium; dh_a = 0, dh_b = 0)
     traces_a, traces_b = outflow_traces(port_a, medium), outflow_traces(port_b, medium)
     return [
         port_a.m_flow + port_b.m_flow ~ 0
-        port_a.h_outflow ~ instream(port_b.h_outflow) + dh
-        port_b.h_outflow ~ instream(port_a.h_outflow) + dh
+        port_a.h_outflow ~ instream(port_b.h_outflow) + dh_a
+        port_b.h_outflow ~ instream(port_a.h_outflow) + dh_b
         Equation[a ~ instream(b) for (a, b) in zip(traces_a, traces_b)]
         Equation[b ~ instream(a) for (a, b) in zip(traces_a, traces_b)]
     ]

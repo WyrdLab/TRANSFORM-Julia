@@ -19,6 +19,7 @@ include("HeatTransfer/boiling.jl")
 include("Volumes/balances.jl")
 include("Volumes/MixingVolume.jl")
 include("Valves/Valve.jl")
+include("Machines/Pump.jl")
 include("Pipes/GenericPipe.jl")
 include("Pipes/PipeWithWall.jl")
 

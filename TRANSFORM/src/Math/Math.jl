@@ -5,7 +5,7 @@ module Math
 
 using Symbolics: @register_symbolic
 
-export splice_tanh, cubic_hermite, signed_root, ramp, one_way
+export splice_tanh, cubic_hermite, signed_root, ramp, one_way, smooth_slopes
 
 """
     splice_tanh(pos, neg, x, deltax)
@@ -63,5 +63,22 @@ ramp(x, width) = x <= 0 ? zero(x) : x < width ? x^2 / 2width : x - width / 2
 "    one_way(x, width)\n\n0 for `x < 0`, `x` for `x > width`, and a smooth cubic between."
 one_way(x, width) = x <= 0 ? zero(x) : x < width ? x^2 * (2width - x) / width^2 : x
 @register_symbolic one_way(x, width)
+
+"""
+    smooth_slopes(x, y)
+
+Slopes at the points `(x, y)` for [`cubic_hermite`](@ref), so that the curve never leaves the range between two neighbouring points
+(Fritsch and Carlson, 1980). TRANSFORM: `Math.splineDerivatives`, which only does so if all points rise or all fall.
+"""
+function smooth_slopes(x, y)
+    secants = diff(y) ./ diff(x)
+    inner = [a * b <= 0 ? 0.0 : (a + b) / 2 for (a, b) in zip(secants[1:(end - 1)], secants[2:end])]
+    d = [secants[1]; inner; secants[end]]
+    for (i, s) in enumerate(secants)
+        size = s == 0 ? Inf : hypot(d[i] / s, d[i + 1] / s)
+        size > 3 && (d[i:(i + 1)] .*= 3 / size)
+    end
+    return d
+end
 
 end
