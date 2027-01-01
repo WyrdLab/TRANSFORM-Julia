@@ -1,14 +1,21 @@
 # TRANSFORM-Julia
 
-A test implementing capabilities of the TRANSFORM Modelica Library in the Julia language. This tests the Modia approach and the ModelingToolkit approach.
+A prototype of [TRANSFORM](https://github.com/WyrdLab/TRANSFORM-Library), the Modelica library for thermal-hydraulic systems, in Julia with [ModelingToolkit](https://docs.sciml.ai/ModelingToolkit/stable/). So far: one heated water pipe with a wall. Anything may still change.
 
-# Instructions for Dyad
-- See [README.md in TRANSFORM](TRANSFORM/README.md) folder
+- [docs/guide.md](docs/guide.md): how to use it, for someone who knows TRANSFORM. Start here.
+- [docs/port-map.md](docs/port-map.md): which TRANSFORM classes are here.
+- [docs/adr](docs/adr): why it is built this way, with the trials behind it.
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to add a component.
+- `obsolete/`: earlier trials with Dyad, ModelingToolkit and Modia. Nothing in them is a model to follow.
 
-# Instructions for ModelingToolk and Modia
-- Clone repository
-- Install [VSCode](https://code.visualstudio.com/download)
-    - Once installed, go to `Extensions` and Install the official `Julia` extension.
-- Install [Julia](https://julialang.org/downloads/)
-    - In the Julia terminal, run:
-        - `import Pkg; Pkg.add("ModelingToolkit"), Pkg.add("OrdinaryDiffEq"); Pkg.add("PhysicalConstants"); Pkg.add("Plots");Pkg.add("Measurements"); Pkg.add("Modia"); Pkg.add("ModiaResult"); Pkg.add("Unitful")`
+## Run it
+
+Install [Julia](https://julialang.org/downloads/) 1.13, then in this folder:
+
+```
+cd TRANSFORM
+julia --project=test -e 'using Pkg; Pkg.instantiate()'
+julia --project=test test/runtests.jl
+```
+
+The first command takes some minutes, once. The tests take about two.

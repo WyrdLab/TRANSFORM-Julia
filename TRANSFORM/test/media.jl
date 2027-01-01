@@ -6,7 +6,7 @@ using TRANSFORM.Media: region1_pT, saturation_pressure, water_viscosity, water_c
     for (p, T, v, h, cp) in (
             (3.0e6, 300.0, 0.100215168e-2, 0.115331273e6, 0.417301218e4),
             (80.0e6, 300.0, 0.971180894e-3, 0.184142828e6, 0.401008987e4),
-            (3.0e6, 500.0, 0.120241800e-2, 0.975542239e6, 0.465580682e4),
+            (3.0e6, 500.0, 0.1202418e-2, 0.975542239e6, 0.465580682e4),
         )
         s = region1_pT(p, T)
         @test s.v ≈ v rtol = 1.0e-8
