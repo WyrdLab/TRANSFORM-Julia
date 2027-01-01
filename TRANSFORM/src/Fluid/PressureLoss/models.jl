@@ -10,11 +10,28 @@ numbers of the option, as parameters of the model.
 """
 abstract type AbstractFriction end
 
-"Laminar and turbulent flow in a rough pipe, [`friction_m_flow`](@ref)."
-struct WallFriction <: AbstractFriction end
+"""
+    WallFriction(; properties = :upstream)
+
+Laminar and turbulent flow in a rough pipe, [`friction_m_flow`](@ref), also of boiling water. The density and viscosity are
+those of the side the fluid comes from, or with `properties = :mean` the mean of both sides. Take the mean where a fluid boils
+or condenses and the flow may stop or turn around: the density upstream then jumps, a thousandfold at 1 bar.
+"""
+struct WallFriction <: AbstractFriction
+    properties::Symbol
+    function WallFriction(; properties = :upstream)
+        properties in (:upstream, :mean) || throw(ArgumentError("properties is :upstream or :mean"))
+        return new(properties)
+    end
+end
 @register_symbolic friction_m_flow(dp, rho_a, rho_b, mu_a, mu_b, L, D, A, roughness)
-segment_m_flow(::WallFriction, parameters, dp, a, b, g) =
-    friction_m_flow(dp, a.rho, b.rho, a.mu, b.mu, g.length, g.diameter, g.area, g.roughness)
+function segment_m_flow(f::WallFriction, parameters, dp, a, b, g)
+    if f.properties === :mean
+        rho, mu = (a.rho + b.rho) / 2, (a.mu + b.mu) / 2
+        return friction_m_flow(dp, rho, rho, mu, mu, g.length, g.diameter, g.area, g.roughness)
+    end
+    return friction_m_flow(dp, a.rho, b.rho, a.mu, b.mu, g.length, g.diameter, g.area, g.roughness)
+end
 
 """
     LinearFriction(; m_flow_nominal, dp_nominal)

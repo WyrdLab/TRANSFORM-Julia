@@ -61,6 +61,7 @@ walls together.
     end
     append!(eqs, [Q_flow_z[i, n_z + 1] ~ 0 for i in 1:n_r])
 
+    start.T === nothing && throw(ArgumentError("a wall starts from its temperature T"))
     start_values = [T => filled(start.T, n_r, n_z)]
     # In units of 10 W, see ADR 5
     balances = [net_heat(i, k) / 10 for i in 1:n_r for k in 1:n_z]

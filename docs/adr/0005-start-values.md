@@ -10,4 +10,6 @@ What matters for the search is how the three kinds weigh against each other: 1 k
 
 The units themselves, 10 g/s, 10 kW and 10 W, decide how exact the result is, because the search stops at the `abstol` of `solve`. A hundred times larger, a flow of 1 mg/s started 10 K off at the tolerance 1e-6 and called it a success. As it is, the error at that flow can still be 2 K, and at 1 g/s 0.002 K; a smaller `abstol` removes it. A hundred times smaller, rounding would not let it stop at 1e-8.
 
+**Boiling is where it fails.** In a pipe 8 m tall with water that boils or nearly does, the search failed from 31 of 60 guesses, in two of three cases from good ones too. It stops with an error, never with a wrong state. Only with the flow downward did it nearly always work. A run from a `FixedStart` settled in every case, so the guide recommends that. A search that follows the run in time until nothing changes would be the next thing to try.
+
 These units come from trial, not from theory. If a larger model does not find its steady state, look here first. Running to the steady state from a `FixedStart` always remains.

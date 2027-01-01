@@ -2,9 +2,9 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 35 ported, 25 replaced, 83 left out, 1144 not yet.
+1287 classes: 37 ported, 25 replaced, 83 left out, 1142 not yet.
 
-Materials ported: `Media.Solids.SS316` as `SS316`; water of the Modelica Standard Library as `Water`, liquid only. New here: `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
+Materials ported: `Media.Solids.SS316` as `SS316`; water of the Modelica Standard Library as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
 ## Dymola results that are missing
 
@@ -246,7 +246,7 @@ To be recorded when a license is free:
 | `ClosureRelations.PressureLoss.Functions.TubesAndConduits.TwoPhase.LaminarTurbulent_MSLDetailed.Internal.dp_fric_of_m_flow` | not yet |
 | `ClosureRelations.PressureLoss.Functions.TubesAndConduits.TwoPhase.LaminarTurbulent_MSLDetailed.Internal.m_flow_of_dp_fric` | not yet |
 | `ClosureRelations.PressureLoss.Functions.Utilities.TwoPhaseFrictionMultiplier` | not yet |
-| `ClosureRelations.PressureLoss.Functions.Utilities.homogeneousViscosity` | not yet |
+| `ClosureRelations.PressureLoss.Functions.Utilities.homogeneousViscosity` | ported in `Water`: the viscosity of boiling water |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.BaffledShell_BellDelaware` | not yet |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.Nominal_Linear` | not yet |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.PartialDistributedStaggeredFlow` | not yet |
@@ -258,7 +258,7 @@ To be recorded when a license is free:
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.SinglePhase_ReynoldsRelation_NumStable` | not yet |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.SinglePhase_Turbulent_MSL` | not yet |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.SinglePhase_WireWrappedRodBundle` | not yet |
-| `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.TwoPhase_Developed_2Region_NumStable` | not yet |
+| `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.TwoPhase_Developed_2Region_NumStable` | ported as `WallFriction`, which also holds for boiling water |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.TwoPhase_Developed_2Region_NumStable_alternate` | not yet |
 | `ClosureRelations.PumpCharacteristics.Functions.PerformanceCurve` | not yet |
 | `ClosureRelations.PumpCharacteristics.Functions.PerformanceCurve_der` | not yet |

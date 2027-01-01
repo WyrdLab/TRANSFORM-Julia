@@ -30,13 +30,20 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
     friction = closure_system(option; name = :friction)
     systems = [port_a, port_b, geometry, friction]
 
-    p_start, T_start = filled(start.p, n), filled(start.T, n)
+    p_start = filled(start.p, n)
     pars = @parameters begin
         n_parallel = n_parallel, [description = "Number of identical pipes"]
         g_n = g_n, [description = "Gravitational acceleration in m/s²"]
         p_start[1:n] = p_start, [description = "Start pressure in Pa"]
-        T_start[1:n] = T_start, [description = "Start temperature in K"]
     end
+    if start.h === nothing
+        given = @parameters T_start[1:n] = filled(start.T, n) [description = "Start temperature in K"]
+        h_start = [enthalpy(medium, p_start[i], T_start[i]) for i in 1:n]
+    else
+        given = @parameters h_start[1:n] = filled(start.h, n) [description = "Start specific enthalpy in J/kg"]
+        h_start = [h_start[i] for i in 1:n]
+    end
+    append!(pars, given)
     vars = @variables begin
         (p(t))[1:n], [description = "Pressure"]
         (h(t))[1:n], [description = "Specific enthalpy"]
@@ -119,7 +126,7 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
         push!(eqs, D(h[i]) ~ (E_b[i] / V + D(p[i])) / rho[i])
     end
 
-    start_values = [p => [p_start[i] for i in 1:n], h => [enthalpy(medium, p_start[i], T_start[i]) for i in 1:n]]
+    start_values = [p => [p_start[i] for i in 1:n], h => h_start]
     # In units of 10 g/s and 10 kW, see ADR 5
     balances = [[100 * m_b[i] for i in 1:n]; [E_b[i] / 1.0e4 for i in 1:n]]
     return System(eqs, t, vars, pars; name, systems, starting(start, start_values, balances)...)
