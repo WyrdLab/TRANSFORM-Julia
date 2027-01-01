@@ -27,9 +27,10 @@ ends: join them to something that sets the pressure. TRANSFORM: the models in `F
     # At least 10: a coefficient that grows without limit towards no flow would undo the rounding at 0
     reynolds(mu) = max(10.0, abs(m_flow) * section.diameter / (section.area * mu))
     K, K_back = loss_coefficients(option, loss, reynolds(a.mu), reynolds(b.mu))
+    small(K) = max(K, 1.0e-6) # a fitting without loss would divide by 0
     eqs = [
         dp ~ port_a.p - port_b.p - a.rho * g_n * dheight
-        m_flow ~ section.area * signed_root(dp, 2 * a.rho / K, 2 * b.rho / K_back, dp_small)
+        m_flow ~ section.area * signed_root(dp, 2 * a.rho / small(K), 2 * b.rho / small(K_back), dp_small)
         port_a.m_flow ~ m_flow
         passes_through(port_a, port_b, medium; dh_a = g_n * dheight, dh_b = -g_n * dheight)
     ]
@@ -48,7 +49,8 @@ The inertia of the fluid in a pipe of this `length` and flow `area`, without vol
 stopped. Put it in a row with the pipe; one for all pipes of a loop will do, with the sum of their `length / area`. The run starts with the flow `m_flow_start`
 in kg/s.
 
-`check`: whether nothing may flow back, as with a check valve in the pipe. The flow then fades out below `m_flow_small` in kg/s. Use this, and not a one-way valve, a
+`check`: whether nothing may flow back, as with a check valve in the pipe. The flow then fades out below twice `m_flow_small` in kg/s, and the check opens gradually over the first 10 Pa: too much for a flow that so
+little drives. A start with a flow backward begins at 0. At rest the solver can step over a short push of the pressure: give it the time with `tstops`, or a `dtmax`. Use this, and not a one-way valve, a
 pump with `check` or a valve that closes, directly next to the inertia: the two would both set the flow, and the run stops when it reaches 0.
 """
 @component function FluidInertia(; name, medium, length, area, m_flow_start = 0, check = false, m_flow_small = 1.0e-3)
@@ -72,5 +74,5 @@ pump with `check` or a valve that closes, directly next to the inertia: the two 
         port_a.m_flow ~ m_flow
         passes_through(port_a, port_b, medium)
     ]
-    return System(eqs, t, [m_flow], pars; name, systems = [port_a, port_b], initial_conditions = [m_flow => m_flow_start], continuous_events = events)
+    return System(eqs, t, [m_flow], pars; name, systems = [port_a, port_b], initial_conditions = [m_flow => check ? max(0, m_flow_start) : m_flow_start], continuous_events = events)
 end

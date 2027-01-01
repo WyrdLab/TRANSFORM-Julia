@@ -1,7 +1,6 @@
 include("setup.jl")
 using ModelingToolkitStandardLibrary.Mechanical.Rotational: Inertia, Torque
 constant = LinearLiquid(rho_ref = 995.586, kappa_T = 1.0e-15) # Modelica.Media.Water.ConstantPropertyLiquidWater
-g = 9.80665
 
 # A pump with a motor and an inertia on its shaft lifts water through a long pipe
 function on_a_shaft(pump, medium; p_a, p_b, line, R, J, w_start, torque)
@@ -20,7 +19,7 @@ end
 
 @testset "started from rest, as in Dymola" begin
     # TRANSFORMTest.Fluid.Machines.Pump_StartFromRest, the Pump_wShaft with a parabola
-    head = QuadraticHead(V_flow = 40 / 995.586, head = 2.5e5 / (995.586 * g))
+    head = QuadraticHead(V_flow = 40 / 995.586, head = 2.5e5 / (995.586 * 9.80665))
     @named pump = Pump(; medium = constant, head, efficiency = 0.75, speed = Shaft(1200 * 2π / 60))
     @named line = FluidInertia(; medium = constant, length = 2000.0, area = 1.0)
     sys, sol = simulate(on_a_shaft(pump, constant; p_a = 2.0e5, p_b = 2.0e5, line, R = 2.5e5 / 40, J = 4.0, w_start = 0.0, torque = 70.0), 30.0)
@@ -36,7 +35,7 @@ end
     water = Water()
     rho = fluid_state(water, 3.5e5, enthalpy(water, 3.5e5, 300.0)).rho
     w_nominal = 1500 * 2π / 60
-    V, H = 50 / rho, 3.0e5 / (rho * g)
+    V, H = 50 / rho, 3.0e5 / (rho * 9.80665)
     @named pump = Pump(; medium = water, head = HeadCurve([0.0, V, 1.5V], [2H, H, 0.0]), efficiency = 0.8, speed = Shaft(w_nominal))
     @named line = FluidInertia(; medium = water, length = 100.0, area = π / 4 * 0.25^2, m_flow_start = 50.0)
     torque = ifelse(t < 10, 50 / rho * 3.0e5 / 0.8 / w_nominal, 0.0)

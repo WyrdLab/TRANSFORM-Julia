@@ -30,6 +30,7 @@ end
         end
         @test slope(-100.0, a, b) ≈ sqrt(b) / 20
         @test signed_root(0, a, b, 1.0) == 0
+        @test isfinite(signed_root(1.0e3, -a, b, 1.0)) # a search for a start may try this
         @test signed_root(1.0e3, a, b, 1.0) ≈ sqrt(1.0e3a) && signed_root(-1.0e3, a, b, 1.0) ≈ -sqrt(1.0e3b)
     end
 end

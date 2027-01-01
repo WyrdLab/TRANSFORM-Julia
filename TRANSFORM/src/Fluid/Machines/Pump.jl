@@ -4,7 +4,7 @@ export Pump, Shaft, MassFlowPump, QuadraticHead, HeadCurve, PowerCurve, pump_hea
     AbstractPumpHead
 
 How high a pump lifts the fluid. A new one defines `pump_head(option, V_flow, speed)` in m, for the volume flow rate in m³/s and the
-speed over the nominal one, both declared as `::PlainReal`, and `flow_size(option)`, a usual flow. By the affinity laws of a pump the flow grows with the
+speed over the nominal one, both declared as `::PlainReal`, and `flow_size(option)` and `head_size(option)`, a usual flow and head. By the affinity laws of a pump the flow grows with the
 speed and the head with its square.
 """
 abstract type AbstractPumpHead end
@@ -22,6 +22,7 @@ struct QuadraticHead <: AbstractPumpHead
     QuadraticHead(; V_flow, head, head_shutoff = 2head) = new(V_flow, head, head_shutoff)
 end
 flow_size(curve::QuadraticHead) = curve.V_flow
+head_size(curve::QuadraticHead) = curve.head_shutoff
 function pump_head(curve::QuadraticHead, V_flow::PlainReal, speed::PlainReal)
     square(x) = x * sqrt(x^2 + 1.0e-4) # not flat at 0, where nothing else may resist the flow
     fall = (curve.head_shutoff - curve.head) / square(1.0)
@@ -32,7 +33,8 @@ end
     HeadCurve(V_flows, heads)
 
 A smooth curve through points at the nominal speed, the flows in m³/s rising and the heads in m. Past both ends it goes on straight and then bends
-down like a parabola, so a pump at rest is a resistance. Two equal heads make a constant one. Not for a pump that turns backwards. TRANSFORM: `Head.PerformanceCurve`.
+down like a parabola, so a pump at rest is a resistance. Two equal heads make a constant one, which needs another
+resistance to limit its flow. Not for a pump that turns backwards. TRANSFORM: `Head.PerformanceCurve`.
 """
 struct HeadCurve <: AbstractPumpHead
     V_flows::Vector{Float64}
@@ -41,15 +43,17 @@ struct HeadCurve <: AbstractPumpHead
     HeadCurve(V_flows, heads) = new(collect(Float64, V_flows), collect(Float64, heads), smooth_slopes(V_flows, heads)) # copies
 end
 flow_size(curve::HeadCurve) = maximum(abs, curve.V_flows)
+head_size(curve::HeadCurve) = max(pump_head(curve, 0.0, 1.0), maximum(abs, curve.heads)) # above 0 also if nothing is left at 0 flow
 function pump_head(curve::HeadCurve, V_flow::PlainReal, speed::PlainReal)
     (; V_flows, heads, slopes) = curve
     speed = plain(speed) >= 0 ? speed : zero(speed)
-    # Resistance of the parabola through both ends; above 0, so that a flat curve does not divide by 0
-    fall = max(1.0e-30, abs(heads[1] - heads[end]) / max(1.0e-30, abs(V_flows[end] * abs(V_flows[end]) - V_flows[1] * abs(V_flows[1]))))
+    # Resistance of the parabola through both ends, or for a curve with a peak at least from all its heads. Above 0, so that a flat curve does not divide by 0
+    ends, range = abs(heads[1] - heads[end]), maximum(heads) - minimum(heads)
+    fall = max(1.0e-30, ends / max(1.0e-30, abs(V_flows[end] * abs(V_flows[end]) - V_flows[1] * abs(V_flows[1]))), range > ends ? range / flow_size(curve)^2 : 0.0)
     bend(x) = plain(x) < 0 ? zero(x) : fall * x^2
-    # Not flat at 0 in a pump at rest, where nothing else may resist the flow; of no effect from 5 % speed on
+    # Not flat at 0 in a pump at rest, where nothing else may resist the flow; gone from 5 % speed on
     small = 0.01 * flow_size(curve)
-    rounding = fall * (V_flow * sqrt(V_flow^2 + small^2) - V_flow * abs(V_flow)) * 1.0e-4 / (1.0e-4 + speed^2)
+    rounding = fall * (V_flow * sqrt(V_flow^2 + small^2) - V_flow * abs(V_flow)) * max(0, 1 - (speed / 0.05)^2)^2
     # No division by the speed, except between the ends, where it is not 0. `plain`: a derivative must not choose the branch
     below, above = speed * V_flows[1] - V_flow, V_flow - speed * V_flows[end]
     head = if plain(above) >= 0
@@ -105,7 +109,7 @@ TRANSFORM: `Fluid.Machines.Pump` and `Pump_Controlled` with `controlType = "RPM"
 
 - `head`: a [`QuadraticHead`](@ref) or a [`HeadCurve`](@ref), for one pump.
 - `speed`: over the nominal one; a number or an expression in time. Or [`Shaft`](@ref): then the pump has a port `shaft`, a `Flange` of ModelingToolkitStandardLibrary, for a motor and an inertia.
-  It takes the torque `W / w`, which goes to 0 with the speed. TRANSFORM: `Pump_wShaft`, `Pump_Mechanical`.
+  It takes the torque `W / w`, which goes to 0 with the speed. The shaft drives one pump, also with `n_parallel`: for a common shaft join several pumps to it. TRANSFORM: `Pump_wShaft`, `Pump_Mechanical`.
 - `efficiency`, for a pump that pushes forward: the shaft power is the flow times the pressure rise over `rho * efficiency`. Where the flow
   turns back or the pressure falls it is 0, as in a pump at rest; for a running pump it is not right there.
 - `power`: in its place a [`PowerCurve`](@ref), for any flow. All the power heats the fluid. Below a hundredth of the `V_flow` of the parabola or of the largest
@@ -153,7 +157,7 @@ TRANSFORM: `Fluid.Machines.Pump` and `Pump_Controlled` with `controlType = "RPM"
         push!(vars, s)
         flow = ramp(s, 1.0e-3)
         push!(eqs, V_flow ~ flow_size(head) * flow)
-        push!(eqs, dp ~ rho * g_n * (pump_head(head, V_flow, speed) - 0.1 * pump_head(head, 0.0, 1.0) * (s - flow)))
+        push!(eqs, dp ~ rho * g_n * (pump_head(head, V_flow, speed) - 0.1 * head_size(head) * (s - flow)))
     else
         push!(eqs, dp ~ rho * g_n * pump_head(head, V_flow, speed))
     end

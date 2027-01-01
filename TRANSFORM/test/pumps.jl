@@ -17,8 +17,8 @@ end
     from_zero = HeadCurve([0.0, 0.1, 0.15], [60.0, 30.0, 0.0])
     @test pump_head(parabola, 0.1, 1.0) ≈ 30 && pump_head(parabola, 0.0, 1.0) == 50
     @test pump_head(parabola, 0.05, 1.0) ≈ 50 - 20 / 4 rtol = 1.0e-3
-    @test pump_head(curve, 0.01, 1.0) ≈ 20 rtol = 1.0e-7
-    @test pump_head(from_zero, 0.15, 1.0) ≈ 0 atol = 1.0e-6
+    @test pump_head(curve, 0.01, 1.0) == 20
+    @test pump_head(from_zero, 0.15, 1.0) ≈ 0 atol = 1.0e-12
     for (c, size) in ((parabola, 0.1), (curve, 0.01), (from_zero, 0.1))
         for speed in (0.0, 1.0e-6, 0.01, 0.5, 1.0, 1.3)
             # A larger flow has a smaller head, with no jump, also backward and at rest
@@ -67,6 +67,16 @@ end
     @named pump = Pump(; medium = water, head = HeadCurve([-0.02, -0.01], [40.0, 30.0]), efficiency = 0.7, check = true)
     sys, sol = simulate(lifting(pump, water, 6.0e5, 9.0e5), 1.0)
     @test final(sol, sys.pump.V_flow) == 0
+    # Nor does it matter if a curve has no head left at 0 flow
+    for head in (HeadCurve([-0.02, -0.01], [40.0, 20.0]), HeadCurve([-0.02, -0.01], [40.0, 10.0]))
+        @named pump = Pump(; medium = water, head, efficiency = 0.7, check = true)
+        sys, sol = simulate(lifting(pump, water, 6.0e5, 7.0e5), 1.0)
+        @test final(sol, sys.pump.V_flow) == 0
+    end
+    # A pump at rest is a resistance, also with a curve that ends as high as it begins: 1 bar are 10.2 m, by hand with its range of 5 m at 0.02 m3/s
+    @named pump = Pump(; medium = LinearLiquid(), head = HeadCurve([0.0, 0.01, 0.02], [20.0, 25.0, 20.0]), efficiency = 0.7, speed = 0)
+    sys, sol = simulate(lifting(pump, LinearLiquid(), 6.0e5, 7.0e5), 1.0)
+    @test final(sol, sys.pump.V_flow) ≈ -0.02 * sqrt(1.0e5 / (998.4 * 9.80665) / 5) rtol = 1.0e-3
     powers = [3.0e3, 1.0e3]
     power = PowerCurve([0.0, 0.01], powers; rho = 1000.0)
     powers .= 100

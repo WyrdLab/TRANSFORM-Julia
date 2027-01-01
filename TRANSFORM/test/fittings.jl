@@ -99,6 +99,29 @@ end
     @test flow(9.0) ≈ flow(9.0 - 2π) rtol = 1.0e-3
 end
 
+@testset "inertia with a check that starts backward, and a short push" begin
+    medium = LinearLiquid()
+    for (push, start, tstops, expected) in ((0.0, -0.1, [], 0.0), (1.0e5 * (2exp(-((t - 5) / 0.2)^2) - 1), 0.0, [5.0], 0.20649))
+        @named a = PressureBoundary(; medium, p = 3.0e5 + push, T = 300.0)
+        @named b = PressureBoundary(; medium, p = 3.0e5, T = 300.0)
+        @named inertia = FluidInertia(; medium, length = 1.0e3, area = 0.01, check = true, m_flow_start = start)
+        @named m = System([connect(a.port, inertia.port_a), connect(inertia.port_b, b.port)], t, [], []; systems = [a, b, inertia])
+        sys = mtkcompile(m)
+        sol = solve(ODEProblem(sys, [], (0.0, 100.0)), FBDF(); reltol = 1.0e-8, abstol = 1.0e-8, tstops)
+        @test SciMLBase.successful_retcode(sol)
+        @test maximum(sol[sys.inertia.m_flow]) ≈ expected rtol = 1.0e-3
+        @test minimum(sol[sys.inertia.m_flow]) > -1.0e-6
+    end
+end
+
+@testset "fittings without loss" begin
+    for loss in (Cone(diameter_a = 0.05, diameter_b = 0.05, half_angle = 0.2), sudden_change(diameter_a = 0.05, diameter_b = 0.05), Bend(diameter = 0.05, angle = 0.0))
+        fitting = Fitting(; name = :none, medium = water, loss)
+        sys, sol = simulate(in_a_row([fitting], water, cos(t), 300.0, 2.0e5, 300.0), 5.0)
+        @test all(abs.(sol[sys.none.dp]) .< 1)
+    end
+end
+
 @testset "height, by hand" begin
     # 3 m up to equal pressure on the way: standing water weighs rho g h, and each kg that rises loses g h of its enthalpy
     medium = LinearLiquid(rho_ref = 1000.0, kappa_T = 1.0e-15)

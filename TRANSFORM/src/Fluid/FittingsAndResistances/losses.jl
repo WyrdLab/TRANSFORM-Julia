@@ -115,8 +115,8 @@ end
     SpacerGrid(; blockage, area, diameter)
 
 A grid that holds the rods of a bundle and blocks the part `blockage` of its flow area, 0.15 to 0.5 (Rehme, 1973, in the fit of Cigarini and Dalle
-Donne). `diameter` is the hydraulic diameter of the bundle. Below a blockage of 0.2 the loss falls a little while the flow rises, near a Reynolds number of 1400:
-there two flows belong to one pressure loss. TRANSFORM: `SpacerGrid`.
+Donne). `diameter` is the hydraulic diameter of the bundle. Up to a blockage of about 0.2 the loss falls a little while the flow rises, near a Reynolds number of 1400:
+there up to three flows belong to one pressure loss. Where that matters set the flow, or put a `FluidInertia` next to it. TRANSFORM: `SpacerGrid`.
 """
 struct SpacerGrid <: AbstractLoss
     blockage::Float64

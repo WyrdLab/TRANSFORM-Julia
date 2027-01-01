@@ -241,7 +241,7 @@ area = flow_area(m_flow = 1.3, dp = 2.0e5, rho = 950.0)  # from one known point 
 
 `CheckValve(; medium)` lets fluid pass one way and takes 100 Pa while open. If a one-way valve stops the solver, take the setting for flows that stop under [Solvers and tolerance](#solvers-and-tolerance).
 
-A valve sets the flow at both ends, so put something that sets the pressure on each side. `opening` is a number or an expression. Where it jumps, name the times: `solve(...; tstops = [3.0, 4.0])`. The solver may otherwise step over a valve that opens from 3 to 4 s and never see it. The same holds for every other value that jumps. Heat that jumps can stop the solver where water boils, because the temperature of the wall must then jump too: let it change within a millisecond or more instead. Water that turns to steam inside a valve (`ValveVaporizing`) is not there yet: `LiquidFlow` does not limit its flow.
+A valve sets the flow at both ends, so put something that sets the pressure on each side. `opening` is a number or an expression. Where it jumps, name the times: `solve(...; tstops = [3.0, 4.0])`. The solver may otherwise step over a valve that opens from 3 to 4 s and never see it. The same holds for every other value that jumps, and for a short push on a model at rest, where a `dtmax` helps too. Heat that jumps can stop the solver where water boils, because the temperature of the wall must then jump too: let it change within a millisecond or more instead. Water that turns to steam inside a valve (`ValveVaporizing`) is not there yet: `LiquidFlow` does not limit its flow.
 
 ## Bends and other fittings
 
@@ -255,7 +255,7 @@ One component, `Fitting`, with the pressure loss as an option:
 @named inlet = Fitting(medium = water, loss = FixedLoss(0.5; K_back = 1.0, diameter = 0.05), dheight = 2.0) # from a vessel, 2 m up
 ```
 
-`FixedLoss` takes any coefficient K from a handbook. If you know the loss at one flow instead, a `Valve` with `LiquidFlow(flow_area(; m_flow, dp, rho))` is the same as TRANSFORM's `NominalLoss`. Like a valve, a fitting sets the flow at both ends.
+`FixedLoss` takes any coefficient K from a handbook. If you know the loss at one flow instead, a `Valve` with `LiquidFlow(flow_area(; m_flow, dp, rho))` is the same as TRANSFORM's `NominalLoss`, except for very small flows. Like a valve, a fitting sets the flow at both ends.
 
 ## Sensors
 
@@ -320,7 +320,7 @@ using OrdinaryDiffEqBDF: NLNewton
 careful = FBDF(nlsolve = NLNewton(always_new = true))
 ```
 
-In trials with five one-way valves next to 23 resistances from 3 to 1,000,000 Pa/(kg/s), 20 of 230 runs stopped with `FBDF()` and none with this. Of 360 runs of a `FluidInertia` with a check, 14 stopped and none, and of 146 starts of a pump on a shaft 8 and 1. It takes two to four times as long in a pipe of 10 or 50 volumes, and it is not better everywhere: a sealed pipe that is heated stopped with it and not with `FBDF()`.
+In trials with five one-way valves next to 23 resistances from 3 to 1,000,000 Pa/(kg/s), 20 of 230 runs stopped with `FBDF()` and none with this. Of 360 runs of a `FluidInertia` with a check, 14 stopped and none, and of 150 starts of a pump on a shaft 10 and 3. It takes two to four times as long in a pipe of 10 or 50 volumes, and it is not better everywhere: a sealed pipe that is heated stopped with it and not with `FBDF()`.
 
 Pressure and enthalpy are what the solver integrates, so the mass is only as exact as the tolerance. A closed volume with 9.8 kg of water that was cooled until it began to boil lost 7 g at 1e-6 and 0.03 g at 1e-8. Check the mass where a closed loop starts or stops boiling.
 

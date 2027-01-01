@@ -4,7 +4,8 @@ export FluidSensor
     FluidSensor(; name, medium, m_flow_small = 1.0e-4)
 
 Shows the fluid that passes, without a pressure loss: `m_flow` from a to b, `V_flow`, `p`, `T`, `h`, `rho` and the concentrations `C` of a medium
-[`WithTraces`](@ref). When the flow turns around, the fluid comes from the other side; below `m_flow_small` in kg/s it changes smoothly to that.
+[`WithTraces`](@ref). When the flow turns around, the fluid comes from the other side; below `m_flow_small` in kg/s, above 0, each value
+changes smoothly to that.
 
 Only for what flows between two components. Everything else needs no sensor: see the guide. TRANSFORM: the models in `Fluid.Sensors` with two ports.
 """
@@ -20,15 +21,17 @@ Only for what flows between two components. Everything else needs no sensor: see
         h(t), [description = "Specific enthalpy"]
         rho(t), [description = "Density"]
     end
-    passing(a, b) = splice_tanh(instream(a), instream(b), m_flow, m_flow_small)
-    fluid = fluid_state(medium, p, h)
+    x = max(-1, min(1, m_flow / m_flow_small))
+    passing(a, b) = (a + b) / 2 + (a - b) * x * (3 - x^2) / 4
+    h_a, h_b = instream(port_a.h_outflow), instream(port_b.h_outflow)
+    a, b = fluid_state(medium, p, h_a), fluid_state(medium, p, h_b) # each alone: water of half the enthalpy may boil
     eqs = [
         port_a.m_flow ~ m_flow
         port_a.p ~ p
         port_b.p ~ p
-        h ~ passing(port_a.h_outflow, port_b.h_outflow)
-        T ~ fluid.T
-        rho ~ fluid.rho
+        h ~ passing(h_a, h_b)
+        T ~ passing(a.T, b.T)
+        rho ~ passing(a.rho, b.rho)
         V_flow ~ m_flow / rho
         passes_through(port_a, port_b, medium)
     ]
@@ -36,7 +39,7 @@ Only for what flows between two components. Everything else needs no sensor: see
     if !isempty(traces_a)
         C = only(@variables (C(t))[1:length(traces_a)] [description = "Concentration of each trace substance, per kg of fluid"])
         vars = [vars; C]
-        append!(eqs, [C[k] ~ passing(traces_a[k], traces_b[k]) for k in eachindex(traces_a)])
+        append!(eqs, [C[k] ~ passing(instream(traces_a[k]), instream(traces_b[k])) for k in eachindex(traces_a)])
     end
     return System(eqs, t, vars, pars; name, systems = [port_a, port_b])
 end
