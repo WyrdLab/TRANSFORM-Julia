@@ -5,7 +5,7 @@ module Math
 
 using Symbolics: @register_symbolic
 
-export splice_tanh, cubic_hermite
+export splice_tanh, cubic_hermite, signed_root, ramp, one_way
 
 """
     splice_tanh(pos, neg, x, deltax)
@@ -35,5 +35,33 @@ function cubic_hermite(x, x1, x2, y1, y2, d1, d2)
     dx = x - x1
     return y1 + dx * (d1 + dx * (c2 + dx * c3)), d1 + dx * (2c2 + 3c3 * dx)
 end
+
+"""
+    signed_root(x, a, b, small)
+
+`sqrt(a * x)` for `x > 0` and `-sqrt(b * -x)` for `x < 0`, as of a pressure loss with the densities on both sides. Between
+`-small` and `small` two cubics replace it, because the slope of a root is infinite at 0; the result rises everywhere.
+With `b = 0` nothing flows back. In place of `Modelica.Fluid.Utilities.regRoot2`.
+
+It has no kink at 0, for which the solver stopped: it takes the slope of one side to find the flow on the other.
+"""
+function signed_root(x, a, b, small)
+    x >= small && return sqrt(a * x)
+    b == 0 && x <= 0 && return zero(a * x) # the derivative of sqrt(0) would be NaN
+    x <= -small && return -sqrt(b * -x)
+    up, down = sqrt(a / small), b == 0 ? zero(a * x) : sqrt(b / small) # slopes of the chords
+    middle = 2up * down / (up + down)
+    x >= 0 && return cubic_hermite(x, 0, small, 0, up * small, middle, up / 2)[1]
+    return -cubic_hermite(-x, 0, small, 0, down * small, middle, down / 2)[1]
+end
+@register_symbolic signed_root(x, a, b, small)
+
+"    ramp(x, width)\n\n0 for `x < 0`, `x - width / 2` for `x > width`, and a parabola between."
+ramp(x, width) = x <= 0 ? zero(x) : x < width ? x^2 / 2width : x - width / 2
+@register_symbolic ramp(x, width)
+
+"    one_way(x, width)\n\n0 for `x < 0`, `x` for `x > width`, and a smooth cubic between."
+one_way(x, width) = x <= 0 ? zero(x) : x < width ? x^2 * (2width - x) / width^2 : x
+@register_symbolic one_way(x, width)
 
 end

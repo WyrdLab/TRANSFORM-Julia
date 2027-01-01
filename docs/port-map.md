@@ -2,7 +2,7 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 53 ported, 27 replaced, 83 left out, 1124 not yet.
+1287 classes: 61 ported, 35 replaced, 84 left out, 1107 not yet.
 
 Materials ported: `Media.Solids.SS316` as `SS316`; trace substances as `WithTraces`; water of the Modelica Standard Library as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
@@ -303,7 +303,7 @@ To be recorded when a license is free:
 | `FittingsAndResistances.SharpEdgedAdaptor` | not yet |
 | `FittingsAndResistances.SmoothAdaptor` | not yet |
 | `FittingsAndResistances.SpacerGrid` | not yet |
-| `FittingsAndResistances.SpecifiedResistance` | not yet |
+| `FittingsAndResistances.SpecifiedResistance` | ported as `Valve` with `LinearFlow`, for a resistance above 0 |
 | `FittingsAndResistances.TeeJunctionVolume` | ported as `MixingVolume` with three ports |
 | `FittingsAndResistances.TeeJunctionVolumeLoss` | not yet |
 | `FittingsAndResistances.TeeJunctionVolume_withResistances` | not yet |
@@ -521,23 +521,23 @@ To be recorded when a license is free:
 | `Types.Dynamics` | not yet |
 | `Types.ImpellerScaling` | not yet |
 | `Types.LumpedLocation` | not yet |
-| `Valves.CheckValve` | not yet |
-| `Valves.StopValve` | not yet |
-| `Valves.ValveCompressible` | not yet |
-| `Valves.ValveCompressible2` | not yet |
-| `Valves.ValveDiscrete` | not yet |
-| `Valves.ValveIncompressible` | not yet |
-| `Valves.ValveLinear` | not yet |
+| `Valves.CheckValve` | ported as `CheckValve`, which takes a small pressure to open |
+| `Valves.StopValve` | replaced by `Valve` with `opening = 0`; open, it is no component |
+| `Valves.ValveCompressible` | ported as `Valve` with `GasFlow`; the critical ratio does not change with the opening; no filter for the opening and no least opening |
+| `Valves.ValveCompressible2` | left out because it is obsolete in TRANSFORM |
+| `Valves.ValveDiscrete` | ported as `Valve` with `LinearFlow` and `opening = ifelse(open, 1, leak)` |
+| `Valves.ValveIncompressible` | ported as `Valve` with `LiquidFlow`; no filter for the opening and no least opening |
+| `Valves.ValveLinear` | ported as `Valve` with `LinearFlow` |
 | `Valves.ValveVaporizing` | not yet |
-| `Valves.BaseClasses.PartialTwoPort` | not yet |
-| `Valves.BaseClasses.PartialTwoPortTransport` | not yet |
-| `Valves.BaseClasses.PartialValve` | not yet |
-| `Valves.BaseClasses.PartialValveBase` | not yet |
-| `Valves.BaseClasses.ValveCharacteristics.baseFun` | not yet |
-| `Valves.BaseClasses.ValveCharacteristics.equalPercentage` | not yet |
-| `Valves.BaseClasses.ValveCharacteristics.linear` | not yet |
-| `Valves.BaseClasses.ValveCharacteristics.one` | not yet |
-| `Valves.BaseClasses.ValveCharacteristics.quadratic` | not yet |
+| `Valves.BaseClasses.PartialTwoPort` | replaced by `passes_through` |
+| `Valves.BaseClasses.PartialTwoPortTransport` | replaced by `passes_through` |
+| `Valves.BaseClasses.PartialValve` | replaced by the options of `Valve` |
+| `Valves.BaseClasses.PartialValveBase` | replaced by the options of `Valve` |
+| `Valves.BaseClasses.ValveCharacteristics.baseFun` | replaced by any function of the opening |
+| `Valves.BaseClasses.ValveCharacteristics.equalPercentage` | ported as `equal_percentage` |
+| `Valves.BaseClasses.ValveCharacteristics.linear` | replaced by `identity`, the default |
+| `Valves.BaseClasses.ValveCharacteristics.one` | replaced by any function, here `x -> 1` |
+| `Valves.BaseClasses.ValveCharacteristics.quadratic` | ported as `quadratic_opening` |
 | `Volumes.BoilerDrum` | not yet |
 | `Volumes.Condenser` | not yet |
 | `Volumes.Condenser2` | not yet |
