@@ -212,13 +212,5 @@ function region2_T_ph(p, h)
     return T
 end
 
-function backward(rows, a, b)
-    T = zero(a * b)
-    for (n, i, j) in rows
-        T += n * a^i * b^j
-    end
-    return T
-end
-
 "The pressure in Pa that separates steam (region 2) from the region around the critical point (region 3), from 623.15 K up."
 boundary23_pressure(T) = 1.0e6 * (348.05185628969 - 1.1671859879975 * T + 1.0192970039326e-3 * T^2)

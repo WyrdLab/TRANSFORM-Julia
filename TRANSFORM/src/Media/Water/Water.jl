@@ -4,7 +4,7 @@ export Water, saturation_temperature, saturation_pressure
     Water()
 
 Water and steam, IAPWS-IF97 with the IAPWS viscosity and conductivity: liquid, boiling and steam from 273.15 K to 1073.15 K and
-up to 100 MPa. The region around the critical point (region 3 of the formulation) is not there, so boiling ends at
+up to 100 MPa. Regions 1, 2 and 4 of the formulation. The region around the critical point (region 3) is not there, so boiling ends at
 16.5 MPa; the properties are `NaN` there, as everywhere outside.
 
 Boiling water is a mixture in equilibrium whose two phases move together. Its viscosity is that of the homogeneous model
@@ -13,39 +13,59 @@ conductivity: both are `NaN`.
 """
 struct Water <: AbstractMedium end
 
-const P_TRIPLE = saturation_pressure(273.15)
-const P_BOIL_MAX = saturation_pressure(623.15)
+const P_TRIPLE = region4_p(273.15)
+const P_BOIL_MAX = region4_p(623.15)
+
+# The number without its derivatives: which formula holds at a state must not depend on what is differentiated. (At equal
+# values ForwardDiff compares the derivatives too.)
+plain(x) = float(x)
+plain(x::ForwardDiff.Dual) = plain(ForwardDiff.value(x))
+
+"Saturation pressure of water in Pa, from 273.15 K to the critical point; `NaN` elsewhere."
+saturation_pressure(T) = 273.15 <= plain(T) <= 647.096 ? region4_p(T) : oftype(float(T), NaN)
+"Saturation temperature of water in K, from 611 Pa to the critical point; `NaN` elsewhere. The inverse of [`saturation_pressure`](@ref)."
+saturation_temperature(p) = P_TRIPLE <= plain(p) <= 22.064e6 ? region4_T(float(p)) : oftype(float(p), NaN)
+
+# Whether steam at `p` and `T` belongs to region 2. The margins are for rounding, so that a state at an edge goes both ways
+function is_steam(p, T)
+    T <= 623.15 && return p <= P_BOIL_MAX
+    return T > 863.15 || p <= boundary23_pressure(T) * (1 + 1.0e-9)
+end
 
 function enthalpy(::Water, p::PlainReal, T::PlainReal)
-    outside = oftype(p * T / 1, NaN)
-    (273.15 <= T <= 1073.15 && 0 < p <= 100.0e6) || return outside
-    T <= 623.15 && return p >= saturation_pressure(T) ? region1_pT(p, T).h : region2_pT(p, T).h
-    return T > 863.15 || p <= boundary23_pressure(T) ? region2_pT(p, T).h : outside
+    p, T = promote(float(p), float(T))
+    P, t = plain(p), plain(T)
+    (273.15 <= t <= 1073.15 && 0 < P <= 100.0e6) || return oftype(p, NaN)
+    t <= 623.15 && P >= region4_p(t) && return region1_pT(p, T).h
+    return is_steam(P, t) ? region2_pT(p, T).h : oftype(p, NaN)
 end
 
 function fluid_state(::Water, p::PlainReal, h::PlainReal)
-    outside = FluidState(ntuple(_ -> oftype(p * h / 1, NaN), 7)...)
-    (0 < p <= 100.0e6) || return outside
-    # The limits of temperature get a margin for rounding, so that a state at the edge goes both ways
-    if h < 1.68e6 # as much as the liquid can have
+    p, h = promote(float(p), float(h))
+    P, H = plain(p), plain(h)
+    outside = FluidState(ntuple(_ -> oftype(p, NaN), 7)...)
+    (0 < P <= 100.0e6) || return outside
+    if H < 1.68e6 # as much as the liquid can have
         T = region1_T_ph(p, h)
-        if 273.15 - 1.0e-4 <= T <= 623.15 + 1.0e-4 && p >= saturation_pressure(T)
+        t = plain(T)
+        if 273.15 - 1.0e-6 <= t <= 623.15 + 1.0e-6 && P >= region4_p(t) * (1 - 1.0e-9)
             s = region1_pT(p, T)
             # Far from the liquid the backward equation gives a wrong temperature: it does not give the enthalpy back
-            abs(s.h - h) < 1 && return one_phase(p, T, s)
+            abs(plain(s.h) - H) < 1.0e-3 && return one_phase(p, T, s)
         end
     end
-    if P_TRIPLE <= p <= P_BOIL_MAX
-        T = saturation_temperature(p)
+    if P_TRIPLE <= P <= P_BOIL_MAX
+        T = region4_T(p)
         l, v = region1_pT(p, T), region2_pT(p, T)
-        h <= v.h && return h < l.h - 1 ? outside : boiling(p, h, T, l, v)
+        H < plain(l.h) && return outside
+        H <= plain(v.h) && return boiling(p, h, T, l, v)
     end
-    h > 2.0e6 || return outside
+    H > 2.0e6 || return outside # less than any steam has
     T = region2_T_ph(p, h)
-    (273.15 - 1.0e-4 <= T <= 1073.15 + 1.0e-4) || return outside
-    (T <= 623.15 ? p <= P_BOIL_MAX : T > 863.15 || p <= boundary23_pressure(T)) || return outside
+    t = plain(T)
+    (273.15 - 1.0e-6 <= t <= 1073.15 + 1.0e-6 && is_steam(P, t)) || return outside
     s = region2_pT(p, T)
-    return abs(s.h - h) < 1 ? one_phase(p, T, s) : outside
+    return abs(plain(s.h) - H) < 1.0e-3 ? one_phase(p, T, s) : outside
 end
 
 function one_phase(p, T, s)
@@ -64,7 +84,7 @@ function boiling(p, h, T, l, v)
     dh, dv = v.h - l.h, v.v - l.v
     x = (h - l.h) / dh
     # Along the boiling line temperature, enthalpies and volumes change with the pressure
-    T_p = ForwardDiff.derivative(saturation_temperature, p)
+    T_p = ForwardDiff.derivative(region4_T, p)
     h_p(s) = s.v - T * s.v_T + s.cp * T_p
     v_p(s) = s.v_p + s.v_T * T_p
     x_p = -((1 - x) * h_p(l) + x * h_p(v)) / dh

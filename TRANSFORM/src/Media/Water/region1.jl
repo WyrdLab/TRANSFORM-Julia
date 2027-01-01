@@ -96,18 +96,23 @@ end
 
 """
 Temperature from pressure and enthalpy. The backward equation of the release is off by up to 25 mK, which would make
-`T`, `h` and the density disagree; one Newton step brings it to
-1e-6 K.
+`T`, `h` and the density disagree; two Newton steps remove that.
 """
 function region1_T_ph(p, h)
-    P = p / 1.0e6
-    e = h / 2.5e6 + 1
-    T = zero(P * e)
-    for (n, i, j) in REGION1_T_PH
-        T += n * P^i * e^j
+    T = backward(REGION1_T_PH, p / 1.0e6, h / 2.5e6 + 1)
+    for _ in 1:2
+        s = region1_pT(p, T)
+        T -= (s.h - h) / s.cp
     end
-    s = region1_pT(p, T)
-    return T - (s.h - h) / s.cp
+    return T
+end
+
+function backward(rows, a, b)
+    T = zero(a * b)
+    for (n, i, j) in rows
+        T += n * a^i * b^j
+    end
+    return T
 end
 
 const REGION4 = (
@@ -115,8 +120,8 @@ const REGION4 = (
     -4823.2657361591, 405113.40542057, -0.23855557567849, 650.17534844798,
 )
 
-"Saturation pressure of water in Pa, IAPWS-IF97 region 4."
-function saturation_pressure(T)
+# The boiling line, IAPWS-IF97 region 4. Without limits; see Water.jl for those.
+function region4_p(T)
     n = REGION4
     x = T + n[9] / (T - n[10])
     A = x^2 + n[1] * x + n[2]
@@ -125,8 +130,7 @@ function saturation_pressure(T)
     return 1.0e6 * (2C / (-B + sqrt(B^2 - 4A * C)))^4
 end
 
-"Saturation temperature of water in K, IAPWS-IF97 region 4: the inverse of [`saturation_pressure`](@ref)."
-function saturation_temperature(p)
+function region4_T(p)
     n = REGION4
     b = (p / 1.0e6)^(1 // 4)
     E = b^2 + n[3] * b + n[6]

@@ -4,7 +4,7 @@ One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to
 
 1287 classes: 37 ported, 25 replaced, 83 left out, 1142 not yet.
 
-Materials ported: `Media.Solids.SS316` as `SS316`; water of the Modelica Standard Library as `Water`, except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
+Materials ported: `Media.Solids.SS316` as `SS316`; water of the Modelica Standard Library as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
 ## Dymola results that are missing
 

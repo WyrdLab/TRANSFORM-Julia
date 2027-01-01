@@ -1,6 +1,6 @@
 # Water that boils and steam that condenses in a pipe: against Dymola, and against balances by hand.
 include("setup.jl")
-const water = Water()
+water = Water()
 
 "A vertical pipe with a wall of uniform temperature in each volume, which takes up `Q_flow` W in total from outside"
 @component function VerticalPipe(; name, n, m_flow, T_in, Q_flow, start, p = 7.0e6, diameter = 0.01, L = 8.0, start_wall = FixedStart(T = T_in), friction = WallFriction())
@@ -67,6 +67,38 @@ end
     @named m = System([connect(a.port, pipe.port_a), connect(pipe.port_b, b.port)], t, [], []; systems = [a, b, pipe])
     sys, sol = simulate(m, 20.0; tol = 1.0e-6)
     @test final(sol, sys.pipe.p[1]) - 7.0e6 ≈ -11535.16 rtol = 1.0e-3
+end
+
+@testset "every volume has its own start and heat capacity" begin
+    h = [1.85e6, 2.0e6, 2.25e6]
+    @named closed = PressureBoundary(; medium = water, p = 7.0e6, h = 2.0e6)
+    @named pipe = GenericPipe(; medium = water, geometry = StraightPipe(diameter = 0.012, length = 1.0), n = 3, start = FixedStart(; p = [7.2e6, 7.1e6, 7.0e6], h))
+    @named bodies = HeatCapacitor(; C = [100.0, 200.0], start = FixedStart(T = [300.0, 310.0]), n = 2)
+    @named heat = FixedHeatFlow(; Q_flow = 100.0, n = 2)
+    @named m = System([connect(pipe.port_b, closed.port), connect(bodies.port, heat.port)], t, [], []; systems = [closed, pipe, bodies, heat])
+    sys, sol = simulate(m, 10.0; tol = 1.0e-6)
+    @test [sol[sys.pipe.h[i]][1] for i in 1:3] == h
+    @test [final(sol, sys.bodies.T[i]) for i in 1:2] ≈ [310, 315]
+end
+
+@testset "friction from liquid to steam, as in Dymola" begin
+    # TRANSFORMTest.Fluid.ClosureRelations.TwoPhaseFriction_StartOfBoiling: the flow between two states for a given pressure
+    # loss, forward at 1 bar with the properties upstream, and backward at 70 bar with the mean of both sides
+    function state(p, x)
+        T = saturation_temperature(p)
+        return fluid_state(water, p, (1 - x) * TRANSFORM.Media.region1_pT(p, T).h + x * TRANSFORM.Media.region2_pT(p, T).h)
+    end
+    flow(friction, p, dp, x_a, x_b, diameter, length, roughness) = TRANSFORM.Fluid.segment_m_flow(
+        friction, nothing, dp, state(p + dp, x_a), state(p, x_b), (; length, diameter, area = pi * diameter^2 / 4, roughness)
+    )
+    for (time, forward, backward) in (
+            (0.0, 0.0849860162, -0.057991568), (0.2, 0.0851632506, -0.0276709087), (0.5, 0.0252643898, -0.0169434138),
+            (0.8, 0.0149987508, -0.0133466404), (1.0, 0.012491243, -0.0113374712),
+        )
+        low, high = -0.01 + 0.03time, -0.1 + 1.2time
+        @test flow(WallFriction(), 1.0e5, 500.0, low, low + 0.01, 0.012, 0.8, 1.0e-5) ≈ forward rtol = 3.0e-4
+        @test flow(WallFriction(properties = :mean), 7.0e6, -2000.0, high + 0.05, high, 0.009, 1.3, 2.0e-5) ≈ backward rtol = 3.0e-4
+    end
 end
 
 @testset "boiling while the flow stops and turns around, $n volumes" for n in (2, 5)
