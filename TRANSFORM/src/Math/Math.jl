@@ -5,7 +5,7 @@ module Math
 
 using Symbolics: @register_symbolic
 
-export splice_tanh, cubic_hermite, signed_root, ramp
+export splice_tanh, cubic_hermite, signed_root, ramp, one_way
 
 """
     splice_tanh(pos, neg, x, deltax)
@@ -59,5 +59,9 @@ end
 "    ramp(x, width)\n\n0 for `x < 0`, `x - width / 2` for `x > width`, and a parabola between."
 ramp(x, width) = x <= 0 ? zero(x) : x < width ? x^2 / 2width : x - width / 2
 @register_symbolic ramp(x, width)
+
+"    one_way(x, width)\n\n0 for `x < 0`, `x` for `x > width`, and a smooth cubic between."
+one_way(x, width) = x <= 0 ? zero(x) : x < width ? x^2 * (2width - x) / width^2 : x
+@register_symbolic one_way(x, width)
 
 end

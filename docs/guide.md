@@ -239,7 +239,7 @@ area = flow_area(m_flow = 1.3, dp = 2.0e5, rho = 950.0)  # from one known point 
 @named orifice = Valve(medium = water, flow = LinearFlow(1.0e4), check = true)  # 1e4 Pa for each kg/s, one way only
 ```
 
-`CheckValve(; medium)` lets fluid pass one way and needs 100 Pa to open.
+`CheckValve(; medium)` lets fluid pass one way and takes 100 Pa while open.
 
 A valve sets the flow at both ends, so put something that sets the pressure on each side. `opening` is a number or an expression. Where it jumps, name the times: `solve(...; tstops = [3.0, 4.0])`. The solver may otherwise step over a valve that opens from 3 to 4 s and never see it. The same holds for every other value that jumps. Water that turns to steam inside a valve (`ValveVaporizing`) is not there yet: `LiquidFlow` does not limit its flow.
 

@@ -523,7 +523,7 @@ To be recorded when a license is free:
 | `Types.LumpedLocation` | not yet |
 | `Valves.CheckValve` | ported as `CheckValve`, which takes a small pressure to open |
 | `Valves.StopValve` | replaced by `Valve` with `opening = 0`; open, it is no component |
-| `Valves.ValveCompressible` | ported as `Valve` with `GasFlow`; the critical ratio does not change with the opening |
+| `Valves.ValveCompressible` | ported as `Valve` with `GasFlow`; the critical ratio does not change with the opening; no filter for the opening and no least opening |
 | `Valves.ValveCompressible2` | left out because it is obsolete in TRANSFORM |
 | `Valves.ValveDiscrete` | ported as `Valve` with `LinearFlow` and `opening = ifelse(open, 1, leak)` |
 | `Valves.ValveIncompressible` | ported as `Valve` with `LiquidFlow`; no filter for the opening and no least opening |

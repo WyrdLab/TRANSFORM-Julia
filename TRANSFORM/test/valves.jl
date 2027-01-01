@@ -1,6 +1,6 @@
 include("setup.jl")
 using TRANSFORM.Media: Media
-using TRANSFORM.Math: signed_root
+using TRANSFORM.Math: signed_root, one_way
 
 # Modelica.Media.Air.SimpleAir
 struct SimpleAir <: AbstractMedium end
@@ -105,6 +105,20 @@ end
             @test sol(time; idxs = sys.passed) ≈ expected atol = 3.0e-5
         end
     end
+end
+
+@testset "resistance of check valves, by hand" begin
+    # 80,100 Pa over two resistances of 40,000 Pa/(kg/s)
+    for (valve, expected) in ((CheckValve(; name = :valve, medium = Water(), R = 4.0e4), 1.0), (Valve(; name = :valve, medium = Water(), flow = LinearFlow(4.0e4), check = true), 1.00125))
+        @named a = PressureBoundary(; medium = Water(), p = 3.801e5, T = 300.0)
+        @named pipe = Valve(; medium = Water(), flow = LinearFlow(4.0e4))
+        @named b = PressureBoundary(; medium = Water(), p = 3.0e5, T = 300.0)
+        @named m = System([connect(a.port, valve.port_a), connect(valve.port_b, pipe.port_a), connect(pipe.port_b, b.port)], t, [], []; systems = [a, valve, pipe, b])
+        sys, sol = simulate(m, 1.0)
+        @test final(sol, sys.pipe.m_flow) ≈ expected rtol = 1.0e-7
+    end
+    @test one_way(10.0, 10.0) == 10 && one_way(-1.0, 10.0) == 0
+    @test all(x -> Media.ForwardDiff.derivative(x -> one_way(x, 10.0), x) >= 0, -1:0.1:12)
 end
 
 @testset "flow that stops and turns next to small and large resistances" begin

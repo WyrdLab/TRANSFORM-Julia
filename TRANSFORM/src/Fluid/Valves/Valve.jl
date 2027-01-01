@@ -15,7 +15,7 @@ struct LinearFlow <: AbstractValveFlow
 end
 function valve_m_flow(::LinearFlow, parameters, a, b, check)
     dp = a.p - b.p
-    return (check ? ramp(dp, 20.0) : dp) / parameters.R # without a kink at 0, see `signed_root`
+    return (check ? one_way(dp, 10.0) : dp) / parameters.R # without a kink at 0, see `signed_root`
 end
 
 """
@@ -57,7 +57,7 @@ end
     flow_area(; m_flow, dp, rho, p, choked = 0.5)
 
 The flow coefficient `A` in m² of an open valve that passes `m_flow` in kg/s at the pressure loss `dp`, with the density `rho` before
-it. For a `dp` far above the `dp_small` of the valve. With the pressure `p` before it: for a [`GasFlow`](@ref). `flow_area_Kv(Kv)` and `flow_area_Cv(Cv)` convert a
+it. For a `dp` (and a `choked * p`) far above the `dp_small` of the valve. With the pressure `p` before it: for a [`GasFlow`](@ref). `flow_area_Kv(Kv)` and `flow_area_Cv(Cv)` convert a
 coefficient in m³/h or in US gallons per minute.
 """
 function flow_area(; m_flow, dp, rho, p = Inf, choked = 0.5)
@@ -111,8 +111,8 @@ end
 """
     CheckValve(; name, medium, R = 0, dp_open = 100.0)
 
-Lets fluid pass from `port_a` to `port_b` only. Its pressure loss in Pa is `dp_open`, which it takes to open, and `R` for each kg/s, which
-may be 0. TRANSFORM: `Fluid.Valves.CheckValve`, which opens at 0 Pa. There the solver here stopped next to a small resistance.
+Lets fluid pass from `port_a` to `port_b` only. Its pressure loss in Pa is `dp_open` and `R` for each kg/s, which
+may be 0. Below `dp_open` it opens gradually, and passes at most 1 g/s for each 100 Pa of `dp_open`. TRANSFORM: `Fluid.Valves.CheckValve`, which opens at 0 Pa. There the solver here stopped next to a small resistance.
 """
 @component function CheckValve(; name, medium, R = 0, dp_open = 100.0)
     @named port_a = FluidPort(; medium)
