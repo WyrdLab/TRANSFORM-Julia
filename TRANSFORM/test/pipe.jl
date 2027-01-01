@@ -37,8 +37,12 @@ end
     @named m = PipeBetween(; m_flow = 0.5 * cos(t / 5), T_a = 290.0, T_b = 310.0, Q_flow = Q, n, start = FixedStart(p = 2.0e5, T = 300.0), geometry = StraightPipe(diameter = 0.05, length = 2.0, height = 1.5))
     @variables mass_in(t) = 0.0 energy_in(t) = 0.0
     pipe = m.pipe
+    # What the flow carries at each end, from the temperatures of the boundaries and not from the pipe's own energy flows
+    carried(m_flow, h_left, h_right) = ifelse(m_flow >= 0, m_flow * h_left, m_flow * h_right)
+    carried_a = carried(pipe.m_flow[1], enthalpy(water, pipe.port_a.p, 290.0), pipe.h[1])
+    carried_b = carried(pipe.m_flow[n + 1], pipe.h[n], enthalpy(water, 2.0e5, 310.0))
     lift = 9.80665 * 1.5 / n * sum((pipe.m_flow[i] + pipe.m_flow[i + 1]) / 2 for i in 1:n)
-    @named audit = System([D(mass_in) ~ pipe.m_flow[1] - pipe.m_flow[n + 1], D(energy_in) ~ pipe.H_flow[1] - pipe.H_flow[n + 1] + sum(Q) - lift], t, [mass_in, energy_in], [])
+    @named audit = System([D(mass_in) ~ pipe.m_flow[1] - pipe.m_flow[n + 1], D(energy_in) ~ carried_a - carried_b + sum(Q) - lift], t, [mass_in, energy_in], [])
     sys, sol = simulate(compose(audit, m), 30.0; tol = 1.0e-9)
     V = π * 0.05^2 / 4 * 2 / n
     content(k) = V * sum(sol[sys.m.pipe.rho[i]][k] for i in 1:n)
@@ -81,29 +85,71 @@ end
     @test abs(final(sol, sys.pipe.m_flow[3])) < 1.0e-6
 end
 
-@testset "which end sets the pressure" begin
-    # The same pipe and flow with each choice, between boundaries that fit it
-    options = (; medium = water, geometry = shape, n = 3, start = steady)
-    a_side(flow) = flow ? MassFlowSource(; name = :a, medium = water, m_flow = 2.0, T = 300.0) : PressureBoundary(; name = :a, medium = water, p = 2.0e5 + loss, T = 300.0)
-    b_side(flow) = flow ? MassFlowSource(; name = :b, medium = water, m_flow = -2.0, T = 300.0) : PressureBoundary(; name = :b, medium = water, p = 2.0e5, T = 300.0)
-    loss = 0.0
-    for (at_a, at_b) in ((true, false), (false, true), (false, false))
-        a, b = a_side(at_a), b_side(at_b)
-        @named pipe = GenericPipe(; options..., pressure_at_a = at_a, pressure_at_b = at_b)
-        @named m = System([connect(a.port, pipe.port_a), connect(pipe.port_b, b.port)], t, [], []; systems = [a, b, pipe])
-        sys, sol = simulate(m, 1.0)
-        dp = final(sol, sys.pipe.port_a.p) - final(sol, sys.pipe.port_b.p)
-        at_a && !at_b && (loss = dp)
-        @test dp ≈ loss rtol = 1.0e-4
-        @test final(sol, sys.pipe.m_flow[2]) ≈ 2 rtol = 1.0e-4
-    end
-    # Both ends: the flow in and out is given, so the pressure level is that of the start
-    a, b = a_side(true), b_side(true)
-    @named pipe = GenericPipe(; options..., start = FixedStart(p = 2.0e5, T = 300.0), pressure_at_b = true)
+@testset "pressure along the pipe, set at a: $at_a, at b: $at_b, $n volumes" for (at_a, at_b) in ((true, false), (false, true), (false, false), (true, true)), n in (1, 2, 5)
+    # Friction proportional to the flow, and a slope upwards: the pressure falls on a straight line that is known beforehand
+    at_a && at_b && n == 1 && continue
+    L, height, m_flow = 4.0, 2.0, 0.3
+    fall = 1000.0 * 0.3 / 0.5 * L + 998.2 * 9.80665 * height # Pa from a to b
+    option = (; medium = liquid, T = 300.0)
+    a = at_a ? MassFlowSource(; name = :a, m_flow, option...) : PressureBoundary(; name = :a, p = 2.0e5 + fall, option...)
+    b = at_b ? MassFlowSource(; name = :b, m_flow = -m_flow, option...) : PressureBoundary(; name = :b, p = 2.0e5, option...)
+    dx = L / n
+    x = [i == 1 && at_a ? 0.0 : i == n && at_b ? L : (i - 0.5) * dx for i in 1:n] # where the pressure of each volume is
+    line = 2.0e5 .+ fall .* (1 .- x ./ L)
+    # With the flow given at both ends only the start fixes the level, so start on the line
+    start = at_a && at_b ? FixedStart(p = line, T = 300.0) : FixedStart(p = 2.0e5, T = 300.0)
+    @named pipe = GenericPipe(; medium = liquid, geometry = StraightPipe(; diameter = 0.05, length = L, height), n, start, friction = LinearFriction(m_flow_nominal = 0.5, dp_nominal = 1000.0), pressure_at_a = at_a, pressure_at_b = at_b)
     @named m = System([connect(a.port, pipe.port_a), connect(pipe.port_b, b.port)], t, [], []; systems = [a, b, pipe])
     sys, sol = simulate(m, 1.0)
-    @test final(sol, sys.pipe.port_a.p) - final(sol, sys.pipe.port_b.p) ≈ loss rtol = 1.0e-3
-    @test_throws ArgumentError GenericPipe(; name = :pipe, options..., n = 1, pressure_at_b = true)
+    @test [final(sol, sys.pipe.p[i]) for i in 1:n] ≈ line rtol = 1.0e-5
+    @test final(sol, sys.pipe.m_flow[n + 1]) ≈ m_flow rtol = 1.0e-3
+end
+@test_throws ArgumentError GenericPipe(; name = :pipe, medium = liquid, geometry = shape, start = steady, pressure_at_b = true)
+
+"A pipe that widens, for the segment between two volumes"
+struct TwoDiameters <: TRANSFORM.Fluid.AbstractPipeGeometry end
+function TRANSFORM.Fluid.pipe_geometry(::TwoDiameters, n; name)
+    @parameters diameter[1:2] = [0.01, 0.02] area[1:2] = [1.0e-4, 3.0e-4] perimeter = 0.05 dlength = 1.0 dheight = 0.0 roughness = 0.0
+    return System(Equation[], t, [], [diameter, area, perimeter, dlength, dheight, roughness]; name)
+end
+@testset "two diameters, flow $m_flow" for m_flow in (1.0e-3, -1.0e-3)
+    # Laminar, with the mean of both diameters (15 mm) and areas (2 cm²): 32 mu L v / D²
+    thin = LinearLiquid(rho_ref = 1000.0)
+    @named a = MassFlowSource(; medium = thin, m_flow, T = 293.15)
+    @named b = MassFlowSource(; medium = thin, m_flow = -m_flow, T = 293.15)
+    @named pipe = GenericPipe(; medium = thin, geometry = TwoDiameters(), n = 2, pressure_at_b = true, start = FixedStart(p = 1.0e5, T = 293.15))
+    @named m = System([connect(a.port, pipe.port_a), connect(pipe.port_b, b.port)], t, [], []; systems = [a, b, pipe])
+    sys, sol = simulate(m, 1.0)
+    @test final(sol, sys.pipe.p[1]) - final(sol, sys.pipe.p[2]) ≈ 32 * 1.0e-3 * 2.0 * (m_flow / 1000 / 2.0e-4) / 0.015^2 rtol = 1.0e-3
+end
+
+@testset "the fluid that enters comes from the right side" begin
+    for (m_flow, T) in ((0.5, 290.0), (-0.5, 310.0))
+        @named m = PipeBetween(; medium = liquid, m_flow, T_a = 290.0, T_b = 310.0, n = 3, start = FixedStart(p = 2.0e5, T = 300.0))
+        sys, sol = simulate(m, 500.0)
+        @test [final(sol, sys.pipe.T[i]) for i in 1:3] ≈ fill(T, 3) atol = 1.0e-3
+    end
+end
+
+@testset "two streams mix" begin
+    # 1 and 3 kg/s at 100 and 200 kJ/kg
+    @named s1 = MassFlowSource(; medium = water, m_flow = 1.0, h = 1.0e5)
+    @named s2 = MassFlowSource(; medium = water, m_flow = 3.0, h = 2.0e5)
+    @named b = PressureBoundary(; medium = water, p = 2.0e5, T = 300.0)
+    @named pipe = GenericPipe(; medium = water, geometry = shape, start = FixedStart(p = 2.0e5, T = 300.0))
+    @named m = System([connect(s1.port, s2.port, pipe.port_a), connect(pipe.port_b, b.port)], t, [], []; systems = [s1, s2, b, pipe])
+    sys, sol = simulate(m, 100.0)
+    @test final(sol, sys.pipe.h[1]) ≈ 1.75e5 rtol = 1.0e-6
+end
+
+@testset "arrays of the wrong size are refused" begin
+    @test_throws DimensionMismatch FixedHeatFlow(; name = :a, Q_flow = [0.0, 0.0, 1000.0], n = 2)
+    @test_throws DimensionMismatch FixedTemperature(; name = :a, T = [300.0], n = 2)
+    @test_throws DimensionMismatch GenericPipe(; name = :a, medium = water, geometry = shape, n = 3, start = FixedStart(p = 2.0e5, T = [300.0, 310.0]))
+    wall(n_r, T) = CylinderWall(; name = :a, material = SS316(), r_inner = 0.01, thickness = 0.01, length = 1.0, n_r, n_z = 2, start = FixedStart(; T))
+    @test_throws DimensionMismatch wall(2, [400.0, 300.0])
+    sys, sol = simulate(wall(1, [400.0, 300.0]), 1.0e-3)
+    @test [sol[sys.T[1, k]][1] for k in 1:2] == [400, 300]
 end
 
 @component function HeatedPipe(; name, m_flow, n_parallel = 1, T_outside = 400.0, start = FixedStart(p = 2.0e5, T = 300.0), start_wall = FixedStart(T = 300.0))
@@ -123,6 +169,14 @@ end
         @test final(sol7, x(sys7)) ≈ final(sol1, x(sys1)) rtol = 1.0e-6
     end
     @test final(sol7, sys7.pipe.heat_port.Q_flow[2]) ≈ 7final(sol1, sys1.pipe.heat_port.Q_flow[2]) rtol = 1.0e-5
+end
+
+@testset "steady start with 1 mg/s" begin
+    # So little flow that a balance met only roughly would show
+    @named m = PipeBetween(; m_flow = 1.0e-6, T_a = 310.0, start = steady)
+    sys, sol = simulate(m, 1.0; tol = 1.0e-6)
+    @test sol[sys.pipe.T[1]][1] ≈ 310 atol = 0.05
+    @test sol[sys.pipe.m_flow[2]][1] ≈ 1.0e-6 rtol = 1.0e-3
 end
 
 @testset "steady start, flow $m_flow" for m_flow in (0.5, -0.5, 0.005)

@@ -11,7 +11,7 @@
 | 300 | 900 | 5.1 | 33 | 0.55 | 232 |
 | 1,000 | 3,000 | 20 | 334 | 1.5 | 223 |
 
-The first run includes compiling; loading the packages (7 s) and the first small model (about 10 s) come before it. The later runs are also those with other parameters.
+The first run includes compiling; loading the packages (7 s) and the first small model (about 10 s) come before it. Changing parameters needs no compiling. Many components cost no more than many volumes: a hundred pipes with walls in a row, of 3 volumes each, took 7.5 s for model and problem, 36 s for the first run and 0.46 s for later ones.
 
 Dymola's records have no such pipe. The two small references beside it, run time without translation or compiling:
 

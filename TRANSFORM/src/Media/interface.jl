@@ -11,6 +11,8 @@ A new medium defines two functions, with `p`, `h` and `T` declared as `::PlainRe
 - `fluid_state(m, p, h)`, which returns a [`FluidState`](@ref);
 - `enthalpy(m, p, T)` in J/kg, for start values and boundaries given by temperature.
 
+The density must rise with the pressure, if only a little: the pressure of a volume follows from it.
+
 Outside the range of its formulas a medium returns `NaN`. The solver then takes a smaller step, and stops when that
 does not help: a stop is better than a plausible number.
 """

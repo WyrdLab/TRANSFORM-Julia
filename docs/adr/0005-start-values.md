@@ -4,6 +4,10 @@
 
 **Why.** In the old trials nobody could see whether a start value was fixed or a guess. Here the name says it, and one keyword replaces TRANSFORM's `energyDynamics`, `massDynamics` and the start values of each.
 
-**The steady start needs care.** "The derivative of the pressure is zero" cannot be solved: a liquid is so stiff that rounding alone gives 1e-4 Pa/s. So the balances are set to zero, each in a unit that makes them comparable: kg/s, MW for the fluid, kW for the wall. With the wall in W the search failed in 6 of 12 trials, in MW in 1, in kW in none. The trials were three flows (forward, backward, nearly none) from four guesses of the pressure.
+**The steady start needs care.** "The derivative of the pressure is zero" cannot be solved: a liquid is so stiff that rounding alone gives 1e-4 Pa/s. So the balances are set to zero instead of the derivatives, and in units that make them comparable.
+
+What matters for the search is how the three kinds weigh against each other: 1 kg/s like 1 MW in the fluid like 1 kW in the wall. With the wall a thousand times heavier the search failed in 6 of 12 trials, a thousand times lighter in 1, and so in none. The trials were three flows (forward, backward, nearly none) from four guesses of the pressure.
+
+The units themselves, 10 g/s, 10 kW and 10 W, decide how exact the result is, because the search stops at the `abstol` of `solve`. A hundred times larger, a flow of 1 mg/s started 10 K off at the tolerance 1e-6 and called it a success; now it starts right. A hundred times smaller, rounding would not let it stop at 1e-8.
 
 These units come from trial, not from theory. If a larger model does not find its steady state, look here first. Running to the steady state from a `FixedStart` always remains.

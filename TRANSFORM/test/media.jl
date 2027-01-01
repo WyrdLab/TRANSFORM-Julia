@@ -35,8 +35,17 @@ end
     @test s.rho_p ≈ (density(m, p + 1.0e4, h) - density(m, p - 1.0e4, h)) / 2.0e4 rtol = 1.0e-4
 end
 
+@testset "the edges of the range go both ways" begin
+    for (p, T) in ((20.0e6, 623.15), (100.0e6, 623.15), (1.0e5, 273.15), (saturation_pressure(500.0), 500.0), (saturation_pressure(373.0), 373.0))
+        @test temperature(Water(), p, enthalpy(Water(), p, T)) ≈ T atol = 1.0e-4
+    end
+end
+
 @testset "outside the range there is no number" begin
     @test isnan(density(Water(), 1.0e5, 5.0e5)) # boils
     @test isnan(temperature(Water(), 1.0e5, -1.0e4)) # ice
     @test isnan(enthalpy(Water(), 1.0e5, 400.0))
+    @test all(isnan(temperature(Water(), 1.0e5, h)) for h in 5.0e5:1.0e4:5.0e6) # boiling water and steam
+    @test all(isnan(temperature(Water(), 155.0e5, h)) for h in 1.7e6:1.0e4:5.0e6)
+    @test_throws ArgumentError LinearLiquid(kappa_T = 0.0)
 end

@@ -30,7 +30,7 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
     friction = closure_system(option; name = :friction)
     systems = [port_a, port_b, geometry, friction]
 
-    p_start, T_start = (x isa Number ? fill(float(x), n) : x for x in (start.p, start.T))
+    p_start, T_start = filled(start.p, n), filled(start.T, n)
     pars = @parameters begin
         n_parallel = n_parallel, [description = "Number of identical pipes"]
         g_n = g_n, [description = "Gravitational acceleration in m/s²"]
@@ -72,8 +72,8 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
     part(i) = ((i == 1 && pressure_at_a) || (i == n && pressure_at_b)) ? 1 : 1 // 2
     function segment(i, left, right, parts)
         over(x) = sum(w * at(x, j) for (j, w) in parts)
-        j = first(first(parts))
-        g = (; length = over(geometry.dlength), diameter = at(geometry.diameter, j), area = at(geometry.area, j), roughness = at(geometry.roughness, j))
+        mean(x) = sum(at(x, j) for (j, w) in parts) / length(parts)
+        g = (; length = over(geometry.dlength), diameter = mean(geometry.diameter), area = mean(geometry.area), roughness = mean(geometry.roughness))
         # Each part is as heavy as the fluid of the volume it lies in, whichever way the fluid flows. TRANSFORM takes the density
         # upstream, which makes the static head jump where the flow turns around.
         head = g_n * sum(w * at(geometry.dheight, j) * rho[j] for (j, w) in parts)
@@ -120,8 +120,7 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
     end
 
     start_values = [p => [p_start[i] for i in 1:n], h => [enthalpy(medium, p_start[i], T_start[i]) for i in 1:n]]
-    # In kg/s and MW: an error of 1 kg/s then weighs as much as 1 MJ/kg of enthalpy, and the search converges from a start
-    # without flow. With the energy in W it often does not.
-    balances = [[m_b[i] for i in 1:n]; [E_b[i] / 1.0e6 for i in 1:n]]
+    # In units of 10 g/s and 10 kW, see ADR 5
+    balances = [[100 * m_b[i] for i in 1:n]; [E_b[i] / 1.0e4 for i in 1:n]]
     return System(eqs, t, vars, pars; name, systems, starting(start, start_values, balances)...)
 end

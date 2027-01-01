@@ -1,14 +1,14 @@
 export PipeWithWall
 
 """
-    PipeWithWall(; name, medium, geometry, material, thickness, start, heat_transfer, start_wall = FixedStart(T = 298.15),
+    PipeWithWall(; name, medium, geometry::StraightPipe, material, thickness, start, heat_transfer, start_wall = FixedStart(T = 298.15),
                  n = 1, n_r = 1, n_parallel = 1, pipe options...)
 
 A [`GenericPipe`](@ref) in a cylindrical wall with `n_r` radial nodes. `heat_port` is the outer face of the wall. The other
-keywords are those of `GenericPipe`. TRANSFORM: `Fluid.Pipes.GenericPipe_withWall`.
+keywords are those of `GenericPipe`. Only for a round pipe of one diameter, a [`StraightPipe`](@ref). TRANSFORM: `Fluid.Pipes.GenericPipe_withWall`.
 """
 @component function PipeWithWall(;
-        name, medium, geometry, material, thickness, start, heat_transfer = TwoRegionNusselt(), start_wall = FixedStart(T = 298.15),
+        name, medium, geometry::StraightPipe, material, thickness, start, heat_transfer = TwoRegionNusselt(), start_wall = FixedStart(T = 298.15),
         n = 1, n_r = 1, n_parallel = 1, options...
     )
     @named port_a = FluidPort()

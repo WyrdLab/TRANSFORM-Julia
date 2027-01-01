@@ -125,4 +125,5 @@ function saturation_pressure(T)
     return 1.0e6 * (2C / (-B + sqrt(B^2 - 4A * C)))^4
 end
 
-in_region1(p, T) = 273.15 - 1.0e-6 <= T <= 623.15 && p <= 100.0e6 && p >= saturation_pressure(T)
+# With a margin for rounding, so that saturated water and water at the edges go both ways
+in_region1(p, T) = 273.15 - 1.0e-4 <= T <= 623.15 + 1.0e-4 && p <= 100.0e6 * (1 + 1.0e-6) && p >= saturation_pressure(T) * (1 - 1.0e-5)

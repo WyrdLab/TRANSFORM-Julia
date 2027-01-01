@@ -61,7 +61,7 @@ Every variable can be read from the solution, a state or not:
 ```julia
 sol[sys.pipe.pipe.T[n]]                       # at every step
 sol(30.0, idxs = sys.pipe.pipe.T[n])          # at 30 s
-sol[sys.pipe.wall.Q_flow_r[1, 1]][end]        # heat from the wall into the first volume, at the end
+sol[sys.pipe.pipe.Q_flow[1]][end]             # heat from the wall into the first volume, at the end
 ```
 
 ## Change a number
@@ -93,6 +93,8 @@ The price is that a number can be changed after compiling and an expression cann
 - `SteadyStart(p = ..., T = ...)`: the run starts where nothing changes. The values only say where to search.
 
 Each value is a number or a vector with one for each volume. Inside, this is the difference between `initial_conditions` (fixed) and `guesses`; a user can override either in the `ODEProblem`.
+
+To search from somewhere else, make a new `ODEProblem` from the same `sys`, with `sys.pipe.pipe.T_start => ...`. `remake` keeps the old guess. (A `FixedStart` can be changed by either.) The search ends when each balance is met to the `abstol` of `solve`: with 1e-6 that is 1e-8 kg/s and 0.01 W for the fluid and 1e-5 W for the wall. With flows below 1 mg/s, tighten it.
 
 ```julia
 @named steady = PipeWithWall(
@@ -173,6 +175,8 @@ As in TRANSFORM, an end of a pipe either sets the pressure (a volume is there) o
 
 Two volumes directly joined also run: ModelingToolkit removes one state. It then warns that there are more start values than states ("initialization system is overdetermined"), and the two start pressures must agree. Two resistances directly joined give an algebraic equation that is solved in every step.
 
+Where three or more ports meet, ModelingToolkit smooths the mixing below 1e-4 kg/s, and the mixture is then wrong: 0.01 and 0.03 g/s at 100 and 200 kJ/kg gave 152 instead of 175. Put a volume at a joint whose flows may be that small or stop.
+
 ## Many equal pipes
 
 `n_parallel = 100`: the ports carry the flow of all hundred, everything inside is one pipe.
@@ -183,7 +187,7 @@ Start with `FBDF()` and `reltol = abstol = 1e-6`. Dymola's usual 1e-4 is not eno
 
 From about 50 volumes add `sparse = true, sparsity = true` to the `ODEProblem`. At 100 volumes it makes the run many times faster.
 
-The first run of a model compiles it: seconds for 10 volumes, about half a minute for 300, minutes for 1,000. Later runs, also with other parameters, take milliseconds. See [ADR 8](adr/0008-number-of-volumes.md).
+The first run of a model compiles it: seconds for 10 volumes, about half a minute for 300, minutes for 1,000. Later runs, also with other parameters, need no compiling. See [ADR 8](adr/0008-number-of-volumes.md).
 
 ## What was awkward before
 

@@ -7,7 +7,7 @@ using ModelingToolkit
 using ModelingToolkit: t_nounits as t
 using Symbolics: Symbolics, Num, unwrap
 
-export semi_linear, at, Quantities, quantity!, closure_system, FixedStart, SteadyStart, starting
+export semi_linear, at, filled, Quantities, quantity!, closure_system, FixedStart, SteadyStart, starting
 
 include("start.jl")
 
@@ -16,6 +16,19 @@ semi_linear(x, k_plus, k_minus) = x * ifelse(x >= 0, k_plus, k_minus)
 
 "Element `i` of an array, or the one value that holds for every `i`."
 at(x, i) = Symbolics.symbolic_type(x) isa Symbolics.ArraySymbolic || x isa AbstractArray ? x[i] : x
+
+"""
+    filled(x, n...)
+
+`x` as an array of the size `n`: a number is repeated, an array must fit. A vector also fits a matrix with one row. Julia and
+ModelingToolkit would otherwise repeat or drop elements without a word.
+"""
+function filled(x, n...)
+    x isa AbstractArray || return fill(x, n...)
+    size(x) == n && return x
+    n == (1, length(x)) && return reshape(x, n)
+    throw(DimensionMismatch("expected a number or an array of size $n, got size $(size(x))"))
+end
 
 "Collects the parameters, variables and equations of the [`quantity!`](@ref)s of a component."
 struct Quantities

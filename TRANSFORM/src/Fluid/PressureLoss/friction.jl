@@ -3,8 +3,8 @@
 # all formulas stay finite at zero flow. From Modelica.Fluid's detailed wall friction as TRANSFORM uses it
 # (LaminarTurbulent_MSLDetailed.Internal.m_flow_of_dp_fric).
 #
-# TRANSFORM has a second function for the other direction with the Swamee-Jain approximation, up to about 1 % away.
-# Here is one only, so that a pipe gives the same answer however it is connected.
+# TRANSFORM has a second function for the other direction, with the Swamee-Jain approximation and another curve between
+# laminar and turbulent. Here is one only, so that a pipe gives the same answer however it is connected.
 
 const RE_TURBULENT = 4000.0
 

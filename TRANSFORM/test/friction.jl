@@ -22,6 +22,13 @@ end
     @test 1 / sqrt(f) ≈ -2log10(e / 3.7 + 2.51 / (Re * sqrt(f))) rtol = 1.0e-3 # 0.27 here for 1 / 3.7
 end
 
+@testset "between laminar and turbulent" begin
+    # Relative roughness 0.01: the cubic in logarithms through both ends, solved outside Julia with numpy
+    for (lambda2, Re) in ((1.2e5, 1718.88262), (2.0e5, 2273.68874), (4.0e5, 2983.12753))
+        @test TRANSFORM.Fluid.reynolds_from_loss(lambda2, 0.01) ≈ Re rtol = 1.0e-6
+    end
+end
+
 @testset "zero and reversed flow, and no steps" begin
     @test flow(0.0) == 0
     @test flow(-500.0) == -flow(500.0)

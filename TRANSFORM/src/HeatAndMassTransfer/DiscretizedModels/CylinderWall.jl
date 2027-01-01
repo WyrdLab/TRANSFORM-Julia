@@ -5,7 +5,8 @@ export CylinderWall
                  node_at_inner = true, n_parallel = 1)
 
 Heat conduction in a cylindrical wall, along the radius in `n_r` nodes and along the axis in `n_z`. The ends are
-adiabatic. `inner` and `outer` are heat ports with `n_z` elements.
+adiabatic, and the nodes along the axis are in the middle of their cells. (In TRANSFORM the end nodes of a pipe's wall move
+to the ends with those of the fluid, which makes the first step longer.) `inner` and `outer` are heat ports with `n_z` elements.
 
 With `node_at_inner`, the innermost nodes are at the inner face and set the temperature there, as TRANSFORM's pipe wall does
 (`exposeState_a1`). Connect that face to something that sets a heat flow, such as a pipe: this needs no algebraic loop.
@@ -13,7 +14,8 @@ The price is accuracy: when the wall heats up, the error was four times that of 
 a thick wall several nodes. Without it every node is in the middle of its cell, and the inner face can be held at a
 temperature.
 
-`start` is a [`FixedStart`](@ref) or a [`SteadyStart`](@ref); its `T` is a number or an `n_r` by `n_z` matrix. With `n_parallel`, the heat flows at the ports are those of all
+`start` is a [`FixedStart`](@ref) or a [`SteadyStart`](@ref); its `T` is a number or an `n_r` by `n_z` matrix, or
+a vector along the axis if `n_r = 1`. With `n_parallel`, the heat flows at the ports are those of all
 walls together.
 """
 @component function CylinderWall(;
@@ -59,9 +61,8 @@ walls together.
     end
     append!(eqs, [Q_flow_z[i, n_z + 1] ~ 0 for i in 1:n_r])
 
-    start_values = [T => start.T isa Number ? fill(float(start.T), n_r, n_z) : start.T]
-    # In kW. Of W, kW and MW this is the unit with which a pipe and its wall found their steady state from every start tried:
-    # flow forward, backward and nearly none, from pressures level, rising and falling.
-    balances = [net_heat(i, k) / 1.0e3 for i in 1:n_r for k in 1:n_z]
+    start_values = [T => filled(start.T, n_r, n_z)]
+    # In units of 10 W, see ADR 5
+    balances = [net_heat(i, k) / 10 for i in 1:n_r for k in 1:n_z]
     return System(eqs, t, vars, q.parameters; name, systems = [inner, outer], starting(start, start_values, balances)...)
 end

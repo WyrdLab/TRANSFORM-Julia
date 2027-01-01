@@ -16,6 +16,10 @@ Base.@kwdef struct LinearLiquid <: AbstractMedium
     kappa_T::Float64 = 4.6e-10
     p_ref::Float64 = 1.0e5
     T_ref::Float64 = 293.15
+    function LinearLiquid(rho_ref, cp, mu, lambda, beta_T, kappa_T, p_ref, T_ref)
+        kappa_T > 0 || throw(ArgumentError("kappa_T must be positive: the pressure of a volume follows from its density"))
+        return new(rho_ref, cp, mu, lambda, beta_T, kappa_T, p_ref, T_ref)
+    end
 end
 
 enthalpy(m::LinearLiquid, p::PlainReal, T::PlainReal) = m.cp * (T - m.T_ref)

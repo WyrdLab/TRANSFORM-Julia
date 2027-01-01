@@ -10,6 +10,9 @@ end
 @test SciMLBase.successful_retcode(sol)
 @test SciMLBase.successful_retcode(sol_thicker)
 @test 300 < final(sol, sys.pipe.pipe.T[n]) < 350
+heat = sol[sys.pipe.pipe.Q_flow[1]][end]
+@test heat > 0
+@test heat ≈ -sol[sys.pipe.wall.Q_flow_r[1, 1]][end] # outward there
 # A thicker wall with a cooler outside gives the water less heat
 @test final(sol_thicker, sys.pipe.pipe.T[n]) < final(sol, sys.pipe.pipe.T[n])
 

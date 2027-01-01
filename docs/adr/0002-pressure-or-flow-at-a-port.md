@@ -14,3 +14,5 @@
 Joined pressures lose a state, warn about one start value too many and take more steps. Joined flows add an unknown that is solved in every step. So alternating is advice, not a rule that the code enforces.
 
 A joint of three pipes without a volume and the mixing of two streams (1 and 3 kg/s at 100 and 200 kJ/kg give 175 kJ/kg) also work.
+
+**A limit.** ModelingToolkit smooths `instream` at a joint of three or more below 1e-4 kg/s (`STREAM_EPS`, fixed in its source). Mixing 1e-5 and 3e-5 kg/s in the trial above gives 152 instead of 175 kJ/kg, and energy is lost. A joint of two is exact. So a joint whose flows can be that small needs a volume, which mixes with the balance of its own. Before trace substances come, settle whether that is enough for them.
