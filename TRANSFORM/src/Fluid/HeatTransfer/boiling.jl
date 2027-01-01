@@ -57,7 +57,7 @@ end
     warm = if xs - dry_from <= -dx
         wet
     else
-        entered_wet = splice_tanh(1, 0, 0.95 - min(end_quality(medium, p_first, h_first, sat), end_quality(medium, p_last, h_last, sat)), 0.05)
+        entered_wet = splice_tanh(1, 0, 0.95 - min(end_quality(medium, p_first, h_first), end_quality(medium, p_last, h_last)), 0.05)
         drops = entered_wet * splice_tanh(1, 0, T_wall - bulk.T + 1, 1)
         center, width = 0.95 + 0.15drops, 0.05 + 0.05drops
         film = x - center < width ? max(groeneveld_delorme_film(medium, sat, p, D, G, xs, T_wall), laminar(lambda_steam)) : steam
@@ -70,9 +70,6 @@ end
     return condensing_wall(warm, film, steam, bulk.T, sat.T, T_wall, p_reduced)
 end
 quality(sat, h) = (h - sat.h_l) / (sat.h_v - sat.h_l)
-# At its own pressure, or where the fluid does not boil there, at that of `sat`
-function end_quality(medium, p, h, sat)
-    x = quality(saturation_state(medium, p), h)
-    return isnan(x) ? quality(sat, h) : x
-end
+# At its own pressure, or at the highest one where the boiling line is known
+end_quality(medium, p, h) = quality(saturation_state(medium, min(p, highest_boiling_pressure(medium))), h)
 @register_symbolic boiling_tube_coefficient(m::AbstractMedium, numbers::AbstractVector)

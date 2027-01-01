@@ -158,6 +158,11 @@ end
     end
 end
 
+@testset "steam that enters dry above the known boiling line stays dry" begin
+    at_outlet(p_first) = coefficient(1.0e7, 2.8e6, 1000, 0.012, 800.0; ends = ((p_first, 2.59e6), (1.0e7, 2.8e6)))
+    @test at_outlet(16529165.0) ≈ at_outlet(16529164.0) rtol = 1.0e-3
+end
+
 @testset "derivatives of the coefficient" begin
     for p in (1.0e5, 7.0e6, 16.5e6), G in (0, 1.0e-3, 1000), x in (-0.5, -0.04, -0.01, 0, 0.5, 0.9, 1, 1.1, 1.3)
         s = saturation_state(Water(), p)

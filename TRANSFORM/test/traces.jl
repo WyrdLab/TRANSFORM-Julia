@@ -32,10 +32,10 @@ end
         @named sink = PressureBoundary(; medium, p = 7.0e6, h = 1.2e6, C = 5.0e-3)
         @named heat = FixedHeatFlow(; Q_flow = 1.0e5 / n, n)
         @variables entered(t) = 0
-        flow(port, C) = port.m_flow * ifelse(port.m_flow > 0, instream(port.C_outflow[1]), C)
+        flow(port, C_outside, C) = port.m_flow * ifelse(port.m_flow > 0, C_outside, C)
         eqs = [
             connect(source.port, pipe.port_a), connect(pipe.port_b, sink.port), connect(heat.port, pipe.heat_port),
-            D(entered) ~ 1000 * (flow(pipe.port_a, pipe.C[1, 1]) + flow(pipe.port_b, pipe.C[n, 1])),
+            D(entered) ~ 1000 * (flow(pipe.port_a, 1.0e-3 * (1 + sin(t / 5)), pipe.C[1, 1]) + flow(pipe.port_b, 5.0e-3, pipe.C[n, 1])),
         ]
         @named m = System(eqs, t, [entered], []; systems = [source, pipe, sink, heat])
         sys, sol = simulate(m, 100.0)
@@ -46,6 +46,21 @@ end
         @test [sol[sys.pipe.C[i, 1]][1] for i in 1:n] == vec(C isa Number ? [C] : C)
         @test all(>(0), reduce(vcat, sol[sys.pipe.C[i, 1]] for i in 1:n))
     end
+end
+
+@testset "a tiny amount alone, and substances in another order" begin
+    # Without the usual size the solver's tolerance hides 1e-12
+    names = (WithTraces(Water(); tritium = 1.0e-12, boron = 1.0e-3), WithTraces(Water(); boron = 1.0e-3, tritium = 1.0e-12))
+    @named source = MassFlowSource(; medium = names[1], m_flow = 1.0, h = 1.0e5, C = [1.0e-12, 0.0])
+    @named volume = MixingVolume(; medium = names[2], V = 0.001, start = FixedStart(p = 1.0e5, h = 1.0e5))
+    @named sink = MassFlowSource(; medium = names[2], m_flow = -1.0, h = 1.0e5)
+    @named m = System([connect(source.port, volume.port_1), connect(volume.port_2, sink.port)], t, [], []; systems = [source, volume, sink])
+    sys, sol = simulate(m, 20.0)
+    @test sol(1.0; idxs = sys.volume.C[2]) ≈ 1.0e-12 * (1 - exp(-1 / (0.001 * sol[sys.volume.rho][1]))) rtol = 1.0e-4
+    @test sol[sys.volume.C[1]] == zeros(length(sol.t))
+    @named other = MassFlowSource(; medium = WithTraces(Water(); lithium = 1.0e-3, tritium = 1.0e-12), m_flow = -1.0, h = 1.0e5)
+    @named wrong = System([connect(volume.port_1, other.port)], t, [], []; systems = [volume, other])
+    @test_throws "Different types of connectors" mtkcompile(wrong)
 end
 
 @testset "traces in the other starts and components" begin

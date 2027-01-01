@@ -14,4 +14,6 @@ Errors found in TRANSFORM (commit `ebe12139`) while porting, each shown with an 
 
 **Height in a mixing volume.** A `MixingVolume` with ports at different heights counts the work of lifting the fluid here, as a pipe does in both libraries. TRANSFORM leaves it out of its volumes' energy balance. It is 9.8 J/kg for each metre, 0.002 K in water.
 
+**Many ports.** TRANSFORM's `MultiPort` gives every branch the fluid of its volume. Where one branch flows in and another out, it warns that the energy is not kept. `connect` mixes what flows in: 1 kg/s at 200 kJ/kg in and 1 kg/s out takes 200 kJ/kg out, and not the 100 kJ/kg of the volume.
+
 **Conduction along a pipe's wall.** TRANSFORM puts the first node of the wall at the end of the pipe when the fluid's first node is there, so that heat crosses 1.5 cells to the second. Here the nodes are in the middle of their cells. In a wall of two cells this gives 1.5 times TRANSFORM's axial heat flow with the default ends, twice with the pressure set at both, and the same with it set at neither; with more cells the difference fades. An insulated wall with a cosine temperature agrees with the exact rate of its grid.

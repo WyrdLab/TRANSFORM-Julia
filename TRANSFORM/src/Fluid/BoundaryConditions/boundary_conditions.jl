@@ -11,7 +11,7 @@ function boundary_traces!(q, port, medium, C)
     n = length(trace_sizes(medium))
     n == 0 && return Equation[]
     C = quantity!(q, :C, filled(C, n))
-    return [port.C_outflow[k] ~ C[k] for k in 1:n]
+    return [outflow ~ C[k] for (k, outflow) in enumerate(outflow_traces(port, medium))]
 end
 
 """

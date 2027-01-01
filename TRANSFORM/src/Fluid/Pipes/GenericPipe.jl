@@ -142,8 +142,8 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
         vars = [vars; trace_vars]
     end
     for k in traces
-        C_a, C_b = instream(port_a.C_outflow[k]), instream(port_b.C_outflow[k])
-        push!(eqs, port_a.C_outflow[k] ~ C[1, k], port_b.C_outflow[k] ~ C[n, k])
+        C_a, C_b = instream(outflow_traces(port_a, medium)[k]), instream(outflow_traces(port_b, medium)[k])
+        push!(eqs, outflow_traces(port_a, medium)[k] ~ C[1, k], outflow_traces(port_b, medium)[k] ~ C[n, k])
         for i in 1:(n + 1)
             push!(eqs, C_flow[i, k] ~ semi_linear(m_flow[i], i == 1 ? C_a : C[i - 1, k], i == n + 1 ? C_b : C[i, k]))
         end

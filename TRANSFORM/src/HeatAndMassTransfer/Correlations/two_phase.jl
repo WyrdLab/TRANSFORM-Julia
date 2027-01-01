@@ -12,7 +12,7 @@ turbulent(Re, Pr) = nusselt_dittus_boelter(max(1.0e-3, Re), Pr) * min(1, Re / 1.
 
 Coefficient of saturated boiling in W/(m² K) by Chen (1966): convection of the liquid, raised by the steam, and nucleate boiling,
 held down by the flow. `dT` is the wall temperature above saturation, `dp` the saturation pressure at the wall less that of
-the fluid. For qualities of about 1 to 70 % below the critical heat flux. TRANSFORM: `alpha_Chen_TubeFlow`.
+the fluid. Below a Reynolds number of 0.001 the convection falls in a straight line to 0. For qualities of about 1 to 70 % below the critical heat flux. TRANSFORM: `alpha_Chen_TubeFlow`.
 """
 chen_boiling(sat, D, G, x, dT, dp) = chen_parts(sat, D, G, x, dT, dp).alpha
 function chen_parts(sat, D, G, x, dT, dp)

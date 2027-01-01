@@ -90,7 +90,7 @@ The price is that a number can be changed after compiling and an expression cann
 ## Choose a start
 
 - `FixedStart(p = ..., T = ...)`: the run starts there.
-- `SteadyStart(p = ..., T = ...)`: the run starts where nothing changes. The values only say where to search.
+- `SteadyStart(p = ..., T = ...)`: the run starts where nothing changes. The values only say where to search, except the concentrations `C` of traces, which start at the given values.
 
 Each value is a number or a vector with one for each volume. Inside, this is the difference between `initial_conditions` (fixed) and `guesses`; a user can override either in the `ODEProblem`.
 
@@ -147,7 +147,7 @@ sol_d = solve(ODEProblem(sys_d, [], (0.0, 60.0)), FBDF(); reltol = 1.0e-6, absto
 sol_d[sys_d.line.C[5, 1]][end]                # boron in the last volume: 2 g/kg
 ```
 
-`C[i, k]` is substance `k` in volume `i`. Everything that is connected needs the same substances. They do not decay, react or settle on a wall yet.
+`C[i, k]` is substance `k` in volume `i`. Everything that is connected needs the same substances, in any order: a port has a variable for each, such as `line.port_a.C_boron`. They do not decay, react or settle on a wall yet.
 
 ## Swap a correlation, or write one
 
@@ -235,6 +235,8 @@ It has the ports `tee.port_1` to `tee.port_3`, which all set the pressure. `heig
 ## Solvers and tolerance
 
 Start with `FBDF()` and `reltol = abstol = 1e-6`. Dymola's usual 1e-4 is not enough here: one pipe with a wall was 1.3 K off at 1e-3 and 0.03 K at 1e-4, and took longer than at 1e-6, where it was 0.0002 K off. `Rodas5P()` is more exact for the same tolerance in small models.
+
+Pressure and enthalpy are what the solver integrates, so the mass is only as exact as the tolerance. A closed volume with 9.8 kg of water that was cooled until it began to boil lost 7 g at 1e-6 and 0.03 g at 1e-8. Check the mass where a closed loop starts or stops boiling.
 
 From about 50 volumes add `sparse = true, sparsity = true` to the `ODEProblem`. At 100 volumes it makes the run many times faster.
 

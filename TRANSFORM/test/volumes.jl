@@ -12,22 +12,33 @@ water = Water()
         eqs = [connect(a.port, volume.port_1), connect(b.port, volume.port_2), connect(volume.port_3, out.port)]
         @named m = System(eqs, t, [], []; systems = [a, b, volume, out])
         sys, sol = simulate(m, 60.0)
-        # The flow in and out is equal, so the mass stays and both fade in exponentially
+        # The flow in and out is equal, so the mass stays and both fade in exponentially; the enthalpy up to p / rho, 100 J/kg
         for time in (2.0, 60.0)
             left = exp(-4scale * time / (sol[sys.volume.rho][1] * 0.01scale))
-            @test sol(time; idxs = sys.volume.h) ≈ 1.75e5 + 1.25e5left rtol = 2.0e-3
-            @test sol(time; idxs = sys.volume.C[1]) ≈ 1.75e-3 + 3.25e-3left rtol = 2.0e-3
+            @test sol(time; idxs = sys.volume.h) ≈ 1.75e5 + 1.25e5left atol = 100
+            @test sol(time; idxs = sys.volume.C[1]) ≈ 1.75e-3 + 3.25e-3left rtol = 1.0e-5
         end
+        @test final(sol, sys.volume.port_3.m_flow * sys.volume.port_3.C_salt) ≈ -7.0e-3scale rtol = 1.0e-5
     end
+end
+
+@testset "a volume that fills, by hand" begin
+    medium = WithTraces(water; salt = 1.0e-6)
+    @named a = MassFlowSource(; medium, m_flow = 0.1, h = 2.0e6, C = 1.0e-6)
+    @named volume = MixingVolume(; medium, V = 1.0, n = 1, start = FixedStart(p = 1.0e5, h = 2.0e6, C = [0.25e-6;;]))
+    @named m = System([connect(a.port, volume.port_1)], t, [], []; systems = [a, volume])
+    sys, sol = simulate(m, 20.0)
+    m_0 = sol[sys.volume.rho][1]
+    @test final(sol, sys.volume.rho) ≈ m_0 + 2 rtol = 1.0e-5
+    @test final(sol, sys.volume.C[1]) ≈ (0.25e-6m_0 + 2.0e-6) / (m_0 + 2) rtol = 1.0e-5
 end
 
 @testset "a closed volume that is heated, by hand" begin
     # Density and internal energy are known, whatever the water does: liquid, boiling, or steam in the end
     for (h, Q_flow) in ((1.0e5, 1.0e4), (1.0e6, 2.0e4), (2.9e6, 1.0e3))
         @named volume = MixingVolume(; medium = water, V = 0.1, n = 1, heat_port = true, start = FixedStart(; p = 1.0e6, h))
-        @named shut = MassFlowSource(; medium = water, m_flow = 0.0, h)
         @named heat = FixedHeatFlow(; Q_flow)
-        @named m = System([connect(volume.port_1, shut.port), connect(heat.port, volume.heat_port)], t, [], []; systems = [volume, shut, heat])
+        @named m = System([connect(heat.port, volume.heat_port)], t, [], []; systems = [volume, heat])
         sys, sol = simulate(m, 100.0)
         rho, p, h = sol[sys.volume.rho], sol[sys.volume.p], sol[sys.volume.h]
         @test all(isapprox.(rho, rho[1]; rtol = 1.0e-6))

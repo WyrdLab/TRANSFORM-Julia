@@ -4,7 +4,7 @@ export MixingVolume
     MixingVolume(; name, medium, V, start, n = 2, heights = 0, heat_port = false, g_n = 9.80665)
 
 A well-mixed volume of `V` m³ with the ports `port_1` to `port_n`, which all set the pressure: join them to something that sets
-the flow. TRANSFORM: `Fluid.Volumes.MixingVolume`, `SimpleVolume` and `TeeJunctionVolume`.
+the flow. A port that is not connected is closed. TRANSFORM: `Fluid.Volumes.MixingVolume`, `SimpleVolume` and `TeeJunctionVolume`.
 
 - `heights`: how far each port is above the middle, in m. A port below it has a higher pressure.
 - `heat_port`: whether there is a `heat_port` at the temperature of the fluid.
@@ -58,16 +58,16 @@ the flow. TRANSFORM: `Fluid.Volumes.MixingVolume`, `SimpleVolume` and `TeeJuncti
     conditions = starting(start, [p => p_start, h => h_start], [100 * m_b, E_b / 1.0e4])
     if !isempty(sizes)
         nC = length(sizes)
-        given = [given; @parameters C_start[1:nC] = filled(start.C, nC) [description = "Start concentrations per kg of fluid"]]
+        given = [given; @parameters C_start[1:nC] = filled(start.C, 1, nC)[1, :] [description = "Start concentrations per kg of fluid"]]
         traces = @variables begin
             (C(t))[1:nC], [description = "Concentration of each trace substance, per kg of fluid"]
             (C_scaled(t))[1:nC], [description = "The same over its usual size"]
         end
         vars = [vars; traces]
         for k in 1:nC
-            C_b = sum(semi_linear(port.m_flow, instream(port.C_outflow[k]), C[k]) for port in ports)
+            C_b = sum(semi_linear(port.m_flow, instream(outflow_traces(port, medium)[k]), C[k]) for port in ports)
             append!(eqs, trace_balance(C_scaled[k], sizes[k], rho * V, C[k], m_b, C_b))
-            append!(eqs, [port.C_outflow[k] ~ C[k] for port in ports])
+            append!(eqs, [outflow_traces(port, medium)[k] ~ C[k] for port in ports])
         end
         conditions = with_traces(conditions, [C_scaled => [C_start[k] / sizes[k] for k in 1:nC]])
     end
