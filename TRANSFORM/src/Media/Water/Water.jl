@@ -75,7 +75,7 @@ function one_phase(p, T, s)
     return FluidState(
         promote(
             T, rho, -(s.v_p - s.v_T * h_p / s.cp) * rho^2, -s.v_T / s.cp * rho^2, s.cp,
-            water_viscosity(T, rho), water_conductivity(T, rho)
+            water_viscosity(T, rho), water_conductivity(T, s)
         )...
     )
 end
@@ -94,3 +94,18 @@ function boiling(p, h, T, l, v)
     mu = 1 / ((1 - x) / water_viscosity(T, 1 / l.v) + x / water_viscosity(T, 1 / v.v))
     return FluidState(promote(T, rho, rho_p, -rho^2 * dv / dh, oftype(rho, NaN), mu, oftype(rho, NaN))...)
 end
+
+function saturation_state(::Water, p::PlainReal)
+    p = float(p)
+    P_TRIPLE <= plain(p) <= P_BOIL_MAX || return no_saturation(p)
+    T = region4_T(p)
+    l, v = region1_pT(p, T), region2_pT(p, T)
+    rho_l, rho_v = 1 / l.v, 1 / v.v
+    return NamedTuple{SATURATION}(
+        promote(
+            T, water_surface_tension(T), P_CRITICAL, l.h, v.h, rho_l, rho_v, l.cp, v.cp,
+            water_viscosity(T, rho_l), water_viscosity(T, rho_v), water_conductivity(T, l), water_conductivity(T, v)
+        )
+    )
+end
+saturation_pressure(::Water, T::PlainReal) = plain(T) > 647.096 ? oftype(float(T), P_CRITICAL) : saturation_pressure(T)

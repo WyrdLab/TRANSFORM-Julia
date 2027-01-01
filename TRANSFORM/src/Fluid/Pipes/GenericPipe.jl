@@ -106,8 +106,12 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
         append!(vars, coefficients)
         for i in 1:n
             diameter, area = at(geometry.diameter, i), at(geometry.area, i)
-            f = (; Re = Re[i], Pr = mu[i] * fluid[i].cp / fluid[i].lambda, fluid[i].lambda, diameter)
-            push!(eqs, Re[i] ~ diameter * abs(m_flow[i] + m_flow[i + 1]) / 2 / (area * mu[i]))
+            G = abs(m_flow[i] + m_flow[i + 1]) / 2 / area
+            f = (;
+                medium, p = p[i], h = h[i], G, Re = Re[i], Pr = mu[i] * fluid[i].cp / fluid[i].lambda, fluid[i].lambda, diameter,
+                T_wall = heat_port.T[i], first = (p[1], h[1]), last = (p[n], h[n]),
+            )
+            push!(eqs, Re[i] ~ diameter * G / mu[i])
             push!(eqs, alpha[i] ~ heat_transfer_coefficient(heat, heat_transfer, f))
             push!(eqs, Q_flow[i] ~ alpha[i] * at(geometry.perimeter, i) * at(geometry.dlength, i) * (heat_port.T[i] - T[i]))
             push!(eqs, heat_port.Q_flow[i] ~ n_parallel * Q_flow[i])

@@ -2,7 +2,7 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 37 ported, 25 replaced, 83 left out, 1142 not yet.
+1287 classes: 49 ported, 26 replaced, 83 left out, 1129 not yet.
 
 Materials ported: `Media.Solids.SS316` as `SS316`; water of the Modelica Standard Library as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
@@ -12,7 +12,7 @@ To be recorded when a license is free:
 
 - `GenericPipe_Tests.withWall` at tolerance 1e-8, to tell the solver's error (1e-4 in the record) from a difference in the models.
 - The same pipe with 10, 100 and 1,000 volumes, with translation and run time.
-- A pipe with a wall whose flow turns around and stops.
+- A pipe with a wall whose flow turns around and stops, and a boiling one.
 
 ## Fluid
 
@@ -86,8 +86,8 @@ To be recorded when a license is free:
 | `ClosureRelations.Geometry.Models.Volume_withLevel.GenericVolume` | not yet |
 | `ClosureRelations.Geometry.Records.BaffledShell` | not yet |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Alphas` | ported as `ConstantCoefficient` |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Alphas_TwoPhase_3Region` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Alphas_TwoPhase_5Region` | not yet |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Alphas_TwoPhase_3Region` | ported as `BoilingTube`, which is the one with five regions |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Alphas_TwoPhase_5Region` | ported as `BoilingTube` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.FlowAcrossTubeBundles_Grimison` | not yet |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Ideal` | not yet |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Nus` | not yet |
@@ -98,10 +98,10 @@ To be recorded when a license is free:
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.PartialSinglePhase` | not yet |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.PartialTwoPhase` | not yet |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Alphas` | ported as `ConstantCoefficient` |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Alphas_TwoPhase_3Region` | not yet |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Alphas_TwoPhase_3Region` | ported as `BoilingTube`, which is the one with five regions |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Alphas_TwoPhase_3Region_CHFtransition` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Alphas_TwoPhase_4Region` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Alphas_TwoPhase_5Region` | not yet |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Alphas_TwoPhase_4Region` | ported as `BoilingTube`, which is the one with five regions |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Alphas_TwoPhase_5Region` | ported as `BoilingTube` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaffledShell_BellDelaware` | not yet |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.FlowAcrossFinnedTubeBundles_BriggsYoung` | not yet |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.FlowAcrossTubeBundles_Grimison` | not yet |
@@ -679,15 +679,15 @@ To be recorded when a license is free:
 | `ClosureRelations.HeatTransfer.Functions.TwoPhase.CHF.Biasi_quality` | not yet |
 | `ClosureRelations.HeatTransfer.Functions.TwoPhase.CHF.EPRI_flux` | not yet |
 | `ClosureRelations.HeatTransfer.Functions.TwoPhase.CHF.EPRI_quality` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.TwoPhase.CHF.Konkov_quality` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.TwoPhase.Condensation.alpha_CondensingWall` | not yet |
+| `ClosureRelations.HeatTransfer.Functions.TwoPhase.CHF.Konkov_quality` | ported as `konkov_dryout_quality` |
+| `ClosureRelations.HeatTransfer.Functions.TwoPhase.Condensation.alpha_CondensingWall` | ported as `condensing_wall` |
 | `ClosureRelations.HeatTransfer.Functions.TwoPhase.Condensation.alpha_NusseltTheory_Condensation` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.TwoPhase.Condensation.alpha_Shah_Condensation` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.TwoPhase.NucleateBoiling.alpha_Chen_TubeFlow` | not yet |
+| `ClosureRelations.HeatTransfer.Functions.TwoPhase.Condensation.alpha_Shah_Condensation` | ported as `shah_condensation` |
+| `ClosureRelations.HeatTransfer.Functions.TwoPhase.NucleateBoiling.alpha_Chen_TubeFlow` | ported as `chen_boiling` |
 | `ClosureRelations.HeatTransfer.Functions.TwoPhase.PostCHF.alpha_Groeneveld` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.TwoPhase.PostCHF.alpha_GroeneveldDelorme` | not yet |
+| `ClosureRelations.HeatTransfer.Functions.TwoPhase.PostCHF.alpha_GroeneveldDelorme` | ported as `groeneveld_delorme_film` |
 | `ClosureRelations.HeatTransfer.Models.Alphas` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Alphas_TwoPhase_5Region` | not yet |
+| `ClosureRelations.HeatTransfer.Models.Alphas_TwoPhase_5Region` | ported as `BoilingTube` |
 | `ClosureRelations.HeatTransfer.Models.FreeConvection` | not yet |
 | `ClosureRelations.HeatTransfer.Models.Ideal` | not yet |
 | `ClosureRelations.HeatTransfer.Models.Nus` | not yet |
@@ -913,7 +913,7 @@ To be recorded when a license is free:
 | Class | Here |
 |:--|:--|
 | `BaseProperties1Phase` | not yet |
-| `BaseProperties2Phase` | not yet |
+| `BaseProperties2Phase` | replaced by `saturation_state` |
 | `MediaProps1Phase` | not yet |
 | `ClosureModels.HenrysLawCoefficient.Models.ArrheniusEquation` | not yet |
 | `ClosureModels.HenrysLawCoefficient.Models.ExponentialInverseTemperature` | not yet |
@@ -1187,7 +1187,7 @@ To be recorded when a license is free:
 | `smoothMin_splice` | not yet |
 | `smoothing_cosN` | not yet |
 | `spliceCosN` | not yet |
-| `spliceSigmoid` | not yet |
+| `spliceSigmoid` | ported inside `chen_boiling` |
 | `spliceTanh` | ported as `splice_tanh` |
 | `spliceTanh_der` | replaced by automatic differentiation |
 | `splineDerivatives` | not yet |

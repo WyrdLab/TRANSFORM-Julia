@@ -1,7 +1,7 @@
 # Water against the check values that IAPWS prints in its releases, and against finite differences
 include("setup.jl")
 using TRANSFORM.Media: ForwardDiff
-using TRANSFORM.Media: region1_pT, region2_pT, region2_T_ph, boundary23_pressure, boundary23_temperature, P_BOIL_MAX, water_viscosity, water_conductivity
+using TRANSFORM.Media: region1_pT, region2_pT, region2_T_ph, boundary23_pressure, boundary23_temperature, P_BOIL_MAX, water_viscosity, water_conductivity, water_surface_tension
 
 @testset "IAPWS-IF97, liquid: tables 5 and 35" begin
     for (p, T, v, h, cp) in (
@@ -104,6 +104,29 @@ end
         @test saturation_temperature(p) ≈ T
     end
     @test saturation_temperature(saturation_pressure(647.096)) ≈ 647.096
+end
+
+@testset "on the boiling line, and the conductivity near the critical point" begin
+    # CoolProp 7 (IAPWS-95, R12-08 and R15-11 with its critical part)
+    for (p, lambda_l, lambda_v, mu_l, mu_v) in (
+            (1.0e5, 0.6770606, 0.0245317, 2.827505e-4, 1.2218464e-5), (7.0e6, 0.5731491, 0.06345748, 9.126641e-5, 1.8889454e-5),
+            (16.0e6, 0.4662847, 0.1327508, 6.706302e-5, 2.336243e-5),
+        )
+        s = saturation_state(Water(), p)
+        @test all(isapprox.([s.lambda_l, s.lambda_v, s.mu_l, s.mu_v], [lambda_l, lambda_v, mu_l, mu_v]; rtol = 5.0e-4))
+        below, above = fluid_state(Water(), p, s.h_l - 1.0e-3), fluid_state(Water(), p, s.h_v + 1.0e-3)
+        @test all(isapprox.([s.T, s.rho_l, s.cp_l, s.mu_l, s.lambda_l], [below.T, below.rho, below.cp, below.mu, below.lambda]; rtol = 1.0e-6))
+        @test all(isapprox.([s.T, s.rho_v, s.cp_v, s.mu_v, s.lambda_v], [above.T, above.rho, above.cp, above.mu, above.lambda]; rtol = 1.0e-6))
+    end
+    for (p, T, lambda) in ((7.0e6, 600.0, 0.06044332), (16.0e6, 700.0, 0.08193349), (30.0e6, 800.0, 0.1099468))
+        @test fluid_state(Water(), p, enthalpy(Water(), p, T)).lambda ≈ lambda rtol = 5.0e-5
+    end
+    @test saturation_state(Water(), 7.0e6).p_critical ≈ 22.064e6
+    @test isnan(saturation_state(Water(), 17.0e6).T) && isnan(saturation_state(LinearLiquid(), 1.0e5).T)
+    @test saturation_pressure(Water(), 900.0) ≈ 22.064e6
+    # IAPWS R1-76, table 1 (rounded there)
+    @test water_surface_tension(273.16) ≈ 75.65e-3 atol = 0.01e-3
+    @test water_surface_tension(573.15) ≈ 14.36e-3 atol = 0.01e-3
 end
 
 @testset "derivatives and whole numbers take the same formula" begin

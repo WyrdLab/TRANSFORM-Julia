@@ -1,4 +1,4 @@
-export AbstractMedium, PlainReal, FluidState, fluid_state, temperature, density, enthalpy
+export AbstractMedium, PlainReal, FluidState, fluid_state, temperature, density, enthalpy, saturation_state, saturation_pressure
 
 """
     AbstractMedium
@@ -10,6 +10,8 @@ A new medium defines two functions, with `p`, `h` and `T` declared as `::PlainRe
 
 - `fluid_state(m, p, h)`, which returns a [`FluidState`](@ref);
 - `enthalpy(m, p, T)` in J/kg, for start values and boundaries given by temperature.
+
+A medium that boils also defines [`saturation_state`](@ref) and [`saturation_pressure`](@ref), for the heat transfer there.
 
 The fluid must be compressible, if only a little: `rho_p + rho_h / rho > 0`. The pressure of a volume follows from it.
 
@@ -54,6 +56,24 @@ function enthalpy end
 
 temperature(m::AbstractMedium, p, h) = fluid_state(m, p, h).T
 density(m::AbstractMedium, p, h) = fluid_state(m, p, h).rho
+
+"""
+    saturation_state(m, p)
+
+The boiling liquid (`_l`) and the steam it turns into (`_v`) at the pressure `p`: a named tuple with the temperature `T`, the
+surface tension `sigma` in N/m, the critical pressure `p_critical`, and `h`, `rho`, `cp`, `mu` and `lambda` of both, as in
+`h_l` and `h_v`. All are `NaN` where the fluid has no boiling line, which is the rule for a medium that does not define this.
+"""
+saturation_state(::AbstractMedium, p::PlainReal) = no_saturation(p)
+no_saturation(p) = NamedTuple{SATURATION}(ntuple(_ -> oftype(float(p), NaN), length(SATURATION)))
+const SATURATION = (:T, :sigma, :p_critical, :h_l, :h_v, :rho_l, :rho_v, :cp_l, :cp_v, :mu_l, :mu_v, :lambda_l, :lambda_v)
+
+"""
+    saturation_pressure(m, T)
+
+The pressure at which the fluid boils at the temperature `T`; above the critical temperature the critical pressure.
+"""
+function saturation_pressure end
 
 # In the equations of a model the state is a symbolic array of seven elements
 # (`@noinline`: a model calls it once per volume, and a copy of its code in each place would take minutes to compile.)

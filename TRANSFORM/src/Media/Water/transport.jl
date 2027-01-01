@@ -1,5 +1,7 @@
-# Viscosity and thermal conductivity of water and steam as functions of temperature and density, without the
-# enhancement near the critical point. Viscosity: IAPWS R12-08. Conductivity: IAPWS R15-11.
+# Surface tension, viscosity and thermal conductivity of water and steam, the last two as functions of temperature and density. Viscosity: IAPWS R12-08. Conductivity: IAPWS R15-11. Surface tension: IAPWS R1-76.
+
+"Surface tension of boiling water in N/m from the temperature in K."
+water_surface_tension(T) = (tau = 1 - T / 647.096; 0.2358 * tau^1.256 * (1 - 0.625 * tau))
 
 const MU_0 = (1.67752, 2.20462, 0.6366564, -0.241605)
 const MU_1 = ( # (i, j, H)
@@ -32,7 +34,7 @@ const LAMBDA_1 = (
     (-2.720337, 4.57586331, -3.18369245, 1.1168348, -0.19268305, 0.012913842),
 )
 
-"Thermal conductivity of water in W/(m·K) from temperature in K and density in kg/m³."
+"Thermal conductivity of water in W/(m·K) from temperature in K and density in kg/m³, without [`critical_conductivity`](@ref)."
 function water_conductivity(T, rho)
     Tr = T / 647.096
     d = rho / 322.0
@@ -40,3 +42,31 @@ function water_conductivity(T, rho)
     s = evalpoly(1 / Tr - 1, map(row -> evalpoly(d - 1, row), LAMBDA_1))
     return 1.0e-3 * l0 * exp(d * s)
 end
+
+# Table 6 of R15-11: one over the compressibility at 1.5 times the critical temperature, for five ranges of the density
+const COMPRESSIBILITY_REF = (
+    (6.53786807199516, -5.61149954923348, 3.39624167361325, -2.27492629730878, 10.2631854662709, 1.97815050331519),
+    (6.52717759281799, -6.30816983387575, 8.08379285492595, -9.82240510197603, 12.1358413791395, -5.54349664571295),
+    (5.35500529896124, -3.96415689925446, 8.91990208918795, -12.033872950579, 9.19494865194302, -2.16866274479712),
+    (1.55225959906681, 0.464621290821181, 8.93237374861479, -11.0321960061126, 6.1678099993336, -0.965458722086812),
+    (1.11999926419994, 0.595748562571649, 9.8895256507892, -10.325505114704, 4.66861294457414, -0.503243546373828),
+)
+
+"""
+What the conductivity of water has more near the critical point, in W/(m·K), for the state `s` of `region1_pT` or `region2_pT`.
+For boiling steam 3 % of the whole at 7 MPa and 22 % at 16 MPa. Where two of the five ranges meet, the release itself makes the
+conductivity jump by up to 0.03 %.
+"""
+function critical_conductivity(T, s)
+    Tr, d = T / 647.096, 1 / (322.0 * s.v)
+    compressibility = -s.v_p * d^2 * 322.0 * 22.064e6 # of the reduced density with the reduced pressure
+    row = 1 + (plain(d) > 0.310559006) + (plain(d) > 0.776397516) + (plain(d) > 1.242236025) + (plain(d) > 1.863354037)
+    excess = d * (compressibility - 1.5 / Tr / evalpoly(d, COMPRESSIBILITY_REF[row]))
+    plain(excess) > 0 || return zero(excess)
+    y = 0.13 / 0.4 * (excess / 0.06)^(0.63 / 1.239)
+    plain(y) < 1.2e-7 && return zero(y)
+    cv_cp = 1 + T * s.v_T^2 / (s.v_p * s.cp)
+    Z = 2 / (pi * y) * ((1 - cv_cp) * atan(y) + cv_cp * y - 1 + exp(-1 / (1 / y + y^2 / (3 * d^2))))
+    return 1.0e-3 * 177.8514 * d * (s.cp / 461.51805) * Tr / (water_viscosity(T, 1 / s.v) / 1.0e-6) * Z
+end
+water_conductivity(T, s::NamedTuple) = water_conductivity(T, 1 / s.v) + critical_conductivity(T, s)
