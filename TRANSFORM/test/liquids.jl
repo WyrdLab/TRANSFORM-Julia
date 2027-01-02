@@ -3,12 +3,12 @@ include("setup.jl")
 using CoolProp
 using TRANSFORM.Media: ForwardDiff
 
+slope(f, x, d) = (f(x + d) - f(x - d)) / 2d
 # A property of a medium at p and T, and whether its parts fit together: the derivatives of the density, and the way back to T
 function state_at(m, p, T)
     h = enthalpy(m, p, T)
     s = fluid_state(m, p, h)
     @test s.T ≈ T rtol = 1.0e-9
-    slope(f, x, d) = (f(x + d) - f(x - d)) / 2d
     @test s.rho_p ≈ slope(p -> density(m, p, h), p, 1.0e-4 * p) rtol = 1.0e-4
     @test s.rho_h ≈ slope(h -> density(m, p, h), h, 10.0) rtol = 1.0e-4 atol = 1.0e-12
     @test ForwardDiff.derivative(h -> fluid_state(m, p, h).T, h) ≈ 1 / s.cp rtol = 1.0e-5
@@ -44,11 +44,15 @@ const LIQUIDS = [
     # constant in TRANSFORM and here only for the salts
     for (m, T, values, T_2, values_2) in LIQUIDS
         s = state_at(m, 1.0e5, T)
-        @test [s.rho, s.cp, s.mu, s.lambda] ≈ values rtol = 2.0e-6
+        @test all(isapprox.([s.rho, s.cp, s.mu, s.lambda], values; rtol = 2.0e-6))
         s = state_at(m, 1.0e5, T_2)
         @test s.rho ≈ values_2[1] rtol = 1.0e-5
-        @test [s.mu, s.lambda] ≈ values_2[2:3] rtol = 2.0e-6
+        @test all(isapprox.([s.mu, s.lambda], values_2[2:3]; rtol = 2.0e-6))
     end
+    @test state_at(Therminol66(), 1.0e5, 610.0).cp ≈ 2713.7787 rtol = 1.0e-6 # `cp_T`, which TRANSFORM's medium does not use
+    @test ForwardDiff.derivative(h -> ForwardDiff.derivative(h -> fluid_state(Therminol66(), 1.0e5, h).T, h), enthalpy(Therminol66(), 1.0e5, 523.15)) ≈ -2.78906e-10 rtol = 1.0e-4
+    @test isnan(fluid_state(DowthermA(), 1.0e5, -5.0e5).T) # below all its enthalpies
+    @test_throws ArgumentError Liquid(rho = (1536, -1), cp = 1024, T_ref = 512, kappa_T = 2.0^-31, mu = 0.001, lambda = 0.1)
     for m in (Therminol66(), FLiNaK()) # a pressure changes them as liquids do: at the temperature T_ref exactly by the law of thermodynamics
         T, dp = m.T_ref, 1.0e6
         a, b = fluid_state(m, 1.0e5, enthalpy(m, 1.0e5, T)), fluid_state(m, 1.0e5, enthalpy(m, 1.0e5, T + 1))
@@ -62,7 +66,7 @@ end
     # TRANSFORMTest.Media.Fluids.LiquidMetals_Sources
     for (T, values) in ((523.0, [508.753906, 4349.82178, 0.00050278462, 45.0300331]), (723.0, [491.30365, 4237.33936, 0.000350463495, 51.9324799]))
         s = state_at(Lithium(), 1.0e5, T)
-        @test [s.rho, s.cp, s.mu, s.lambda] ≈ values rtol = 1.0e-6
+        @test all(isapprox.([s.rho, s.cp, s.mu, s.lambda], values; rtol = 1.0e-6))
     end
 end
 
@@ -120,12 +124,12 @@ const REAL_SATURATION = [
         m = CoolPropFluid(name)
         s = fluid_state(m, p, h)
         mine = [s.T, s.rho, s.rho_p, s.rho_h, s.cp, s.mu, s.lambda]
-        # The tables have a heat capacity and a conductivity for a mixture; viscosity and conductivity of nitrogen are of another source, 1 % off
-        wet = isnan(s.cp)
+        # The tables have a heat capacity and a conductivity for a mixture; viscosity and conductivity of nitrogen are of another source, 1 % off as a gas and the viscosity 5 % as a mixture
+        wet = (name, h) in (("CarbonDioxide", 3.0e5), ("R134a", 3.0e5), ("Hydrogen", 2.0e5), ("ParaHydrogen", 2.0e5), ("Nitrogen", -5.0e4))
+        @test isnan(s.cp) == wet
         for (i, tolerance) in enumerate((1.0e-6, 1.0e-6, 1.0e-5, 1.0e-5, 1.0e-5, 0.01, 0.01))
-            (wet && i in (5, 6, 7)) || isnan(values[i]) || @test mine[i] ≈ values[i] rtol = tolerance
+            (wet && i in (5, 7)) || isnan(values[i]) || @test mine[i] ≈ values[i] rtol = (wet && name == "Nitrogen" ? max(tolerance, 0.06 * (i == 6)) : tolerance)
         end
-        slope(f, x, d) = (f(x + d) - f(x - d)) / 2d
         @test s.rho_p ≈ slope(p -> density(m, p, h), p, 1.0e-4 * p) rtol = 1.0e-4
         @test s.rho_h ≈ slope(h -> density(m, p, h), h, 10.0) rtol = 1.0e-4
         @test ForwardDiff.derivative(h -> density(m, p, h), h) ≈ s.rho_h rtol = 1.0e-4
@@ -140,6 +144,37 @@ const REAL_SATURATION = [
         @test saturation_pressure(m, s.T) ≈ p_sat rtol = 1.0e-6
     end
     @test isnan(fluid_state(CoolPropFluid("Helium"), -1.0, 0.0).T) # the solver tries such values
+    # Where CoolProp alone fails or is off. Helium next to its critical point and at 100 K: TRANSFORM's correction, whose reference is the NIST Chemistry WebBook
+    at_T(name, p, T) = (m = CoolPropFluid(name); fluid_state(m, p, enthalpy(m, p, T)))
+    @test fluid_state(CoolPropFluid("Helium"), 2.3e5, 11750.0).lambda ≈ 0.034466 rtol = 1.0e-4
+    @test at_T("Helium", 2.62e5, 5.4).lambda ≈ 0.018951 rtol = 1.0e-4
+    @test at_T("Helium", 2.64e5, 5.4).lambda ≈ 0.019446 rtol = 1.0e-4
+    @test at_T("Helium", 1.0e5, 100.001).mu ≈ 9.777864e-6 rtol = 1.0e-6
+    for (name, p, h, rho) in (("Water", 22064022.0, 2084256.0, 322.001097), ("R134a", 4059280.0, 389636.0, 511.948))
+        @test fluid_state(CoolPropFluid(name), p, h).rho ≈ rho rtol = 2.0e-6
+    end
+    cold = at_T("CarbonDioxide", 1.0e5, 196.0) # gas below the temperature of the triple point; the same with CoolProp told to take the gas
+    @test cold.rho ≈ 2.757083 rtol = 1.0e-6
+    @test isnan(saturation_state(CoolPropFluid("CarbonDioxide"), 1.0e5).T)
+    R134a, water = CoolPropFluid("R134a"), CoolPropFluid("Water")
+    T_sat = saturation_state(R134a, 8.0e5).T
+    @test [enthalpy(R134a, 8.0e5, T_sat + d) for d in (-1.0e-6, 0, 1.0e-6)] ≈ [243645.405, 243645.406, 415459.524] rtol = 1.0e-7
+    @test isfinite(saturation_state(water, 0.9995 * 22.064e6).T)
+    # Derivatives do not look across the line where boiling starts
+    edge = saturation_state(water, 1.0e5)
+    @test ForwardDiff.derivative(h -> density(water, 1.0e5, h), edge.h_l - 0.01) ≈ -0.000170226 rtol = 1.0e-3
+    @test ForwardDiff.derivative(T -> enthalpy(water, 1.0e5, T), edge.T - 0.0005) ≈ 4215.22 rtol = 1.0e-4
+    for (p, h) in ((2.0e6, 3.2e6), (2.0e6, 1.5e6))
+        @test ForwardDiff.gradient(x -> isentropic_enthalpy(water, x...), [p, h, 1.0e6]) ≈
+            [slope(p -> isentropic_enthalpy(water, p, h, 1.0e6), p, 100.0), slope(h -> isentropic_enthalpy(water, p, h, 1.0e6), h, 100.0), slope(q -> isentropic_enthalpy(water, p, h, q), 1.0e6, 100.0)] rtol = 1.0e-5
+    end
+    @test ForwardDiff.derivative(p -> enthalpy(water, p, 600.0), 2.0e6) ≈ slope(p -> enthalpy(water, p, 600.0), 2.0e6, 100.0) rtol = 1.0e-5
+    @test ForwardDiff.derivative(T -> saturation_pressure(water, T), 400.0) ≈ slope(T -> saturation_pressure(water, T), 400.0, 0.01) rtol = 1.0e-5
+    air = CoolPropFluid("Air") # boils over a range of temperatures: no values there
+    @test isnan(fluid_state(air, 3.75e6, 158800.0).rho) && isfinite(fluid_state(air, 1.0e5, 4.0e5).rho)
+    # Several threads at once
+    found = fetch.([Threads.@spawn(i % 2 == 0 ? isnan(fluid_state(water, 1.0e5, -1.0e8).T) : 22.06e6 < highest_boiling_pressure(water) < 22.064e6) for i in 1:2000])
+    @test all(found)
     # Against `Water`, which has the formulation for industry of the same properties
     w, c = Water(), CoolPropFluid("Water")
     for (p, h) in ((1.0e7, 5.0e5), (5.0e6, 1.8e6), (5.0e6, 3.2e6))

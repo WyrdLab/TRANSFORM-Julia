@@ -10,7 +10,7 @@ A liquid whose properties depend on the temperature.
 - `kappa_T`: how much the density grows for each Pa, over its value at `T_ref`. Seldom known, and seldom important.
 - `T_ref`: a usual temperature in K. There a change of pressure at constant enthalpy changes the temperature as it should; elsewhere by almost that much.
 
-`h = 0` at 273.15 K and `p_ref`, if the liquid were liquid there. Nothing stops a run below the freezing point, or outside the range of the data given with each liquid here.
+`h = 0` at 273.15 K and `p_ref`, if the liquid were liquid there. So an enthalpy from TRANSFORM does not fit for sodium, NaF-NaBF4 and lead-lithium, which count from elsewhere there: give the temperature. Nothing stops a run below the freezing point, or outside the range of the data given with each liquid here.
 """
 struct Liquid{R, C, M, L} <: AbstractMedium
     rho::R
@@ -29,7 +29,7 @@ function Liquid(; rho, cp, mu, lambda, T_zero = 0, T_ref, kappa_T = 2.89e-10, p_
     rho, cp = coefficients(rho), coefficients(cp)
     rho_ref, slope = at(rho, T_ref, T_zero)
     h_p = (1 + T_ref * slope / rho_ref) / rho_ref
-    kappa_T * rho_ref > slope * h_p / at(cp, T_ref, T_zero)[1] || throw(ArgumentError("kappa_T is too small for a pressure to follow from the density"))
+    kappa_T > T_ref * slope^2 / (rho_ref^3 * at(cp, T_ref, T_zero)[1]) || throw(ArgumentError("kappa_T is too small for a pressure to follow from the density"))
     return Liquid(rho, cp, mu, lambda, Float64(T_zero), Float64(T_ref), p_ref, rho_ref, kappa_T, h_p)
 end
 # A property and its slope
@@ -41,13 +41,16 @@ enthalpy(m::Liquid, p::PlainReal, T::PlainReal) = heat(m, T - m.T_zero) - heat(m
 function fluid_state(m::Liquid, p::PlainReal, h::PlainReal)
     p, h = promote(float(p), float(h))
     target = h - m.h_p * (p - m.p_ref) + heat(m, 273.15 - m.T_zero)
-    x = m.T_ref - m.T_zero # Newton steps for the temperature; the last one carries the derivatives
+    x = m.T_ref - m.T_zero # Newton steps for the temperature; the last ones carry the derivatives
+    dx = Inf
     for _ in 1:30
         dx = (plain(target) - heat(m, x)) / evalpoly(x, m.cp)
         x += dx
         abs(dx) < 1.0e-9 && break
     end
+    x = abs(dx) < 1.0e-6 ? x : NaN # no temperature with this enthalpy
     x += (target - heat(m, x)) / evalpoly(x, m.cp)
+    x += (target - heat(m, x)) / evalpoly(x, m.cp) # for second derivatives
     T, cp = x + m.T_zero, evalpoly(x, m.cp)
     rho, rho_T = at(m.rho, T, m.T_zero)
     rho += m.rho_ref * m.kappa_T * (p - m.p_ref)
@@ -87,12 +90,12 @@ KFZrF4() = Liquid(rho = (3658.0, -0.887), cp = 1051.0, mu = T -> 1.59e-4 * exp(3
 NaFZrF4() = Liquid(rho = (3827.0, -0.889), cp = 1172.0, mu = T -> 7.67e-5 * exp(3977 / T), lambda = T -> 0.0052 + 5.0e-4 * T, T_ref = 800)
 "Molten salt NaF-NaBF4, 8-92 mol %, with constant properties for 813 K. From ORNL/TM-2006/69. TRANSFORM: `ConstantPropertyLiquidNaFNaBF4`."
 NaFNaBF4() = Liquid(rho = 1871.0, cp = 1507.0, mu = 1.38e-3, lambda = 0.4, T_ref = 813, kappa_T = 1 / (1871 * 1372^2))
-"Molten salt KCl-MgCl2, 67-33 mol %, 900 to 1140 K. TRANSFORM: `LinearKClMgCl2_67_33_pT`."
+"Molten salt KCl-MgCl2, 67-33 mol %. Density for 1030 to 1140 K, viscosity for 900 to 1030 K. TRANSFORM: `LinearKClMgCl2_67_33_pT`."
 KClMgCl2() = Liquid(rho = (2000.7, -0.45709), cp = 1150.0, mu = T -> 1.408e-4 * exp(2262.979 / T), lambda = 0.4, T_ref = 1150)
 """
     NaClKClMgCl2(; MgCl2 = 50)
 
-Molten salt NaCl-KCl-MgCl2: with 50 mol % of MgCl2 30-20-50, 693 to 883 K, or with 37.5 mol % 21.6-40.9-37.5, 723 to 973 K.
+Molten salt NaCl-KCl-MgCl2: with 50 mol % of MgCl2 30-20-50, density for 693 to 883 K and viscosity for 673 to 823 K, or with 37.5 mol % 21.6-40.9-37.5, 723 to 973 K.
 TRANSFORM: `LinearNaClKClMgCl2_30_20_50_pT` and the same with `_option2`, there with the heat capacity at 800 K.
 """
 function NaClKClMgCl2(; MgCl2 = 50)
@@ -109,13 +112,13 @@ SolarSalt() = Liquid(
 )
 "Liquid sodium, 500 to 1200 K. TRANSFORM: `LinearSodium_pT`, there with the heat capacity at 800 K."
 Sodium() = Liquid(rho = (1019.6, -0.24093), cp = (1287.0, 7.4338e-3), mu = T -> 7.9419e-5 * exp(822.5 / T), lambda = T -> 99.3504 - 0.043096 * T, T_ref = 800)
-"Sodium and potassium, 22-78 %, liquid from 283 K, data to 783 K and more. From IAEA-THPH. TRANSFORM: `LinearNaK_22_78_pT`, there with the heat capacity at 550 K."
+"Sodium and potassium, 22-78 %, liquid from 283 K. The viscosity is 16 % high at 973 K and 30 % at 1200 K. From IAEA-THPH. TRANSFORM: `LinearNaK_22_78_pT`, there with the heat capacity at 550 K."
 NaK() = Liquid(
     rho = (933.68, -0.2424), cp = (1109.9, -0.60967, 3.884e-4), mu = T -> 9.3083e-5 * exp(556 / T), lambda = T -> evalpoly(T, (15.0006, 30.2877e-3, -20.8095e-6)), T_ref = 550
 )
 "Liquid lithium, 455 to 1500 K. From Zinkle, 1998. TRANSFORM: `Lithium.Utilities`; `ConstantPropertyLiquidLithium` has constant values."
 Lithium() = Liquid(
-    rho = T -> 278.5 - 0.04657 * T + 274.6 * (1 - T / 3500)^0.467, cp = (4754.0, -0.925, 2.91e-4), mu = T -> exp(-4.164 - 0.6374 * log(T) + 292.1 / T),
+    rho = T -> T < 3500 ? 278.5 - 0.04657 * T + 274.6 * (1 - T / 3500)^0.467 : oftype(T, NaN), cp = (4754.0, -0.925, 2.91e-4), mu = T -> T > 0 ? exp(-4.164 - 0.6374 * log(T) + 292.1 / T) : oftype(T, NaN),
     lambda = T -> evalpoly(T, (22.28, 0.05, -1.243e-5)), T_ref = 800, kappa_T = 1 / (467.356 * 4554^2)
 )
 "Lead and lithium, 15.7 % lithium atoms, with constant properties for 743 K. TRANSFORM: `ConstantPropertyLiquidPbLi`."
@@ -133,7 +136,7 @@ function Therminol66()
         lambda = T -> evalpoly(T - 273.15, (0.118294, -3.3e-5, -1.5e-7)), T_ref = 523.15
     )
 end
-"Water with 50 % of ethylene glycol by mass, 255 to 394 K, its heat capacity measured from 283 to 313 K. TRANSFORM: `LinearEthyleneGlycol_50_Water`, there with the heat capacity at 293 K."
+"Water with 50 % of ethylene glycol by mass, 255 to 394 K. TRANSFORM: `LinearEthyleneGlycol_50_Water`, there with the heat capacity at 293 K."
 EthyleneGlycol50() = Liquid(
     rho = (1074.6944, -0.46739166, -1.77469e-3), T_zero = 273.15, cp = (0.81485, 7.3219e-4) .* 4180, mu = T -> 1.0e-3 * exp(-3.47509 + 691.856 / (T - 148.398)),
     lambda = T -> 1.7295772056 * evalpoly(T - 273.15, (0.23951, 8.9758e-5, -1.3975e-6)), T_ref = 293.15

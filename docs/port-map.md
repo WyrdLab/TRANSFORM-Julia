@@ -1033,8 +1033,8 @@ To be recorded when a license is free:
 | `Interfaces.Solids.Polynomials_Temp.derivativeValue` | replaced by automatic differentiation |
 | `Interfaces.Solids.Polynomials_Temp.derivativeValue_der` | replaced by automatic differentiation |
 | `Interfaces.Solids.Polynomials_Temp.evaluate` | replaced by `evalpoly` |
-| `Interfaces.Solids.Polynomials_Temp.evaluateWithRange` | replaced by `evalpoly` |
-| `Interfaces.Solids.Polynomials_Temp.evaluateWithRange_der` | replaced by automatic differentiation |
+| `Interfaces.Solids.Polynomials_Temp.evaluateWithRange` | left out: it goes on along the tangent outside its range. The solids here keep the value at the end of their range, the liquids use `evalpoly` |
+| `Interfaces.Solids.Polynomials_Temp.evaluateWithRange_der` | left out, as the function |
 | `Interfaces.Solids.Polynomials_Temp.evaluate_der` | replaced by automatic differentiation |
 | `Interfaces.Solids.Polynomials_Temp.fitting` | replaced by `\\` on a matrix of powers, as in `EngineOil` |
 | `Interfaces.Solids.Polynomials_Temp.integral` | ported in `Liquid`, for the enthalpy |
