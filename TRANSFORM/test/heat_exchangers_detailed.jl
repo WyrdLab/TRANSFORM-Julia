@@ -70,6 +70,24 @@ end
     @test final(sol, sys.hx.Q_flow_shell) ≈ by_hand(; diameter = 0.025, counter_flow = false) rtol = 1.0e-3
 end
 
+@testset "the wall starts as warm as the fluid in it, and a layer that is cleaned away" begin
+    given = (; medium = like_dymola, geometry = StraightPipe(diameter = 0.02, length = 3.0), material = steel, thickness = 0.003, heat_transfer = ConstantCoefficient(3000.0))
+    shell = (; medium = like_dymola, geometry = Shell(diameter = 0.1, length = 3.0), heat_transfer = ConstantCoefficient(2000.0), start = FixedStart(p = 2.0e5, T = 300.0))
+    for start in (FixedStart(p = 2.0e5, T = [350.0, 330.0]), FixedStart(p = 2.0e5, h = enthalpy.(Ref(like_dymola), 2.0e5, [350.0, 330.0])), SteadyStart(p = 2.0e5, T = [350.0, 330.0]))
+        hx = HeatExchanger(; name = :hx, n = 2, n_tubes = 4, fouling = 1.0e-4, tube = (; given..., start), shell)
+        sys = mtkcompile(exchange_detailed(hx, media, (1.0, 370.0), (1.5, 300.0)))
+        first_of(problem) = (s = solve(problem, FBDF(); reltol = 1.0e-6, abstol = 1.0e-6); @test SciMLBase.successful_retcode(s); s)
+        sol = first_of(ODEProblem(sys, [], (0.0, 200.0)))
+        start isa SteadyStart && (@test sol[sys.hx.Q_flow_tube][1] ≈ -sol[sys.hx.Q_flow_shell][1] rtol = 1.0e-4; continue)
+        @test sol[sys.hx.tube.wall.T][1] ≈ [350.0 330.0; 350.0 330.0]
+        if start.h === nothing
+            warmer = first_of(ODEProblem(sys, [sys.hx.tube.pipe.T_start => [360.0, 340.0], sys.hx.fouling => 0.0], (0.0, 200.0)))
+            @test warmer[sys.hx.tube.wall.T][1] ≈ [360.0 340.0; 360.0 340.0]
+            @test final(warmer, sys.hx.Q_flow_shell) > 1.03 * final(sol, sys.hx.Q_flow_shell)
+        end
+    end
+end
+
 @testset "shell with its tubes, by hand" begin
     hx(geometry, n_tubes) = HeatExchanger(;
         name = :hx, n = 2, n_tubes,

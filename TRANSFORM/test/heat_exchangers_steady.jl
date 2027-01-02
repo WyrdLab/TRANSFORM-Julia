@@ -43,9 +43,13 @@ end
         sys, sol = simulate(exchange_steady(hx, oil_and_water, one, two), 2.0)
         (; hx) = sys
         @test sol(times; idxs = hx.Q_flow).u ≈ expected rtol = 1.0e-5
-        # What leaves carries the heat, whichever way it goes
-        for (i, medium, leaving, arriving, sign) in ((1, oil_and_water[1], hx.T_out_1, hx.T_in_1, -1), (2, oil_and_water[2], hx.T_out_2, hx.T_in_2, 1))
-            @test sol(times; idxs = abs(hx.m_flow[i]) * medium.cp * (leaving - arriving) - sign * hx.Q_flow).u ≈ zeros(4) atol = 1.0e-3
+        # What leaves through the port carries the heat, whichever way it goes
+        for (i, medium, a, b, T_out, T_in, sign) in ((1, oil_and_water[1], hx.port_a1, hx.port_b1, hx.T_out_1, hx.T_in_1, -1), (2, oil_and_water[2], hx.port_a2, hx.port_b2, hx.T_out_2, hx.T_in_2, 1))
+            for time in times
+                m, Q, arriving, leaving, h_a, h_b = sol(time; idxs = [hx.m_flow[i], hx.Q_flow, T_in, T_out, a.h_outflow, b.h_outflow])
+                @test abs(m) * ((m >= 0 ? h_b : h_a) - enthalpy(medium, 1.0e5, arriving)) ≈ sign * Q rtol = 1.0e-5
+                @test abs(m) * medium.cp * (leaving - arriving) ≈ sign * Q rtol = 1.0e-5
+            end
         end
         @test all(isfinite, sol(1.0; idxs = [hx.Q_flow, hx.T_out_1, hx.T_out_2, hx.port_b1.h_outflow, hx.port_b2.h_outflow]))
     end
@@ -56,6 +60,19 @@ end
     by_hand = [420 * (1 - exp(-(400 - 100 * (1 - time)) / 420)) * (420 - 372.755919) for time in times]
     @test sol(times; idxs = sys.hx.Q_flow).u ≈ by_hand rtol = 1.0e-6
     @test by_hand ≈ [10128.4121, 11218.5889, 13045.6094, 13808.376] rtol = 5.0e-5
+end
+
+@testset "a stream turned around in two shells, and a fluid that could not leave so cold" begin
+    c = LinearLiquid(cp = 1000.0)
+    @named hx = EffectivenessHX(; medium_1 = c, medium_2 = c, UA = 5000.0, arrangement = ShellPasses(2), cp_1 = 1000.0)
+    sys, sol = simulate(exchange_steady(hx, (c, c), (1.0, 350.0, 350.0), (-1.0, 300.0, 300.0)), 1.0)
+    one = effectiveness(ShellPasses(), 2.5, 1.0) # both streams through the first shell, then both through the second
+    @test final(sol, sys.hx.Q_flow) ≈ 1000 * 50 * (one + (1 - 2one) * one) rtol = 1.0e-5
+    @test haskey(ModelingToolkit.initial_conditions(sys), sys.hx.cp_1) # can be changed after compiling
+    water = Water()
+    @named hx = EffectivenessHX(; medium_1 = water, medium_2 = water, UA = 1.0e4)
+    sys, sol = simulate(exchange_steady(hx, (water, water), (1.0, 370.0, 300.0), (2.4, 300.0, 300.0)), 1.0)
+    @test final(sol, sys.hx.port_a1.h_outflow) ≈ enthalpy(water, 1.0e5, 300.0) rtol = 1.0e-3
 end
 
 @testset "as the log mean exchanger in Dymola" begin # LMTD_HX_parallelFlow: oil and water
@@ -98,5 +115,8 @@ end
         end
     end
     @test [effectiveness(ShellPasses(n), 5.0, c) for (n, c) in ((2, 0.7), (3, 0.7), (2, 1.0))] ≈ [0.831793487, 0.877545118, 0.727389455] rtol = 1.0e-6 # ShellAndTube_ShellPasses in Dymola
-    @test transfer_units(ParallelFlow(), 0.6, 1.0) == Inf # half is the most that it reaches
+    # At and near the most that an arrangement reaches
+    @test transfer_units(ParallelFlow(), 0.5, 1.0) == transfer_units(CounterFlow(), 1.0, 0.0) == transfer_units(ShellPasses(), 0.6, 1.0) == Inf
+    @test transfer_units(CounterFlow(), 0.999999, 1.0) ≈ 999999 && transfer_units(CrossFlow(mixed = :max), 0.9999999, 0.0) ≈ log(1.0e7)
+    @test log_mean(1.0e-15, 100.0) == log_mean(100.0, 1.0e-15) ≈ 100 / log(1.0e17)
 end

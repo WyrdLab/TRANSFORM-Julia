@@ -331,7 +331,7 @@ sol_t = solve(ODEProblem(sys_t, [], (0.0, 60.0)), FBDF(); reltol = 1.0e-6, absto
 sys_x = mtkcompile(cooling_water)
 sol_x = solve(ODEProblem(sys_x, [], (0.0, 200.0)), FBDF(); reltol = 1.0e-6, abstol = 1.0e-6)
 sol_x[sys_x.cooler.Q_flow][end]               # W, from fluid 1 to fluid 2
-sol_x[sys_x.cooler.side_1.T[10]][end]         # at which fluid 1 leaves; 10 volumes unless you give `n`
+sol_x[sys_x.cooler.side_1.T[10]][end]         # in the last volume, where fluid 1 leaves; 10 volumes unless you give `n`
 ```
 
 The fluids are two `GenericPipe`s and may differ. To change the conductance after compiling, set `sys_x.cooler.conductance.UA`. It may also be an expression, for an exchanger that fouls or that is switched on.
