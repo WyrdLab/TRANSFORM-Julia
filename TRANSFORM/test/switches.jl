@@ -114,7 +114,7 @@ end
 @testset "switches that hang on each other find their values together" begin
     @variables x(t) = 0.0
     run(eqs, parts, span, solver = FBDF(); options...) = (
-        @named m = System(eqs, t, [x], []; systems = parts);
+        @named m = System(eqs, t; systems = parts);
         sys = mtkcompile(m);
         sol = solve(ODEProblem(sys, [], span), solver; reltol = 1.0e-8, abstol = 1.0e-8, options...);
         @test sol.retcode == ReturnCode.Success;
@@ -151,13 +151,39 @@ end
         @test sol(4.0; idxs = [sys.a.y, sys.track.y, sys.hold.y, sys.reset.y]) ≈ ones(4)
         @test sol[sys.track.y][[1, end]] ≈ [0, 1] && sol[x][end] ≈ 4
     end
-    # Two switches that hang on each other: one holds the other, or they never agree, and the run stops
-    for (feedback, retcode) in ((1, ReturnCode.Success), (-1, ReturnCode.InitialFailure))
+    # A switch moves nothing of the others, and a signal that rests exactly on a threshold is no event
+    @variables w(t) = 1.0
+    moving = D(w) ~ -w
+    @named other = Hysteresis(; signal = t, low = 1, high = 2)
+    @named track = TrackHold(; signal = t, trigger = t - 1)
+    @named hold = SwitchHold(; at_rise = t, at_fall = -1, trigger = t - 1)
+    @named reset = Controller(; setpoint = 1, measurement = 0, Ti = 1, reset_when = t - 1, reset_to = 1)
+    sol, sys = run([D(x) ~ w, moving], [other, track, hold, reset], (0.0, 5.0))
+    @test sol[[sys.track.y, sys.hold.y, sys.reset.y]][end] ≈ [1, 1, 5]
+    @named track = TrackHold(; signal = 1, trigger = 1)
+    @named reset = Controller(; setpoint = 1, measurement = 0, Ti = 1, reset_when = track.y - 1, reset_to = 1)
+    sol, sys = run([D(x) ~ reset.y, moving], [track, reset], (0.0, 5.0))
+    @test sol[x][end] ≈ 17.5 && length(sol.t) < 300
+    # Times stay exact late in a run
+    @named late = Hysteresis(; signal = 2, low = 0, high = 1, min_off = 5)
+    @named watch = Stopwatch(; signal = -1)
+    sol, sys = run([D(x) ~ late.y, moving], [late, watch], (1.0e7, 1.0e7 + 10))
+    @test sol[x][end] ≈ 5 rtol = 1.0e-7
+    @test sol[sys.watch.y][end] == 10
+    # Two resets together, one to what the other has become
+    @named first = Controller(; setpoint = 0, measurement = 0, Ti = 1, reset_when = t - 1, reset_to = 7)
+    @named second = Controller(; setpoint = 0, measurement = 0, Ti = 1, reset_when = t - 1, reset_to = first.y)
+    for parts in ([first, second], [second, first])
+        sol, sys = run([D(x) ~ second.y], parts, (0.0, 2.0))
+        @test sol[sys.second.y][end] ≈ 7
+    end
+    # Two switches that hang on each other: one helps the other, or they never agree, and the run stops
+    for (feedback, retcode) in ((0.5, ReturnCode.Success), (-1, ReturnCode.InitialFailure))
         @named a = Hysteresis(; signal = Input(), low = 0.4, high = 0.6)
         @named b = Hysteresis(; signal = a.y, low = 0.4, high = 0.6)
         @named m = System([D(x) ~ b.y, a.signal ~ t + feedback * b.y], t, [x], []; systems = [a, b])
         sol = solve(ODEProblem(mtkcompile(m), [], (0.0, 2.0)), FBDF(); reltol = 1.0e-8, abstol = 1.0e-8)
         @test sol.retcode == retcode
-        feedback == 1 && @test sol[x][end] ≈ 1.4
+        feedback > 0 && @test sol[x][end] ≈ 1.4
     end
 end

@@ -27,6 +27,8 @@ using ModelingToolkit: t_nounits as t, D_nounits as D
     late = binary_sequence(3; step = 0.1, start = 10000) # each period begins with the level 1 also where rounding is coarse
     @test all(late(x) == 1 for x in switch_times(late, 10010)[1:7:end])
     @test Sequence([0, 1 - 5.0e-13], [0, 1], 1)(1 - 5.0e-13) == 1
+    short = Sequence([0, 1 - 2.0^-22], [0, 1], 1; start = 1.0e9) # its last level is two roundings long
+    @test short.(switch_times(short, 1.0e9 + 1)) == [0, 1, 0]
     # In a model, with the derivative
     @variables x(t) = 0.0 y(t) v(t)
     table = Table([0, 1, 9], [0, 2, 0])
