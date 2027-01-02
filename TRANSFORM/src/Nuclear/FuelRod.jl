@@ -24,7 +24,7 @@ TRANSFORM: `Nuclear.FuelModels.Regions_1_FD2DCyl` to `Regions_3_FD2DCyl`.
 - `outer`: the heat port at the surface, one element for each piece of the length, with the heat flow of all `n_parallel` rods.
 - `start`: a [`FixedStart`](@ref) or a [`SteadyStart`](@ref) with `T`, a number or a matrix: one row for each node across.
 
-`T[i, k]` are the temperatures, `T_fuel` is the mean of the first layer. With constant conductivity and the same heat all along the rod the steady temperatures are exact for any number
+`T[i, k]` are the temperatures, `T_fuel` is the mean of the first layer. With constant conductivity and nothing that differs along the rod the steady temperatures are exact for any number
 of nodes, and so is the mean without a hole; with one of 2 mm in a radius of 5 mm the rise of the mean
 is 5 % too high with one node and 0.1 % with seven. Along the axis the rod is as coarse as `n`.
 """

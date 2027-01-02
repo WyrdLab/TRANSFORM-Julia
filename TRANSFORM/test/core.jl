@@ -57,10 +57,10 @@ end
     s4, r4 = simulate(between(rods(4, 250), LinearLiquid(); m_flow = 20.0, T = 300.0, p = 1.0e6), 2000.0)
     @test r4(20.0; idxs = s4.core.kinetics.Q_total) ≈ r(20.0; idxs = s.core.kinetics.Q_total) rtol = 1.0e-5
     # Rods that lose no heat
-    bare = (; coolant..., heat_transfer = ConstantCoefficient(0.0))
+    bare = (; coolant..., heat_transfer = ConstantCoefficient(0.0), wall_found = false)
     cut_off = CoreChannel(; name = :core, coolant = bare, fuel = (; fuel..., start = FixedStart(T = 400.0)), kinetics = (; Q_nominal = 1.0e6, Q_fission = nothing), n = 1)
     s0, r0 = simulate(between(cut_off, LinearLiquid(); m_flow = 0.0, T = 300.0, p = 1.0e6), 0.01)
-    @test abs(final(r0, s0.core.fuel.outer.Q_flow[1])) < 1.0e-9 && final(r0, s0.core.kinetics.Q_total) ≈ 1.0e6
+    @test final(r0, s0.core.fuel.outer.Q_flow[1]) == 0 && final(r0, s0.core.kinetics.Q_total) ≈ 1.0e6
     @test_throws ArgumentError pwr(; kinetics = (; Q_nominal = 1.0e9, critical = false))
 end
 

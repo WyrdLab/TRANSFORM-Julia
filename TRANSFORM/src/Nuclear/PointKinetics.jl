@@ -9,7 +9,7 @@ The power of a reactor whose fuel stays in place. TRANSFORM: `Nuclear.ReactorKin
 - `Q_nominal`: the power in W, with the decay heat. `Q_start`: that at the start.
 - `rho`: the reactivity from outside, for example of control rods: a number, or an expression in time. 0.001 is 100 pcm.
 - `feedback = true`: adds a variable `rho_feedback`, for which the model around gives an equation, for example with the temperature of the fuel. A [`CoreChannel`](@ref) does this.
-- `critical = true`: adds the reactivity `rho_critical`, which stays as it is and makes the fission power steady at the start, if it is above 0. `rho` and the feedback then count from there.
+- `critical = true`: adds the reactivity `rho_critical`, which stays as it is and makes the fission power steady at the start, if it is above 0 and not given by `Q_fission`. The decay heat after a `history` still changes. `rho` and the feedback then count from there.
 - `precursors`: [`PrecursorGroups`](@ref). `Lambda`: the generation time of the prompt neutrons in s.
 - `decay_heat`: a [`DecayHeat`](@ref), or none. `fission_products`: [`FissionProducts`](@ref), or none; they count with the change since the start. With `ans_decay_heat` give them its energy of a fission, `w_f`.
 - `Q_external`: the power from a source of neutrons, as `Lambda` times the rate at which it alone would raise the power. A reactor that is shut down for long needs one.

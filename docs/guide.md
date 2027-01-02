@@ -416,8 +416,8 @@ Nothing tells the core to make more power. At the lower pressure the water in th
 
 - **A reactor at rest gives the solver nothing to see**, so it can step over a short push. Name its times in `tstops` and limit the steps with `dtmax`, as above, whenever `rho` changes for a while.
 - For a steady start use `SteadyStart` for coolant and fuel. It was found in all of 225 trials with liquid water, with the flow in either direction. Where the water boils use `FixedStart`.
-- If the flow may stop, give the coolant `heat_transfer = BoilingTube()`. The run ends where the steam reaches 1073 K. A core that starts without flow needs the solver `careful` of the next section.
-- A core that is shut down for long needs a source of neutrons, `Q_external`, and a small `abstol`: its fission power falls to a part in 10⁹.
+- If the flow may stop, give the coolant `heat_transfer = BoilingTube()`. The run ends where the steam reaches 1073 K. Some cores that start without flow need the solver `careful` of the next section.
+- A core that is shut down for long needs a source of neutrons, `Q_external`, and a small `abstol`: its fission power can fall below a part in 10⁹.
 - `fission_products = iodine_and_xenon(V = ..., Sigma_f = ...)` adds the xenon, and `history` starts precursors and decay heat from the power of the days before.
 
 ## Solvers and tolerance

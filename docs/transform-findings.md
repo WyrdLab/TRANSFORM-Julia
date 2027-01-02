@@ -46,6 +46,6 @@ Errors found in TRANSFORM (commit `ebe12139`) while porting, each shown with an 
 
 This explains the differences between `CoreChannel` and TRANSFORM's examples `Regions_2_Test` and `Regions_3_Test`. In the 200 s after a step of the reactivity by 0.001 the power is up to 0.7 % and 0.4 % off, and the outlet temperature up to 0.3 K. With the nodes moved to TRANSFORM's places all compared powers agree within 0.01 % and the temperatures within 0.005 K. With 20 nodes in the fuel, 1 s after the step: 1,163.1 MW and 563.92 K. With 3 nodes: 1,164.2 MW and 563.85 K here, 1,159.5 MW and 564.16 K in TRANSFORM.
 
-**Critical at the start.** A `CoreChannel` finds the constant reactivity that makes its start steady. TRANSFORM counts from reference temperatures, and a user makes the start steady with a parameter and an initial equation, as its examples do.
+**Critical at the start.** A `CoreChannel` finds the constant reactivity that makes its fission power steady at the start. TRANSFORM counts from reference temperatures, and a user makes the start steady with a parameter and an initial equation, as its examples do.
 
 **Sum of the delayed neutrons.** In TRACE's data the six fractions add up to 0.006487993512 and not to the 0.006488 given beside them. TRANSFORM takes both, so that a reactor without feedback that should stay at its power falls to 99.3 % in a day. Here the fraction is the sum of the six.
