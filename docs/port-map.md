@@ -2,7 +2,7 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 541 ported, 416 replaced, 142 left out, 188 not yet.
+1287 classes: 586 ported, 446 replaced, 186 left out, 69 not yet.
 
 Materials ported, by the name of their package in `Media`. Solids: all with the same name, except `UO2`, `ZrNb_E125` as `ZrNb`, `Helium` as `HeliumGap`, `Hastelloy_N_Haynes` as `HastelloyN`, `Copper.OFHC_RRR200` as `Copper`, `FiberGlassGeneric` as `FiberGlass`, `Graphite_0` to `Graphite_4` as `Graphite(fluence = ...)`, `Sodium` as `SodiumSolid`, `Lambda_fT_d_7763_cp_fT` as `GenericSolid`; those with constant values as `ConstantSolid`. Fluids: see `Liquid` and the liquids below it in `Liquids/Liquid.jl`, each with the TRANSFORM name in its description; carbon dioxide, helium, hydrogen, nitrogen and R134a as `CoolPropFluid`; `HeXe` as `HeliumXenon`; trace substances as `WithTraces`; water, also `LinearWaterHot` and `Water_ph`, as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
@@ -30,9 +30,9 @@ To be recorded when a license is free:
 | `BoundaryConditions.MassFlowSource_x` | not yet |
 | `BoundaryConditions.BaseClasses.PartialFlowSource` | not yet |
 | `BoundaryConditions.BaseClasses.PartialSource` | not yet |
-| `ClosureRelations.FluidConduction.Models.DistributedVolume_1D.Conduction` | not yet |
-| `ClosureRelations.FluidConduction.Models.DistributedVolume_1D.None` | not yet |
-| `ClosureRelations.FluidConduction.Models.DistributedVolume_1D.PartialFluidConduction` | not yet |
+| `ClosureRelations.FluidConduction.Models.DistributedVolume_1D.Conduction` | ported as `GenericPipe(; axial_conduction)` |
+| `ClosureRelations.FluidConduction.Models.DistributedVolume_1D.None` | left out: `axial_conduction` of `GenericPipe` is off unless set |
+| `ClosureRelations.FluidConduction.Models.DistributedVolume_1D.PartialFluidConduction` | left out: `axial_conduction` of `GenericPipe` is off unless set |
 | `ClosureRelations.Geometry.Functions.channels_WireWrappedRodBundle` | ported as `wire_wrap_channels` |
 | `ClosureRelations.Geometry.Functions.coveredFraction_round` | ported as `covered_fraction` |
 | `ClosureRelations.Geometry.Functions.coveredFraction_round_der` | left out: derivatives are found automatically |
@@ -55,13 +55,13 @@ To be recorded when a license is free:
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.PrintedCircuitHX` | ported as `printed_channels` for a `PlateHX` |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.ShellAndTubeHX` | ported as `Shell` |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.StraightPipeHX` | ported as `Shell` with an `area`; the tubes are a `StraightPipe` |
-| `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wall.GenericPipe` | not yet |
-| `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wall.PartialPipeWithWall` | not yet |
-| `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wall.StandardPipe` | not yet |
+| `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wall.GenericPipe` | ported as `PipeWithWall` with one value or a tuple for `material` and `thickness` |
+| `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wall.PartialPipeWithWall` | left out: the layers of `PipeWithWall` are not part of the geometry |
+| `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wall.StandardPipe` | ported as `PipeWithWall` with one value or a tuple for `material` and `thickness` |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wall.StraightPipe` | ported as `StraightPipe`; the wall thickness is a keyword of `PipeWithWall` |
-| `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wallx2.GenericPipe` | not yet |
-| `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wallx2.PartialPipeWithWall` | not yet |
-| `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wallx2.StraightPipe` | not yet |
+| `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wallx2.GenericPipe` | ported as `PipeWithWall` with one value or a tuple for `material` and `thickness`; sections that differ are a pipe each, and for a contact resistance join `GenericPipe`, `CylinderWall` and `HeatConductance` |
+| `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wallx2.PartialPipeWithWall` | left out: the layers of `PipeWithWall` are not part of the geometry |
+| `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wallx2.StraightPipe` | ported as `PipeWithWall` with one value or a tuple for `material` and `thickness` |
 | `ClosureRelations.Geometry.Models.LumpedVolume.Annulus` | replaced by the number `V` of `MixingVolume` |
 | `ClosureRelations.Geometry.Models.LumpedVolume.Cylinder` | replaced by the number `V` of `MixingVolume` |
 | `ClosureRelations.Geometry.Models.LumpedVolume.Cylinder_specifyDiameter` | replaced by the number `V` of `MixingVolume` |
@@ -139,31 +139,31 @@ To be recorded when a license is free:
 | `ClosureRelations.HeatTransfer.Models.Lumped.PartialTwoPhase` | replaced by a `HeatConductance` at the `heat_port` of the volume, its `UA` a number or from `convection` |
 | `ClosureRelations.HeatTransfer.Models.Lumped.PhaseInterface.Alphas` | ported as `SurfaceExchange(; heat, at_boiling_point = false)` |
 | `ClosureRelations.HeatTransfer.Models.Lumped.PhaseInterface.PartialPhaseInterface` | left out: a law is a value with a method, see ADR 3 |
-| `ClosureRelations.InternalTraceGeneration.Models.DistributedVolume_Trace_1D.GenericTraceGeneration` | not yet |
-| `ClosureRelations.InternalTraceGeneration.Models.DistributedVolume_Trace_1D.PartialInternalTraceGeneration` | not yet |
-| `ClosureRelations.InternalTraceGeneration.Models.DistributedVolume_Trace_1D.VolumetricTraceGeneration` | not yet |
-| `ClosureRelations.InternalVolumeHeatGeneration.Models.DistributedVolume_1D.GenericHeatGeneration` | not yet |
-| `ClosureRelations.InternalVolumeHeatGeneration.Models.DistributedVolume_1D.PartialInternalHeatGeneration` | not yet |
-| `ClosureRelations.InternalVolumeHeatGeneration.Models.DistributedVolume_1D.VolumetricHeatGeneration` | not yet |
+| `ClosureRelations.InternalTraceGeneration.Models.DistributedVolume_Trace_1D.GenericTraceGeneration` | ported as `GenericPipe(; trace_gen)` |
+| `ClosureRelations.InternalTraceGeneration.Models.DistributedVolume_Trace_1D.PartialInternalTraceGeneration` | left out: `trace_gen` takes any function |
+| `ClosureRelations.InternalTraceGeneration.Models.DistributedVolume_Trace_1D.VolumetricTraceGeneration` | ported as `GenericPipe(; trace_gen)` |
+| `ClosureRelations.InternalVolumeHeatGeneration.Models.DistributedVolume_1D.GenericHeatGeneration` | ported as `GenericPipe(; Q_gen)`, in W for each volume |
+| `ClosureRelations.InternalVolumeHeatGeneration.Models.DistributedVolume_1D.PartialInternalHeatGeneration` | left out: `Q_gen` takes any expression |
+| `ClosureRelations.InternalVolumeHeatGeneration.Models.DistributedVolume_1D.VolumetricHeatGeneration` | ported as `GenericPipe(; Q_gen)`, in W for each volume |
 | `ClosureRelations.MassTransfer.Functions.v_Stokes` | ported as `stokes_velocity` |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.AlphasM` | not yet |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.Ideal` | not yet |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.PartialIdeal` | not yet |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.PartialMassTransfer_setC` | not yet |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.PartialMassTransfer_setn_flows` | not yet |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.PartialSinglePhase` | not yet |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.PartialTwoPhase` | not yet |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.Shs` | not yet |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.Shs_SinglePhase_Overall` | not yet |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.AlphasM` | not yet |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.Ideal` | not yet |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.PartialIdeal` | not yet |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.PartialMassTransfer_setC` | not yet |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.PartialMassTransfer_setn_flows` | not yet |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.PartialSinglePhase` | not yet |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.PartialTwoPhase` | not yet |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.Shs` | not yet |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.Shs_SinglePhase_2Region` | not yet |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.AlphasM` | ported as `MassTransfer(; alpha)` |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.Ideal` | replaced by `MassTransfer(alpha = ...)` with a very large number, such as 1.0e4 m/s |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.PartialIdeal` | left out: a law is a value, see ADR 3 |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.PartialMassTransfer_setC` | left out: a law is a value, see ADR 3 |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.PartialMassTransfer_setn_flows` | left out: a law is a value, see ADR 3 |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.PartialSinglePhase` | left out: a law is a value, see ADR 3 |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.PartialTwoPhase` | left out: a law is a value, see ADR 3 |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.Shs` | ported as `MassTransfer(; sherwood, diffusion)`; one surface. For a second one give its flow as `trace_gen` |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.Shs_SinglePhase_Overall` | ported as `MassTransfer(; sherwood, diffusion)`; one surface. For a second one give its flow as `trace_gen` |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.AlphasM` | ported as `MassTransfer(; alpha)` |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.Ideal` | replaced by `MassTransfer(alpha = ...)` with a very large number, such as 1.0e4 m/s |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.PartialIdeal` | left out: a law is a value, see ADR 3 |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.PartialMassTransfer_setC` | left out: a law is a value, see ADR 3 |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.PartialMassTransfer_setn_flows` | left out: a law is a value, see ADR 3 |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.PartialSinglePhase` | left out: a law is a value, see ADR 3 |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.PartialTwoPhase` | left out: a law is a value, see ADR 3 |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.Shs` | ported as `MassTransfer(; sherwood, diffusion)`; one surface. For a second one give its flow as `trace_gen` |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.Shs_SinglePhase_2Region` | ported as `MassTransfer(; sherwood, diffusion)`; one surface. For a second one give its flow as `trace_gen` |
 | `ClosureRelations.MassTransfer.Models.Lumped.Condensation_PhaseSeparation_TerminalVelocity` | ported as `FallingDrops` |
 | `ClosureRelations.MassTransfer.Models.Lumped.ConstantTimeDelay` | ported: a number for `evaporation` or `condensation` of a `TwoRegionVessel` is the delay |
 | `ClosureRelations.MassTransfer.Models.Lumped.Evaporation_PhaseSeparation_Hypothesis` | ported as `RisingBubbles` |
@@ -250,7 +250,7 @@ To be recorded when a license is free:
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.BaffledShell_BellDelaware` | ported as `BaffledShell`, for `friction` and `heat_transfer` together |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.Nominal_Linear` | ported as `LinearFriction`, whose nominal loss is that of 1 m, not of the whole pipe |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.PartialDistributedStaggeredFlow` | replaced by `AbstractFriction` |
-| `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.PartialMomentumBalance` | not yet |
+| `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.PartialMomentumBalance` | left out: the flow follows the friction; the inertia is a `FluidInertia` in a row with the pipe |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.PartialSinglePhase` | replaced by `AbstractFriction` |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.PartialTwoPhase` | replaced by `AbstractFriction` |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.SinglePhase_Developed_2Region_NumStable` | ported as `WallFriction`, steady momentum balance only; no minor losses |
@@ -260,30 +260,30 @@ To be recorded when a license is free:
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.SinglePhase_WireWrappedRodBundle` | ported as `WallFriction(wire_wrap_friction(...))` |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.TwoPhase_Developed_2Region_NumStable` | ported as `WallFriction`, which also holds for boiling water |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.TwoPhase_Developed_2Region_NumStable_alternate` | ported as `WallFriction()` with water that boils |
-| `ClosureRelations.PumpCharacteristics.Functions.PerformanceCurve` | not yet |
-| `ClosureRelations.PumpCharacteristics.Functions.PerformanceCurve_der` | not yet |
-| `ClosureRelations.PumpCharacteristics.Functions.flowPastEnds` | not yet |
+| `ClosureRelations.PumpCharacteristics.Functions.PerformanceCurve` | ported in `pump_head` of a `HeadCurve` |
+| `ClosureRelations.PumpCharacteristics.Functions.PerformanceCurve_der` | left out: derivatives are automatic |
+| `ClosureRelations.PumpCharacteristics.Functions.flowPastEnds` | left out: here the head follows from the flow, also past the ends |
 | `ClosureRelations.PumpCharacteristics.Functions.headPastEnds` | ported in `pump_head` |
 | `ClosureRelations.PumpCharacteristics.Models.PartialCharacteristic` | replaced by `AbstractPumpHead` |
 | `ClosureRelations.PumpCharacteristics.Models.Efficiency.Constant` | ported as the number `efficiency` |
-| `ClosureRelations.PumpCharacteristics.Models.Efficiency.PartialEfficiencyChar` | not yet |
-| `ClosureRelations.PumpCharacteristics.Models.Efficiency.QuadraticCurve` | not yet |
+| `ClosureRelations.PumpCharacteristics.Models.Efficiency.PartialEfficiencyChar` | replaced by the number or expression `efficiency`, or a `PowerCurve` |
+| `ClosureRelations.PumpCharacteristics.Models.Efficiency.QuadraticCurve` | replaced by a `PowerCurve` of the power at the same points, `rho * g * head * V_flow / efficiency`; it needs the power without flow too, which an efficiency does not tell |
 | `ClosureRelations.PumpCharacteristics.Models.Head.PartialFlowChar` | replaced by `AbstractPumpHead` |
-| `ClosureRelations.PumpCharacteristics.Models.Head.PartialFlowChar2` | not yet |
+| `ClosureRelations.PumpCharacteristics.Models.Head.PartialFlowChar2` | replaced by `AbstractPumpHead` |
 | `ClosureRelations.PumpCharacteristics.Models.Head.PerformanceCurve` | ported as `HeadCurve`, from two points on |
-| `ClosureRelations.PumpCharacteristics.Models.Head.PerformanceCurvenew` | not yet |
+| `ClosureRelations.PumpCharacteristics.Models.Head.PerformanceCurvenew` | ported as `HeadCurve` |
 | `ClosureRelations.PumpCharacteristics.Models.Head.Quadratic` | ported as `QuadraticHead` |
-| `ClosureRelations.PumpCharacteristics.Models.Power.Constant` | not yet |
-| `ClosureRelations.PumpCharacteristics.Models.Power.PartialPowerChar` | not yet |
+| `ClosureRelations.PumpCharacteristics.Models.Power.Constant` | replaced by a `PowerCurve` with the same power at two flows; it falls with the third power of the speed |
+| `ClosureRelations.PumpCharacteristics.Models.Power.PartialPowerChar` | replaced by `PowerCurve` |
 | `ClosureRelations.PumpCharacteristics.Models.Power.PerformanceCurve` | ported as `PowerCurve`; the density always counts |
-| `ClosureRelations.PumpCharacteristics.Models.Power.power_quadraticCurve` | not yet |
-| `ClosureRelations.VoidFraction.HeldFluid` | not yet |
-| `ClosureRelations.VoidFraction.Homogeneous_wSlipVelocity` | not yet |
-| `ClosureRelations.VoidFraction.PartialVoidFraction` | not yet |
-| `ClosureRelations.VoidFraction.Functions.alphaV_DriftFlux` | not yet |
-| `ClosureRelations.VoidFraction.Functions.alphaV_Homogeneous_wSlipRatio` | not yet |
-| `ClosureRelations.VoidFraction.Functions.x_SubcooledBoiling` | not yet |
-| `ClosureRelations.VoidFraction.Functions.SlipRatio.S_simpleVelocity` | not yet |
+| `ClosureRelations.PumpCharacteristics.Models.Power.power_quadraticCurve` | replaced by `PowerCurve` through the same points |
+| `ClosureRelations.VoidFraction.HeldFluid` | left out: the state of a pipe with `slip` is what its volumes hold |
+| `ClosureRelations.VoidFraction.Homogeneous_wSlipVelocity` | ported as `GenericPipe(; slip)` |
+| `ClosureRelations.VoidFraction.PartialVoidFraction` | left out: the state of a pipe with `slip` is what its volumes hold |
+| `ClosureRelations.VoidFraction.Functions.alphaV_DriftFlux` | ported as `drift_flux_void_fraction` |
+| `ClosureRelations.VoidFraction.Functions.alphaV_Homogeneous_wSlipRatio` | ported as `void_fraction` |
+| `ClosureRelations.VoidFraction.Functions.x_SubcooledBoiling` | ported as `subcooled_boiling_quality` |
+| `ClosureRelations.VoidFraction.Functions.SlipRatio.S_simpleVelocity` | replaced by the quotient of both speeds |
 | `FittingsAndResistances.Buoyancy_specifyFriction` | not yet |
 | `FittingsAndResistances.Buoyancy_withFriction` | not yet |
 | `FittingsAndResistances.Elbow` | ported as `Fitting` with `Bend` |
@@ -316,64 +316,64 @@ To be recorded when a license is free:
 | `Interfaces.FluidPort_State` | ported as `FluidPort` |
 | `Interfaces.FluidPorts_Flow` | ported as `FluidPort` |
 | `Interfaces.FluidPorts_State` | ported as `FluidPort` |
-| `Interfaces.Records.Medium_fluid` | not yet |
-| `Interfaces.Records.Medium_fluidInternal` | not yet |
-| `Interfaces.Records.Visualization_showName` | not yet |
+| `Interfaces.Records.Medium_fluid` | left out: for the picture of the results |
+| `Interfaces.Records.Medium_fluidInternal` | left out: for the picture of the results |
+| `Interfaces.Records.Visualization_showName` | left out: for the picture of the results |
 | `Machines.MultiStageTurbine` | ported as `MultiStageTurbine`; the design temperature of each stage follows from the stage before |
 | `Machines.Pump` | ported as `Pump`, for a given speed and impeller, with the density at the inlet; with a `MixingVolume` behind it for its volume |
-| `Machines.Pump_Controlled` | ported as `Pump`, for a given speed and impeller; for a given flow partly as `MassFlowPump`, which does not find the speed |
-| `Machines.Pump_FourQuadrant` | not yet |
+| `Machines.Pump_Controlled` | ported as `Pump`, for a given speed and impeller; for a given flow as `MassFlowPump`, or as `Pump` with `speed = Input()` and an equation for the flow or a pressure, which finds the speed |
+| `Machines.Pump_FourQuadrant` | ported as `Pump` with a `PumpMap`; a set point is an equation with `speed = Input()`, the friction of the shaft a part of its own on it, `eta_curve` a vector as `efficiency`. The density is that before the pump, as in `TurboPump` (0.9 % less pressure rise for a feed pump of 10 MPa); the slot for two-phase degradation, in which TRANSFORM has no model, is left out |
 | `Machines.Pump_Mechanical` | ported as `Pump` with `speed = Shaft(...)` |
-| `Machines.Pump_PressureBooster` | not yet |
+| `Machines.Pump_PressureBooster` | ported as `PressurePump` |
 | `Machines.Pump_SimpleMassFlow` | ported as `MassFlowPump` |
 | `Machines.Pump_wShaft` | ported as `Pump` with `speed = Shaft(...)` |
-| `Machines.ReverseVapourEnthalpy` | not yet |
+| `Machines.ReverseVapourEnthalpy` | ported as `DrySteamBackflow` |
 | `Machines.SteamTurbine` | ported as `Turbine` |
 | `Machines.Turbine_SinglePhase` | left out: deprecated in TRANSFORM, in `Obsolete` |
 | `Machines.Turbine_SinglePhase_Mechanical` | left out: deprecated in TRANSFORM, in `Obsolete` |
 | `Machines.Turbine_SinglePhase_Stodola` | ported as `Turbine` |
-| `Machines.TurboPump` | not yet |
-| `Machines.TurboPump_homologouscurves` | not yet |
-| `Machines.BaseClasses.PartialCompressor` | not yet |
+| `Machines.TurboPump` | ported as `Pump` with a `PumpMap` |
+| `Machines.TurboPump_homologouscurves` | ported as `Pump` with a `PumpMap` |
+| `Machines.BaseClasses.PartialCompressor` | ported as `Compressor`; gas that flows back takes no power |
 | `Machines.BaseClasses.PartialPump` | replaced by the options of `Pump` |
-| `Machines.BaseClasses.PartialPumpVolume` | not yet |
+| `Machines.BaseClasses.PartialPumpVolume` | replaced by the options of `Pump`, with a `MixingVolume` behind it |
 | `Machines.BaseClasses.PartialPump_Simple` | replaced by the options of `Pump` |
 | `Machines.BaseClasses.PartialPump_nom` | replaced by the options of `Pump` |
 | `Machines.BaseClasses.PartialTurbine` | replaced by the options of `Turbine` |
-| `Machines.BaseClasses.PartialTurboPump` | not yet |
+| `Machines.BaseClasses.PartialTurboPump` | replaced by the options of `Pump` |
 | `Machines.BaseClasses.SteamTurbineBase` | replaced by the options of `Turbine` |
 | `Machines.BaseClasses.SteamTurbineBaseold` | left out: an old version |
 | `Machines.BaseClasses.PumpCharacteristics.PumpTripCoastdown` | replaced by an equation, `m_flow / (1 + t / t_half)` |
 | `Machines.BaseClasses.PumpCharacteristics.Efficiency.Constant` | ported as the number `efficiency` |
-| `Machines.BaseClasses.PumpCharacteristics.Efficiency.PartialEfficiencyChar` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.Efficiency.QuadraticCurve` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.Efficiency.QuadraticCurve_table` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.Flow.CombiTableCurve` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.Flow.Parabolic_2Region` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.Flow.Parabolic_2Region_Normalized` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.Flow.PartialFlowChar` | not yet |
+| `Machines.BaseClasses.PumpCharacteristics.Efficiency.PartialEfficiencyChar` | replaced by the number or expression `efficiency`, or a `PowerCurve` |
+| `Machines.BaseClasses.PumpCharacteristics.Efficiency.QuadraticCurve` | replaced by a `PowerCurve` of the power at the same points, `rho * g * head * V_flow / efficiency`; it needs the power without flow too, which an efficiency does not tell |
+| `Machines.BaseClasses.PumpCharacteristics.Efficiency.QuadraticCurve_table` | replaced by a `PowerCurve` of the power at the same points, `rho * g * head * V_flow / efficiency`; it needs the power without flow too, which an efficiency does not tell |
+| `Machines.BaseClasses.PumpCharacteristics.Flow.CombiTableCurve` | replaced by `HeadCurve`, which gives the head from the flow; the two curves differ between their points |
+| `Machines.BaseClasses.PumpCharacteristics.Flow.Parabolic_2Region` | left out: deprecated in TRANSFORM, in `Obsolete` |
+| `Machines.BaseClasses.PumpCharacteristics.Flow.Parabolic_2Region_Normalized` | left out: deprecated in TRANSFORM, in `Obsolete` |
+| `Machines.BaseClasses.PumpCharacteristics.Flow.PartialFlowChar` | replaced by `AbstractPumpHead` |
 | `Machines.BaseClasses.PumpCharacteristics.Flow.PerformanceCurve` | replaced by `HeadCurve`, which gives the head from the flow; the two curves differ between their points |
-| `Machines.BaseClasses.PumpCharacteristics.Flow.PerformanceCurve_table` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.Flow.Quadratic` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.Flow.TableBasedInterpolation_old` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Axial` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Bingham` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.LOFT` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Mixed` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.PartialHomoSet` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Radial` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Semiscale` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Westinghouse` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Axial` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Bingham` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.LOFT` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Mixed` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.PartialNonDimCurve` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Radial` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Semiscale` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Westinghouse` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.Power.Constant` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.Power.PartialPowerChar` | not yet |
+| `Machines.BaseClasses.PumpCharacteristics.Flow.PerformanceCurve_table` | replaced by `HeadCurve`, which gives the head from the flow; the two curves differ between their points |
+| `Machines.BaseClasses.PumpCharacteristics.Flow.Quadratic` | ported as `QuadraticHead` |
+| `Machines.BaseClasses.PumpCharacteristics.Flow.TableBasedInterpolation_old` | left out: deprecated in TRANSFORM, in `Obsolete` |
+| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Axial` | replaced by the set `:axial` of `PumpMap`, the same data in the form of Suter |
+| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Bingham` | replaced by the set `:bingham` of `PumpMap`, the same data in the form of Suter |
+| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.LOFT` | replaced by the set `:loft` of `PumpMap`, the same data in the form of Suter |
+| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Mixed` | replaced by the set `:mixed` of `PumpMap`, the same data in the form of Suter |
+| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.PartialHomoSet` | replaced by the named tuple of a set of `PumpMap` |
+| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Radial` | replaced by the set `:radial` of `PumpMap`, the same data in the form of Suter |
+| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Semiscale` | replaced by the set `:semiscale` of `PumpMap`, the same data in the form of Suter |
+| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Westinghouse` | replaced by the set `:westinghouse` of `PumpMap`, the same data in the form of Suter |
+| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Axial` | ported as the set `:axial` of `PumpMap` |
+| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Bingham` | ported as the set `:bingham` of `PumpMap` |
+| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.LOFT` | ported as the set `:loft` of `PumpMap` |
+| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Mixed` | ported as the set `:mixed` of `PumpMap` |
+| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.PartialNonDimCurve` | replaced by the named tuple of a set of `PumpMap` |
+| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Radial` | ported as the set `:radial` of `PumpMap` |
+| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Semiscale` | ported as the set `:semiscale` of `PumpMap` |
+| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Westinghouse` | ported as the set `:westinghouse` of `PumpMap` |
+| `Machines.BaseClasses.PumpCharacteristics.Power.Constant` | replaced by a `PowerCurve` with the same power at two flows; it falls with the third power of the speed |
+| `Machines.BaseClasses.PumpCharacteristics.Power.PartialPowerChar` | replaced by `PowerCurve` |
 | `Machines.BaseClasses.PumpCharacteristics.Power.PerformanceCurve` | ported as `PowerCurve` |
 | `Machines.BaseClasses.TurbineCharacteristics.Efficiency.Constant` | left out: only the deprecated turbines use it |
 | `Machines.BaseClasses.TurbineCharacteristics.Efficiency.PartialEfficiencyChar` | left out: only the deprecated turbines use it |
@@ -384,23 +384,23 @@ To be recorded when a license is free:
 | `Machines.BaseClasses.WetSteamEfficiency.eta_Constant` | ported as the number `efficiency` |
 | `Machines.BaseClasses.WetSteamEfficiency.eta_Variable` | ported as an expression for `efficiency` |
 | `Pipes.GenericPipe` | ported as `GenericPipe` |
-| `Pipes.GenericPipe_MultiTransferSurface` | ported as `GenericPipe`, with one heat transfer surface; no dynamic momentum or axial conduction in the fluid |
-| `Pipes.GenericPipe_wWall_wTraceMass` | not yet |
+| `Pipes.GenericPipe_MultiTransferSurface` | ported as `GenericPipe`, with one surface for heat and one for each substance; no dynamic momentum. `Q_gen` and `trace_gen` are of one pipe, in TRANSFORM of all parallel ones |
+| `Pipes.GenericPipe_wWall_wTraceMass` | ported as `GenericPipe(; mass_transfer)` joined to a `Conduction` with `diffusing`, which holds heat and substances and may make both |
 | `Pipes.GenericPipe_withWall` | ported as `PipeWithWall` |
-| `Pipes.GenericPipe_withWallAndInsulation` | not yet |
-| `Pipes.GenericPipe_withWallx2` | not yet |
-| `Pipes.TransportDelayPipe` | not yet |
-| `Pipes.parallelFlow` | not yet |
-| `Pipes.BaseClasses.GenericPipe_Record` | not yet |
-| `Pipes.BaseClasses.GenericPipe_Record_multiSurface` | not yet |
-| `Pipes.BaseClasses.GenericPipe_wTraceMass_Record` | not yet |
-| `Pipes.BaseClasses.GenericPipe_wTraceMass_Record_multiSurface` | not yet |
-| `Pipes.BaseClasses.PartialDistributedVolume` | not yet |
-| `Pipes.BaseClasses.PartialDistributedVolumeold` | not yet |
-| `Pipes.BaseClasses.PartialTwoPortPipe` | not yet |
-| `Pipes.BaseClasses.PipeIcons` | not yet |
-| `Pipes.BaseClasses.PipeWithWallIcons` | not yet |
-| `Pipes.BaseClasses.Summary` | not yet |
+| `Pipes.GenericPipe_withWallAndInsulation` | ported as `PipeWithWall` with a tuple for `material` and `thickness` |
+| `Pipes.GenericPipe_withWallx2` | ported as `PipeWithWall` with a tuple for `material` and `thickness`; sections that differ are a pipe each, and for a contact resistance join `GenericPipe`, `CylinderWall` and `HeatConductance` |
+| `Pipes.TransportDelayPipe` | ported as `PlugFlowPipe`; its friction is a fitting next to it |
+| `Pipes.parallelFlow` | ported as `FlowDivider` |
+| `Pipes.BaseClasses.GenericPipe_Record` | left out: records, pictures and parts that `GenericPipe` has as options |
+| `Pipes.BaseClasses.GenericPipe_Record_multiSurface` | left out: records, pictures and parts that `GenericPipe` has as options |
+| `Pipes.BaseClasses.GenericPipe_wTraceMass_Record` | left out: records, pictures and parts that `GenericPipe` has as options |
+| `Pipes.BaseClasses.GenericPipe_wTraceMass_Record_multiSurface` | left out: records, pictures and parts that `GenericPipe` has as options |
+| `Pipes.BaseClasses.PartialDistributedVolume` | left out: records, pictures and parts that `GenericPipe` has as options |
+| `Pipes.BaseClasses.PartialDistributedVolumeold` | left out: records, pictures and parts that `GenericPipe` has as options |
+| `Pipes.BaseClasses.PartialTwoPortPipe` | left out: records, pictures and parts that `GenericPipe` has as options |
+| `Pipes.BaseClasses.PipeIcons` | left out: records, pictures and parts that `GenericPipe` has as options |
+| `Pipes.BaseClasses.PipeWithWallIcons` | left out: records, pictures and parts that `GenericPipe` has as options |
+| `Pipes.BaseClasses.Summary` | left out: records, pictures and parts that `GenericPipe` has as options |
 | `Pipes_Obsolete.ClosureModels.HeatTransfer.ConstantFlowHeatTransfer` | left out because it is obsolete in TRANSFORM |
 | `Pipes_Obsolete.ClosureModels.HeatTransfer.ConstantNusseltNumber` | left out because it is obsolete in TRANSFORM |
 | `Pipes_Obsolete.ClosureModels.HeatTransfer.IdealFlowHeatTransfer` | left out because it is obsolete in TRANSFORM |
@@ -517,10 +517,10 @@ To be recorded when a license is free:
 | `TraceComponents.TraceDecayAdsorberBed` | not yet |
 | `TraceComponents.TraceDecayAdsorberBed_sparseMatrix` | not yet |
 | `TraceComponents.TraceSeparator` | not yet |
-| `Types.CvTypes` | not yet |
-| `Types.Dynamics` | not yet |
-| `Types.ImpellerScaling` | not yet |
-| `Types.LumpedLocation` | not yet |
+| `Types.CvTypes` | left out: options are values, see ADR 3 |
+| `Types.Dynamics` | left out: options are values, see ADR 3 |
+| `Types.ImpellerScaling` | ported as `resized`, with or without `trimmed` |
+| `Types.LumpedLocation` | left out: options are values, see ADR 3 |
 | `Valves.CheckValve` | ported as `CheckValve`, which takes a small pressure to open |
 | `Valves.StopValve` | replaced by `Valve` with `opening = 0`; open, it is no component |
 | `Valves.ValveCompressible` | ported as `Valve` with `GasFlow`; the critical ratio does not change with the opening; no filter for the opening and no least opening |
@@ -709,14 +709,14 @@ To be recorded when a license is free:
 | `ClosureRelations.MassTransfer.Functions.SinglePhase.InternalFlow.Sh_Laminar_Local_Developed_Circular_SiederTate` | ported as `sherwood_laminar_pipe` |
 | `ClosureRelations.MassTransfer.Functions.SinglePhase.InternalFlow.Sh_Transition_Local_Developed_Circular_Whitaker` | ported as `sherwood_whitaker` |
 | `ClosureRelations.MassTransfer.Functions.SinglePhase.InternalFlow.Sh_Turbulent_Local_Developed_Circular_DittusBoelter` | replaced by `nusselt_dittus_boelter` with the Schmidt number |
-| `ClosureRelations.MassTransfer.Models.AlphasM` | not yet |
-| `ClosureRelations.MassTransfer.Models.Ideal` | not yet |
-| `ClosureRelations.MassTransfer.Models.PartialIdeal` | not yet |
-| `ClosureRelations.MassTransfer.Models.PartialMassTransfer` | not yet |
-| `ClosureRelations.MassTransfer.Models.PartialSinglePhase` | not yet |
-| `ClosureRelations.MassTransfer.Models.PartialTwoPhase` | not yet |
-| `ClosureRelations.MassTransfer.Models.Shs` | not yet |
-| `ClosureRelations.MassTransfer.Models.Shs_SinglePhase_Overall` | not yet |
+| `ClosureRelations.MassTransfer.Models.AlphasM` | ported as `MassTransfer(; alpha)` |
+| `ClosureRelations.MassTransfer.Models.Ideal` | replaced by `MassTransfer(alpha = ...)` with a very large number, such as 1.0e4 m/s |
+| `ClosureRelations.MassTransfer.Models.PartialIdeal` | left out: a law is a value, see ADR 3 |
+| `ClosureRelations.MassTransfer.Models.PartialMassTransfer` | left out: a law is a value, see ADR 3 |
+| `ClosureRelations.MassTransfer.Models.PartialSinglePhase` | left out: a law is a value, see ADR 3 |
+| `ClosureRelations.MassTransfer.Models.PartialTwoPhase` | left out: a law is a value, see ADR 3 |
+| `ClosureRelations.MassTransfer.Models.Shs` | ported as `MassTransfer(; sherwood, diffusion)`; one surface. For a second one give its flow as `trace_gen` |
+| `ClosureRelations.MassTransfer.Models.Shs_SinglePhase_Overall` | ported as `MassTransfer(; sherwood, diffusion)`; one surface. For a second one give its flow as `trace_gen` |
 | `DiscretizedModels.Conduction_1D` | ported as `Conduction` |
 | `DiscretizedModels.Conduction_2D` | ported as `Conduction`, for pipe walls also as `CylinderWall` |
 | `DiscretizedModels.Conduction_3D` | ported as `Conduction` |
@@ -883,7 +883,7 @@ To be recorded when a license is free:
 | `EffectivenessNTU_HX` | ported as `EffectivenessHX` |
 | `GenericDistributed_HX` | ported as `HeatExchanger`; without a second heated surface in the shell |
 | `GenericDistributed_HX_Rwall` | replaced by `HeatExchanger`; its wall always stores heat |
-| `GenericDistributed_HX_withMass` | not yet |
+| `GenericDistributed_HX_withMass` | replaced by two `GenericPipe`s with `mass_transfer` and a `Conduction` with `diffusing` between them |
 | `LMTD_HX_A` | replaced by `log_mean`, or `transfer_units` for the area |
 | `LMTD_HX_Q` | replaced by `EffectivenessHX`, which gives the same heat flow if the heat capacities are constant, apart from the smoothing |
 | `LMTD_HX_UA` | replaced by `log_mean`, or `transfer_units` |
@@ -898,7 +898,7 @@ To be recorded when a license is free:
 | `ClosureRelations.Models.EffectivenessNTU_Relations.PartialEffectivenessNTU` | left out |
 | `ClosureRelations.Models.EffectivenessNTU_Relations.PartialMethod` | left out |
 | `ClosureRelations.Models.EffectivenessNTU_Relations.ShellAndTube` | ported as `effectiveness` and `transfer_units` with `ShellPasses` |
-| `Components.WallAndInsulationHX` | not yet |
+| `Components.WallAndInsulationHX` | ported as `PipeWithWall` with a tuple for `material` and `thickness`; for heat made in the wall join a `GenericPipe` to `Conduction` |
 | `Sizing.Sizing_EffectivenessNTU` | replaced by `transfer_units` |
 | `Sizing.Records.EffectivenessNTU_CalcType.Option1` | left out |
 | `Sizing.Records.EffectivenessNTU_CalcType.Option2` | left out |

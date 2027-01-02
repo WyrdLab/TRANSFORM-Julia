@@ -91,7 +91,7 @@ The price is that a number can be changed after compiling and an expression cann
 
 - `FixedStart(p = ..., T = ...)`: the run starts there.
 - `SteadyStart(p = ..., T = ...)`: the run starts where nothing changes. The values only say where to search, except the concentrations `C` of traces, which start at the given values.
-  Give `solve` the option `initializealg = newton_start()`: the usual search begins with rougher methods, and may stop with a `SingularException`.
+  Give `solve` the option `initializealg = newton_start()`: the usual search begins with rougher methods, and may stop with a `SingularException`. Where nothing flows, give the pressure of each volume, as in `p = fill(2.0e5, n)`: from one number for all the search begins with a small flow, and may not find back to none.
 
 Each value is a number or a vector with one for each volume. Inside, this is the difference between `initial_conditions` (fixed) and `guesses`; a user can override either in the `ODEProblem`.
 
@@ -441,9 +441,54 @@ sol_t = solve(ODEProblem(sys_t, [], (0.0, 60.0)), FBDF(); reltol = 1.0e-6, absto
 
 `check = true` in the inertia stands for a check valve in the line. Next to an inertia use this, and not a one-way valve or a pump with `check`: both would set the flow, and in trials every such run stopped. Without a check the water flows back through the slow pump, and then its power is not that of a real one.
 
+### A pump driven backwards
+
+A curve from the maker ends at zero flow. After a trip the water may turn round and drive the pump, which slows down, stops and runs backwards as a turbine. `PumpMap` knows all of this from a pump of the same kind, for which it takes the nominal point, and if you have them the curves too:
+
+```julia
+V_flow, lift = 0.05, 30.0                                      # m³/s and m at the nominal speed of 150 rad/s
+specific_speed(150.0, V_flow, lift)                            # 25: nearest to the set :radial, which has 35
+map = PumpMap(:radial; V_flow, head = lift, efficiency = 0.8, rho = 996.0)
+@named backwards = Pump(medium = water, head = map, speed = Shaft(150.0))
+
+# with the maker's curve: the head at three flows, and the efficiency there
+map = PumpMap(:radial; V_flow, head = lift, rho = 996.0, curve = HeadCurve([0.0, 0.05, 0.075], [36.0, 30.0, 20.0]), efficiency = [0.5, 0.8, 0.7])
+```
+
+It has the head and the torque, so the pump takes neither `efficiency` nor `power`. Friction in the bearings is a part of its own on the shaft. The other sets are `:mixed`, `:axial`, `:bingham`, `:loft`, `:semiscale` and `:westinghouse`.
+
+To find the speed for a wanted flow or pressure, leave it open and give one equation more:
+
+```julia
+@named regulated = Pump(medium = water, head = map, speed = Input())
+wanted = regulated.port_b.p ~ 6.0e5                            # among the equations of the system around it
+```
+
+`PressurePump(medium = water, dp = 2.0e5)` only holds a pressure and knows nothing of head or power. `Compressor(medium = gas, efficiency = 0.8, p_ratio = 3)` is for gases. `suction_head(medium, p, T)` is the height left before the pump until the water boils in it. `resized(head, 1.1)` gives the curves with an impeller 10 % wider.
+
 ## Many equal pipes
 
 `n_parallel = 100`: the ports carry the flow of all hundred, everything inside is one pipe.
+
+## More that a pipe can do
+
+Steam runs ahead of the water it is mixed with. `slip` says by how much, as a number, an expression, or a function of both densities. The pipe then holds more water than the flow through it would suggest; once nothing changes any more, what leaves at the same flow and heat is the same. `Q_gen` is heat made in the fluid itself, in W, one value or one for each volume.
+
+```julia
+@named riser = GenericPipe(medium = water, geometry = StraightPipe(diameter = 0.05, length = 4.0), n = 4, slip = (rho_l, rho_v) -> cbrt(rho_l / rho_v), Q_gen = 4.0e4, start = FixedStart(p = 7.0e6, h = 1.27e6))
+```
+
+The other options are for special cases: `axial_conduction` for liquid metal at rest, `trace_gen` for a substance that is made or decays, and `mass_transfer` for one that passes through the wall. The last gives the pipe one more port, such as `mole_tritium`, to join to a `Conduction` with `diffusing = (tritium = ...,)`:
+
+```julia
+salt = WithTraces(LinearLiquid(rho_ref = 1900.0, cp = 2400.0, mu = 5.0e-3, lambda = 1.0); tritium = 1.0e-6)
+through_wall = MassTransfer(sherwood = f -> laminar_turbulent(f.Re, 3.66, nusselt_dittus_boelter(f.Re, f.Sc)), diffusion = DIFFUSION[:T2_FLiBe], per_mole = 0.003)
+@named loop_pipe = GenericPipe(medium = salt, geometry = StraightPipe(diameter = 0.02, length = 3.0), n = 5, mass_transfer = (tritium = through_wall,), start = FixedStart(p = 2.0e5, T = 900.0, C = 1.0e-6))
+```
+
+`PipeWithWall` takes a tuple for a wall of several layers, from the inside out: `material = (steel, wool), thickness = (0.003, 0.04)`.
+
+A long pipe in which a change of temperature should arrive late and sharp needs many volumes. `PlugFlowPipe(; medium, V)` needs none: what enters leaves unchanged when its turn comes, also if the flow turns on the way. It has no friction and no heat transfer; put a `Fitting` next to it.
 
 ## Heat in solids
 

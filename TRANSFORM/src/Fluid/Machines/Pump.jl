@@ -24,10 +24,17 @@ end
 flow_size(curve::QuadraticHead) = curve.V_flow
 head_size(curve::QuadraticHead) = curve.head_shutoff
 function pump_head(curve::QuadraticHead, V_flow::PlainReal, speed::PlainReal)
-    square(x) = x * sqrt(x^2 + 1.0e-4) # not flat at 0, where nothing else may resist the flow
-    fall = (curve.head_shutoff - curve.head) / square(1.0)
-    return curve.head_shutoff * speed * abs(speed) - fall * square(V_flow / curve.V_flow)
+    square(x, speed) = x * abs(x) + rounding(x, speed)
+    fall = (curve.head_shutoff - curve.head) / square(1.0, 1.0)
+    return curve.head_shutoff * speed * abs(speed) - fall * square(V_flow / curve.V_flow, speed)
 end
+# What `flow * |flow|` gets so that it is not flat at 0, where nothing else may resist the flow: it bends in a range of a hundredth of the speed, both over their usual size. With
+# a fixed range it was larger than all the head of a pump that turns with a thousandth of its speed
+function rounding(flow, speed)
+    range = 1.0e-4 * (speed^2 + 1.0e-6)
+    return flow * range / (sqrt(flow^2 + range) + abs(flow))
+end
+rounding_at_rest(flow, speed) = rounding(flow, speed) * max(0, 1 - (speed / 0.05)^2)^2 # for curves that are not flat in a pump that runs
 
 """
     HeadCurve(V_flows, heads)
@@ -51,9 +58,6 @@ function pump_head(curve::HeadCurve, V_flow::PlainReal, speed::PlainReal)
     ends, range = abs(heads[1] - heads[end]), maximum(heads) - minimum(heads)
     fall = max(1.0e-30, ends / max(1.0e-30, abs(V_flows[end] * abs(V_flows[end]) - V_flows[1] * abs(V_flows[1]))), range > ends ? range / flow_size(curve)^2 : 0.0)
     bend(x) = plain(x) < 0 ? zero(x) : fall * x^2
-    # Not flat at 0 in a pump at rest, where nothing else may resist the flow; gone from 5 % speed on
-    small = 0.01 * flow_size(curve)
-    rounding = fall * (V_flow * sqrt(V_flow^2 + small^2) - V_flow * abs(V_flow)) * max(0, 1 - (speed / 0.05)^2)^2
     # No division by the speed, except between the ends, where it is not 0. `plain`: a derivative must not choose the branch
     below, above = speed * V_flows[1] - V_flow, V_flow - speed * V_flows[end]
     head = if plain(above) >= 0
@@ -64,7 +68,7 @@ function pump_head(curve::HeadCurve, V_flow::PlainReal, speed::PlainReal)
     else
         speed^2 * along(V_flows, heads, slopes, V_flow / speed)
     end
-    return head - rounding
+    return head - fall * flow_size(curve)^2 * rounding_at_rest(V_flow / flow_size(curve), speed)
 end
 function along(xs, ys, slopes, x)
     i = clamp(searchsortedlast(xs, plain(x)), 1, length(xs) - 1)
@@ -103,13 +107,14 @@ end
 """
     Pump(; name, medium, head, efficiency, speed = 1, check = false, n_parallel = 1, g_n = 9.80665)
     Pump(; name, medium, head, power, ...)
+    Pump(; name, medium, head::PumpMap, ...)
 
 A pump without volume, from `port_a` to `port_b`. It sets the flow at both ends: join them to something that sets the pressure.
 TRANSFORM: `Fluid.Machines.Pump` and `Pump_Controlled` with `controlType = "RPM"`.
 
-- `head`: a [`QuadraticHead`](@ref) or a [`HeadCurve`](@ref), for one pump.
-- `speed`: over the nominal one; a number or an expression in time. Or [`Shaft`](@ref): then the pump has a port `shaft`, a `Flange` of ModelingToolkitStandardLibrary, for a motor and an inertia.
-  It takes the torque `W / w`, which goes to 0 with the speed. The shaft drives one pump, also with `n_parallel`: for a common shaft join several pumps to it. TRANSFORM: `Pump_wShaft`, `Pump_Mechanical`.
+- `head`: a [`QuadraticHead`](@ref) or a [`HeadCurve`](@ref), for one pump. Or a [`PumpMap`](@ref), for a pump that may also be driven backwards; it holds the power too.
+- `speed`: over the nominal one; a number or an expression in time. `Input()`: the speed that one more equation of yours asks for, such as `pump.m_flow ~ 5` or `pump.port_b.p ~ 3.0e5`. Or [`Shaft`](@ref): then the pump has a port `shaft`, a `Flange` of ModelingToolkitStandardLibrary, for a motor and an inertia.
+  It takes the torque `W / w`, which goes to 0 with the speed; of a `PumpMap` that of the map, also at rest. The shaft drives one pump, also with `n_parallel`: for a common shaft join several pumps to it. TRANSFORM: `Pump_wShaft`, `Pump_Mechanical`.
 - `efficiency`, for a pump that pushes forward: the shaft power is the flow times the pressure rise over `rho * efficiency`. Where the flow
   turns back or the pressure falls it is 0, as in a pump at rest; for a running pump it is not right there.
 - `power`: in its place a [`PowerCurve`](@ref), for any flow. All the power heats the fluid. Below a hundredth of the `V_flow` of the parabola or of the largest
@@ -120,7 +125,8 @@ TRANSFORM: `Fluid.Machines.Pump` and `Pump_Controlled` with `controlType = "RPM"
 - `n_parallel`: number of equal pumps. The ports carry the flow of all, `m_flow` and `W` are of one.
 """
 @component function Pump(; name, medium, head, efficiency = nothing, power = nothing, speed = 1, check = false, n_parallel = 1, g_n = 9.80665)
-    (efficiency === nothing) == (power === nothing) && throw(ArgumentError("give a pump either an efficiency or a power curve"))
+    count(!isnothing, (efficiency, power, head isa PumpMap ? head : nothing)) == 1 ||
+        throw(ArgumentError("give a pump either an efficiency or a power curve, and with a PumpMap neither"))
     q = Quantities()
     systems = []
     w_nominal = nothing
@@ -130,7 +136,12 @@ TRANSFORM: `Fluid.Machines.Pump` and `Pump_Controlled` with `controlType = "RPM"
         w_nominal = quantity!(q, :w_nominal, speed.w_nominal)
         speed = D(shaft.phi) / w_nominal
     end
-    speed = quantity!(q, :speed, speed)
+    if speed isa Input
+        speed = only(@variables speed(t) [description = "Speed over the nominal one", guess = 1.0])
+        push!(q.variables, speed)
+    else
+        speed = quantity!(q, :speed, speed)
+    end
     efficiency === nothing || (efficiency = quantity!(q, :efficiency, efficiency))
     @named port_a = FluidPort(; medium)
     @named port_b = FluidPort(; medium)
@@ -163,16 +174,23 @@ TRANSFORM: `Fluid.Machines.Pump` and `Pump_Controlled` with `controlType = "RPM"
     end
     # The torque of a shaft is W / w, without a division by 0 at rest. W is reduced with it, so that the fluid gets what the shaft gives
     turning = w_nominal === nothing ? 1 : speed^2 / (speed^2 + 1.0e-6)
-    if power === nothing
+    small = 0.01 * rho * flow_size(head)
+    per_flow = W / ifelse(abs(m_flow) > small, abs(m_flow), (m_flow^2 / small + small) / 2)
+    if head isa PumpMap
+        dh_a = dh_b = per_flow
+        torque = rho / head.rho * pump_torque(head, V_flow, speed)
+        push!(eqs, W ~ speed * torque)
+        w_nominal === nothing || push!(eqs, only(systems).tau ~ torque / w_nominal)
+        full = nothing
+    elseif power === nothing
         dh_a, dh_b = 0, turning * max(dp, 0) / (rho * efficiency)
         full = max(m_flow, 0) * max(dp, 0) / (rho * efficiency)
     else
         full = rho / power.rho * pump_power(power, V_flow, speed)
-        small = 0.01 * rho * flow_size(head)
-        dh_a = dh_b = W / ifelse(abs(m_flow) > small, abs(m_flow), (m_flow^2 / small + small) / 2)
+        dh_a = dh_b = per_flow
     end
-    push!(eqs, W ~ turning * full)
-    w_nominal === nothing || push!(eqs, only(systems).tau ~ speed / (speed^2 + 1.0e-6) * full / w_nominal)
+    full === nothing || push!(eqs, W ~ turning * full)
+    w_nominal === nothing || full === nothing || push!(eqs, only(systems).tau ~ speed / (speed^2 + 1.0e-6) * full / w_nominal)
     append!(eqs, passes_through(port_a, port_b, medium; dh_a, dh_b))
     return System(eqs, t, [q.variables; vars], [q.parameters; pars]; name, systems = [port_a; port_b; systems])
 end
