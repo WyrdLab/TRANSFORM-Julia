@@ -65,12 +65,12 @@ function leaving(path::PlugPath, k::Real, at_b::Bool, now::AbstractVector)
     points, x = path.points, now[2]
     i = searchsortedlast(points, now; by = first, lt = (u, v) -> plain(u) < plain(v))
     isempty(points) && return now[here]
-    later, moved = now, false
+    later, place, moved = now, x, false
     while i >= 1
         earlier = points[i]
         i -= 1
-        # At rest what stands outside does not matter. The same place, up to the rounding of a solution that is asked for a time it has stored
-        if abs(plain(earlier[2]) - plain(later[2])) <= 1.0e-12 * (1 + abs(plain(x)))
+        # At rest what stands outside does not matter. The solver lets the fluid drift a little there, which is no flow that comes in
+        if abs(plain(earlier[2]) - plain(place)) <= 1.0e-6 + 1.0e-9 * abs(plain(x))
             later = earlier
             continue
         end
@@ -81,7 +81,7 @@ function leaving(path::PlugPath, k::Real, at_b::Bool, now::AbstractVector)
         # One filling away: it entered at the other end. Or it came in here and has turned round on its way
         passed(x + filling) && return between(x + filling, there)
         moved && passed(x) && return between(x, here)
-        later, moved = earlier, true
+        later, place, moved = earlier, earlier[2], true
     end
     # It was in the pipe at the start
     z, start = (at_b ? 1 : 0) - x, points[1]

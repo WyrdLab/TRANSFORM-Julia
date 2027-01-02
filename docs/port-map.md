@@ -898,7 +898,7 @@ To be recorded when a license is free:
 | `ClosureRelations.Models.EffectivenessNTU_Relations.PartialEffectivenessNTU` | left out |
 | `ClosureRelations.Models.EffectivenessNTU_Relations.PartialMethod` | left out |
 | `ClosureRelations.Models.EffectivenessNTU_Relations.ShellAndTube` | ported as `effectiveness` and `transfer_units` with `ShellPasses` |
-| `Components.WallAndInsulationHX` | ported as `PipeWithWall` with a tuple for `material` and `thickness` |
+| `Components.WallAndInsulationHX` | ported as `PipeWithWall` with a tuple for `material` and `thickness`; for heat made in the wall join a `GenericPipe` to `Conduction` |
 | `Sizing.Sizing_EffectivenessNTU` | replaced by `transfer_units` |
 | `Sizing.Records.EffectivenessNTU_CalcType.Option1` | left out |
 | `Sizing.Records.EffectivenessNTU_CalcType.Option2` | left out |
