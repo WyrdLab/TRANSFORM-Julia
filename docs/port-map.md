@@ -2,7 +2,7 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 486 ported, 388 replaced, 132 left out, 281 not yet.
+1287 classes: 486 ported, 389 replaced, 132 left out, 280 not yet.
 
 Materials ported, by the name of their package in `Media`. Solids: all with the same name, except `UO2`, `ZrNb_E125` as `ZrNb`, `Helium` as `HeliumGap`, `Hastelloy_N_Haynes` as `HastelloyN`, `Copper.OFHC_RRR200` as `Copper`, `FiberGlassGeneric` as `FiberGlass`, `Graphite_0` to `Graphite_4` as `Graphite(fluence = ...)`, `Sodium` as `SodiumSolid`, `Lambda_fT_d_7763_cp_fT` as `GenericSolid`; those with constant values as `ConstantSolid`. Fluids: see `Liquid` and the liquids below it in `Liquids/Liquid.jl`, each with the TRANSFORM name in its description; carbon dioxide, helium, hydrogen, nitrogen and R134a as `CoolPropFluid`; `HeXe` as `HeliumXenon`; trace substances as `WithTraces`; water, also `LinearWaterHot` and `Water_ph`, as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
@@ -42,7 +42,7 @@ To be recorded when a license is free:
 | `ClosureRelations.Geometry.Functions.gap_TubeRow` | ported in `baffle_areas` |
 | `ClosureRelations.Geometry.Models.BaffledShell_Sizes` | ported as `BaffledShell` |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.GenericAnnulus` | ported as `FlowChannel(CrossSection(:annulus; ...))` |
-| `ClosureRelations.Geometry.Models.DistributedVolume_1D.GenericDuct` | ported as `FlowChannel(CrossSection(:rectangle; ...))` |
+| `ClosureRelations.Geometry.Models.DistributedVolume_1D.GenericDuct` | ported as `FlowChannel(CrossSection(:duct; ...))` |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.GenericPipe` | ported as `FlowChannel`, with a vector for what changes along the pipe |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.ShellSide_STHX` | ported as `Shell` |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.StandardPipe` | ported as `standard_pipe(size, schedule)` |
@@ -103,7 +103,7 @@ To be recorded when a license is free:
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Alphas_TwoPhase_4Region` | ported as `BoilingTube`, which is the one with five regions |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Alphas_TwoPhase_5Region` | ported as `BoilingTube` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaffledShell_BellDelaware` | ported as `BaffledShell`, for `friction` and `heat_transfer` together |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.FlowAcrossFinnedTubeBundles_BriggsYoung` | replaced by `Nusselt` with `nusselt_briggs_young`, times `fin_efficiency` and the surface with fins over that without, which the model holds and the correlation does not |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.FlowAcrossFinnedTubeBundles_BriggsYoung` | replaced by `Nusselt` with `nusselt_briggs_young`, times `(fin_efficiency(...) * A_fin + A_tube) / A_bare`, the surfaces of the fins, of the tube between them and of a tube without fins, which the model holds and the correlation does not |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.FlowAcrossTubeBundles_Grimison` | replaced by `Nusselt` with `nusselt_grimison` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Ideal` | ported as `IdealHeatTransfer` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Nus` | ported as `Nusselt` |
@@ -299,7 +299,7 @@ To be recorded when a license is free:
 | `FittingsAndResistances.Orifice` | ported as `Fitting` with `FixedLoss` and `orifice_loss` |
 | `FittingsAndResistances.PerforatedPlate` | ported as `Fitting` with `FixedLoss` and `orifice_loss` |
 | `FittingsAndResistances.PipeLoss` | ported as `Fitting` with `PipeLoss` |
-| `FittingsAndResistances.PressureLoss` | replaced by an equation, `a.p - b.p ~ dp0`, or a `PressurePump` with `dp = -dp0`: a loss that does not depend on the flow |
+| `FittingsAndResistances.PressureLoss` | replaced by an equation between two ports, `a.p - b.p ~ dp0`: a loss that does not depend on the flow |
 | `FittingsAndResistances.SharpEdgedAdaptor` | ported as `Fitting` with `SuddenChange` |
 | `FittingsAndResistances.SmoothAdaptor` | ported as `Fitting` with `Cone` |
 | `FittingsAndResistances.SpacerGrid` | ported as `Fitting` with `SpacerGrid` |

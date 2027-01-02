@@ -116,8 +116,8 @@ warmer on one side of its axis or pole than on the other. TRANSFORM: `Discretize
         push!(eqs, D(T[i]) ~ balances[i] / (solid_density(material) * solid_heat_capacity(material, T[i]) * V[i]))
     end
     start_values, given = Any[T => filled3(start.T, sizes)], Any[]
-    # In units of 10 W, see ADR 5
-    balances = Any[as_a_whole.(vec(balances) ./ 10);]
+    thinnest(i) = minimum(d -> (geometry isa Box || d == 1 || geometry isa Cylinder && d == 3 ? 1 : edges[1][end]) * (edges[d][i[d] + 1] - edges[d][i[d]]), 1:3)
+    balances = Any[vec([in_balance(balances[i], solid_conductivity(material, T[i]) * V[i] / thinnest(i)^2) for i in CartesianIndices(V)]);]
 
     concentrations = NamedTuple(
         substance => only(@variables ($(Symbol(:C_, substance))(t))[1:sizes[1], 1:sizes[2], 1:sizes[3]] [description = "Mean concentration in each cell, mol/m³"]) for substance in keys(diffusing)
@@ -142,3 +142,6 @@ filled3(x, sizes) = x isa AbstractArray && length(x) == prod(sizes) ? reshape(x,
 # wall is thin: in a `PlateHX` the rounding error then grew by 1e5 from one volume to the next, and the start failed from 3 volumes on
 as_a_whole(x) = x
 @register_symbolic as_a_whole(x)
+# The heat flow into a cell in units of 10 W, see ADR 5. Through a very thin wall it is a small difference of temperatures times a large conductance in W/K, and its rounding
+# error alone would be above a tolerance of 1e-8: a 0.01 mm wall failed. So the unit grows with the conductance
+in_balance(heat, conductance) = as_a_whole(heat / (10 + 1.0e-3 * conductance))
