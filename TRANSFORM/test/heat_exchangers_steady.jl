@@ -1,5 +1,6 @@
 # The exchanger that stores nothing, and the sizing
 include("setup.jl")
+using TRANSFORM.Media: ForwardDiff
 
 function exchange_steady(hx, media, (m_1, T_a1, T_b1), (m_2, T_a2, T_b2); h_2 = nothing)
     @named a_1 = MassFlowSource(; medium = media[1], m_flow = m_1, T = T_a1)
@@ -110,8 +111,11 @@ end
     for a in (CounterFlow(), ParallelFlow(), ShellPasses(), ShellPasses(3), CrossFlow(), CrossFlow(mixed = :max), CrossFlow(mixed = :min)), NTU in (0.3, 2.0, 4.0)
         @test effectiveness(a, NTU, 0.0) ≈ 1 - exp(-NTU) rtol = 1.0e-5 # a fluid that boils: then the arrangement does not matter
         @test effectiveness(a, NTU, 1.0) ≈ effectiveness(a, NTU, 1 - 1.0e-5) rtol = 1.0e-4
-        for c in (0.0, 0.3, 1.0)
+        for c in (0.0, 0.3, 1 - 5.0e-7, 1.0)
             @test transfer_units(a, effectiveness(a, NTU, c), c) ≈ NTU rtol = 1.0e-8
+            # The slope a solver sees, also for equal rates and for one stream at rest
+            at(x) = effectiveness(a, NTU, x)
+            @test ForwardDiff.derivative(at, c) ≈ (at(c + 1.0e-5) - at(c - 1.0e-5)) / 2.0e-5 rtol = 1.0e-5
         end
     end
     @test [effectiveness(ShellPasses(n), 5.0, c) for (n, c) in ((2, 0.7), (3, 0.7), (2, 1.0))] ≈ [0.831793487, 0.877545118, 0.727389455] rtol = 1.0e-6 # ShellAndTube_ShellPasses in Dymola

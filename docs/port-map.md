@@ -885,7 +885,7 @@ To be recorded when a license is free:
 | `GenericDistributed_HX_Rwall` | replaced by `HeatExchanger`; its wall always stores heat |
 | `GenericDistributed_HX_withMass` | not yet |
 | `LMTD_HX_A` | replaced by `log_mean`, or `transfer_units` for the area |
-| `LMTD_HX_Q` | replaced by `EffectivenessHX`, which gives the same heat flow if the heat capacities are constant |
+| `LMTD_HX_Q` | replaced by `EffectivenessHX`, which gives the same heat flow if the heat capacities are constant, apart from the smoothing |
 | `LMTD_HX_UA` | replaced by `log_mean`, or `transfer_units` |
 | `Simple_HX` | ported as `SimpleHX` |
 | `Simple_HX_A` | ported as `SimpleHX`, with `UA` from the area and both coefficients |
@@ -904,7 +904,7 @@ To be recorded when a license is free:
 | `Sizing.Records.EffectivenessNTU_CalcType.Option2` | left out |
 | `Sizing.Records.EffectivenessNTU_CalcType.PartialCalcType` | left out |
 | `Utilities.Functions.LMTD` | replaced by `log_mean` |
-| `Utilities.Functions.UA` | left out: `1 / sum(R)` in a row, `sum(1 ./ R)` side by side |
+| `Utilities.Functions.UA` | left out: `1 / sum(R)` in a row, `sum(1 ./ R)` side by side, without the zeros |
 | `Utilities.Functions.logMean` | ported as `log_mean`, not smoothed |
 | `Utilities.Functions.logMean_der` | left out: derivatives are automatic |
 

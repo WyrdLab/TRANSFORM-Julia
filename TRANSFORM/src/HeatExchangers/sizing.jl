@@ -42,16 +42,15 @@ The heat an exchanger transfers, over the most that any could between the same i
 or condenses) to 1. `C` is the flow times the heat capacity of a stream. [`transfer_units`](@ref) is the inverse. TRANSFORM: `EffectivenessNTU_Relations`.
 """
 function effectiveness(::CounterFlow, NTU::PlainReal, c::PlainReal)
-    plain(c) > 1 - 1.0e-12 && return NTU / (1 + NTU)
-    part = -expm1(-NTU * (1 - c))
-    return part / (1 - c + c * part)
+    x = NTU * flattened(NTU * (1 - c))
+    return x / (1 + c * x)
 end
 effectiveness(::ParallelFlow, NTU::PlainReal, c::PlainReal) = -expm1(-NTU * (1 + c)) / (1 + c)
 function effectiveness(a::ShellPasses, NTU::PlainReal, c::PlainReal)
     one = one_shell(NTU / a.n, c)
-    plain(c) > 1 - 1.0e-6 && return a.n * one / (1 + (a.n - 1) * one)
-    p, q = (1 - one * c)^a.n, (1 - one)^a.n
-    return (p - q) / (p - c * q)
+    # The formula of the book, divided by 1 - c, which is 0 for equal rates
+    x = one * sum((1 - one * c)^k * (1 - one)^(a.n - 1 - k) for k in 0:(a.n - 1))
+    return x / (x + (1 - one)^a.n)
 end
 function one_shell(NTU, c)
     S = sqrt(1 + c^2)
@@ -59,12 +58,12 @@ function one_shell(NTU, c)
     return 2part / ((1 + c) * part + S * (2 - part))
 end
 function effectiveness(a::CrossFlow, NTU::PlainReal, c::PlainReal)
-    c = max(c, 1.0e-30) # the formulas divide by it
-    a.mixed === :max && return -expm1(c * expm1(-NTU)) / c
-    a.mixed === :min && return -expm1(expm1(-c * NTU) / c)
-    NTU = max(NTU, 1.0e-30) # the slope of NTU^0.22 at 0 is infinite
-    return -expm1(NTU^0.22 * expm1(-c * NTU^0.78) / c)
+    a.mixed === :max && return (part = -expm1(-NTU); part * flattened(c * part))
+    a.mixed === :min && return -expm1(-NTU * flattened(c * NTU))
+    return -expm1(-NTU * flattened(c * max(NTU, 1.0e-30)^0.78)) # the slope of NTU^0.78 at 0 is infinite
 end
+# (1 - exp(-x)) / x, with its value and slope at x = 0, where a formula divides by 1 - c or by c
+flattened(x) = abs(plain(x)) < 1.0e-4 ? 1 - x / 2 + x^2 / 6 - x^3 / 24 : -expm1(-x) / x
 
 # Several shells when one stream has turned around: both now pass the shells in the same order. Each shell takes its part of what is left of the difference between the streams.
 struct ShellsInStep <: AbstractArrangement

@@ -52,10 +52,13 @@ state. It sets the flow at all four ports: join them to something that sets the 
         p, p_out = ifelse(forward, a.p, b.p), ifelse(forward, b.p, a.p)
         h = ifelse(forward, instream(a.h_outflow), instream(b.h_outflow))
         cp = given[i] === nothing ? fluid_state(medium, p, h).cp : given[i]
-        # Enthalpy per kelvin between the inlets: Q_flow / m_flow, without a division by a flow of 0
-        share = epsilon * cp * ifelse(C[i] <= C[3 - i], 1, C[3 - i] / max(C[i], 1.0e-30))
-        # At the end where nothing leaves: what would leave there. With the heat of the real inlet it could be colder than both fluids
-        dh(port) = share * (T_in[3 - i] - fluid_state(medium, port.p, instream(port.h_outflow)).T)
+        # Q_flow / m_flow, without a division by a flow of 0. At the end where nothing leaves it is for fluid that would come back there, at the same effectiveness: with the heat
+        # of the real inlet it could be colder than both fluids
+        part = epsilon * ifelse(C[i] <= C[3 - i], 1, C[3 - i] / max(C[i], 1.0e-30))
+        function dh(port)
+            arriving = fluid_state(medium, port.p, instream(port.h_outflow))
+            return part * (given[i] === nothing ? arriving.cp : given[i]) * (T_in[3 - i] - arriving.T)
+        end
         append!(
             eqs, [
                 a.m_flow ~ m_flow[i], a.p - b.p ~ R[i] * m_flow[i],

@@ -23,8 +23,8 @@ TRANSFORM: `HeatExchangers.Simple_HX`, and `Simple_HX_A` with `UA = A / (1 / alp
 - `start_1`, `start_2`: a [`FixedStart`](@ref) or a [`SteadyStart`](@ref) for each fluid.
 - `n`: mixed volumes transfer less heat than the formulas for exchangers give. The more there are, the closer it comes.
 
-`Q_flow` is the heat from fluid 1 to fluid 2. The fluids are two [`GenericPipe`](@ref)s, `side_1` and `side_2`, so `side_1.T[n]` is the temperature in its last volume, with which a liquid
-leaves. A fluid that boils cools a little more on the last half volume, where its pressure falls.
+`Q_flow` is the heat from fluid 1 to fluid 2. The fluids are two [`GenericPipe`](@ref)s, `side_1` and `side_2`, so `side_1.T[n]` is the temperature in its last volume, almost that
+at which a liquid leaves. A fluid that boils cools more on the last half volume, where its pressure falls.
 Either may boil or condense, also with this given `UA`.
 """
 @component function SimpleHX(; name, medium_1, medium_2, UA, V_1, V_2, start_1, start_2, R_1 = 1.0e3, R_2 = 1.0e3, n = 10, counter_flow = true)

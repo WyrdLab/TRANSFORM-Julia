@@ -38,6 +38,6 @@ Errors found in TRANSFORM (commit `ebe12139`) while porting, each shown with an 
 
 **Several shells with one stream turned around.** TRANSFORM keeps the relation of the design direction and warns. Here both streams then pass the shells in the same order. For two shells, equal rates and `NTU = 5` the effectiveness is 0.49 and not 0.73.
 
-**Where nothing leaves an exchanger.** A port also says with which enthalpy the fluid would leave there. `EffectivenessNTU_HX` adds the heat of the real flow to it. Water that arrives with 370 K and would come back from a tank with 300 K then has -134 kJ/kg there, which is no state of water. Here it is calculated as if the flow came back.
+**Where nothing leaves an exchanger.** A port also says with which enthalpy the fluid would leave there. `EffectivenessNTU_HX` adds the heat of the real flow to it. Water that arrives with 370 K and would come back from a tank with 300 K then has -134 kJ/kg there, which is no state of water. Here it is that of fluid which would come back from the tank and be cooled with the same effectiveness.
 
 **Pressure along a `SimpleHX`.** `Simple_HX` has an equal resistance after each volume, here it lies between the middles of the volumes, as in every pipe. The whole loss is the same. With two volumes the last one has a quarter of the loss ahead of it here and half in TRANSFORM, which changes its boiling point. `R_2` is 1,000 Pa/(kg/s) here unless you give it, as `R_1`; 2,000 there.
