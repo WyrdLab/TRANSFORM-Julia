@@ -206,6 +206,15 @@ end
     @test sol[sys.pipe.pipe.T[3]][1] ≈ final(sol, sys.pipe.pipe.T[3]) atol = 1.0e-4
 end
 
+@testset "the inlet of a slow flow" begin
+    oil = LinearLiquid(rho_ref = 1000.0, cp = 1000.0, mu = 0.01, lambda = 0.1) # Pr = 100
+    law = Nusselt(f -> nusselt_laminar_pipe(f.Re, f.Pr, f.x / f.diameter))
+    m_flow = 25 * 0.01 * π * 0.02 / 4 # Re = 25
+    @named m = PipeBetween(; medium = oil, m_flow, T_wall = 350.0, n = 10, heat_transfer = law, start = FixedStart(p = 2.0e5, T = 300.0), geometry = StraightPipe(diameter = 0.02, length = 1.0))
+    sys, sol = simulate(m, 1.0)
+    @test final(sol, sys.pipe.alpha[1]) ≈ nusselt_laminar_pipe(25, 100, 0.05 / 0.02) * 0.1 / 0.02 rtol = 1.0e-6
+end
+
 @testset "a pipe at rest and flow that turns" begin
     # Heat transfer that depends on the distance from the inlet: with a jump at zero flow the pipe at rest never got on
     liquid = LinearLiquid(rho_ref = 1000.0, cp = 4000.0, beta_T = 2.0e-4, kappa_T = 5.0e-10)

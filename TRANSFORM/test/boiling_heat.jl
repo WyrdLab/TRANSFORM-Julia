@@ -303,6 +303,8 @@ end
     for (x, alpha) in ((0.7, 105274), (0.8, 107972))
         @test coefficient(p, mixture(s, x), G, 0.008, s.T + 1.2; critical_flux = 1.0) ≈ alpha rtol = 0.01
     end
+    # Twice the critical flux at half a kelvin above boiling: steam lies on the wall all the same
+    @test coefficient(p, mixture(s, 0.9), 4000.0, 0.008, s.T + 0.5; critical_flux = 1.0) ≈ groeneveld_delorme_film(Water(), s, p, 0.008, 4000.0, 0.9, s.T + 0.5) rtol = 1.0e-6
     @test groeneveld_critical_flux(7.0e6, 2000, 0.1) ≈ 4.02e6 # as printed in the table
     # No jump where the wall gets warmer than boiling, in a fast and cold flow
     @test coefficient(p, mixture(s, -0.2), 8000.0, 0.008, s.T + 1.0e-6; critical_flux = 0.25) ≈ coefficient(p, mixture(s, -0.2), 8000.0, 0.008, s.T; critical_flux = 0.25) rtol = 1.0e-3

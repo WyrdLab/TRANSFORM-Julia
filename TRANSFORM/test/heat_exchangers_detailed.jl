@@ -119,3 +119,11 @@ end
     @test Q ≈ 0.3 * (h_1[end] - enthalpy(water, 1.0e6, 440.0)) rtol = 1.0e-4
     @test Q ≈ 5.0 * (enthalpy(water, 1.5e7, 570.0) - h_2[end]) rtol = 1.0e-3
 end
+
+@testset "no heat transfer in the shell, started steady" begin
+    side(alpha, geometry, T) = (; medium = like_dymola, geometry, heat_transfer = ConstantCoefficient(alpha), start = SteadyStart(; p = 2.0e5, T))
+    tube = (; side(3000.0, StraightPipe(diameter = 0.02, length = 3.0), 350.0)..., material = steel, thickness = 0.003)
+    hx = HeatExchanger(; name = :hx, n = 2, tube, shell = side(0.0, Shell(area = 0.002, hydraulic_diameter = 0.05, length = 3.0), 300.0))
+    sys, sol = simulate(exchange_detailed(hx, (like_dymola, like_dymola), (0.5, 350.0), (0.5, 300.0)), 10.0)
+    @test final(sol, sys.hx.tube.pipe.T[2]) ≈ 350 rtol = 1.0e-6
+end
