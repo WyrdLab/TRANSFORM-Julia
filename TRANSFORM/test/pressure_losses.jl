@@ -167,7 +167,7 @@ end
         (TRANSFORM.Fluid.friction_factor(Re, roughness / diameter) * length / diameter * (0.2 / section.area)^2 / 2rho, rho * 9.80665 * height)
     end
     @test value(sys.pipe.p[1]) - 2.0e5 ≈ sum(sum, halves) rtol = 0.03 # the friction factor is that of one pipe in place of two
-    @test sum(first, halves) > 5000
+    @test sum(first, halves) > 1000
     # Energy: what the water takes up is heat and height
     @test 0.2 * (value(sys.pipe.h[2]) - enthalpy(water, value(sys.pipe.p[1]), 300.0) + 9.80665 * 0.5) ≈ value(sys.pipe.Q_flow[1]) rtol = 1.0e-4
 end

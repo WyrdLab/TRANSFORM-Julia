@@ -113,14 +113,14 @@ function TRANSFORM.Fluid.pipe_geometry(::TwoDiameters, n; name)
     return System(Equation[], t, [], [diameter, area, perimeter, dlength, dheight, roughness]; name)
 end
 @testset "two diameters, flow $m_flow" for m_flow in (1.0e-3, -1.0e-3)
-    # Laminar, with the mean of both diameters (15 mm) and areas (2 cm²): 32 mu L v / D²
+    # Laminar: 32 mu L v / D² of each metre
     thin = LinearLiquid(rho_ref = 1000.0)
     @named a = MassFlowSource(; medium = thin, m_flow, T = 293.15)
     @named b = MassFlowSource(; medium = thin, m_flow = -m_flow, T = 293.15)
     @named pipe = GenericPipe(; medium = thin, geometry = TwoDiameters(), n = 2, pressure_at_b = true, start = FixedStart(p = 1.0e5, T = 293.15))
     @named m = System([connect(a.port, pipe.port_a), connect(pipe.port_b, b.port)], t, [], []; systems = [a, b, pipe])
     sys, sol = simulate(m, 1.0)
-    @test final(sol, sys.pipe.p[1]) - final(sol, sys.pipe.p[2]) ≈ 32 * 1.0e-3 * 2.0 * (m_flow / 1000 / 2.0e-4) / 0.015^2 rtol = 1.0e-3
+    @test final(sol, sys.pipe.p[1]) - final(sol, sys.pipe.p[2]) ≈ 32 * 1.0e-3 * m_flow / 1000 * (1 / (1.0e-4 * 0.01^2) + 1 / (3.0e-4 * 0.02^2)) rtol = 1.0e-3
 end
 
 @testset "the fluid that enters comes from the right side" begin

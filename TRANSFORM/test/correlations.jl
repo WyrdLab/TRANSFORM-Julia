@@ -178,7 +178,7 @@ end
         for at in (0.5, 1.0, 3.0), i in 1:n
             value(v) = sol(at; idxs = v)
             f = fluid_state(sodium, value(sys.pipe.p[i]), value(sys.pipe.h[i]))
-            fluid = (; Re = value(sys.pipe.Re[i]), Pr = f.mu * f.cp / f.lambda, p = value(sys.pipe.p[i]), f.mu, x = (at < 1.57 ? i - 0.5 : n - i + 0.5) / n, m_flow = 0.3 * abs(cos(at)), ends = value(sys.pipe.p[1]) / value(sys.pipe.p[n]))
+            fluid = (; Re = value(sys.pipe.Re[i]), Pr = f.mu * f.cp / f.lambda, p = value(sys.pipe.p[i]), f.mu, x = (at < 1.57 ? i - 0.5 : n - i + 0.5) / n, m_flow = abs(value(sys.pipe.m_flow[i]) + value(sys.pipe.m_flow[i + 1])) / 2, ends = value(sys.pipe.p[1]) / value(sys.pipe.p[n]))
             @test fluid.Re > 3000 # far from rest, where Re in the correlation is not that of the flow
             @test value(sys.pipe.alpha[i]) ≈ expected(fluid) * f.lambda rtol = 1.0e-6
         end
