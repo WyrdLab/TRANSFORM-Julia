@@ -110,3 +110,80 @@ end
         @test sol[x][end] ≈ 0.5 * 2 + 2 * 2^2 / 8 rtol = 1.0e-5
     end
 end
+
+@testset "switches that hang on each other find their values together" begin
+    @variables x(t) = 0.0
+    run(eqs, parts, span, solver = FBDF(); options...) = (
+        @named m = System(eqs, t; systems = parts);
+        sys = mtkcompile(m);
+        sol = solve(ODEProblem(sys, [], span), solver; reltol = 1.0e-8, abstol = 1.0e-8, options...);
+        @test sol.retcode == ReturnCode.Success;
+        (sol, sys)
+    )
+    for solver in (FBDF(), QNDF())
+        # The signal leaves a threshold where it was before, and the last moment of a run
+        @named a = Hysteresis(; signal = max(0, t - 1), low = -1, high = 0)
+        @test run([D(x) ~ a.y], [a], (0.0, 5.0), solver; tstops = [1])[1][x][end] ≈ 4 rtol = 1.0e-7
+        @named a = Hysteresis(; signal = ifelse(t < 1, 0, 2), low = 0.5, high = 1)
+        @named b = Hysteresis(; signal = a.y, low = 0.2, high = 0.8)
+        sol, sys = run([D(x) ~ b.y], [b, a], (0.0, 1.0), solver; tstops = [1])
+        @test sol[sys.b.y][end] == 1
+        # A late start, and a step given by hand
+        @named a = Hysteresis(; signal = t - 1.0e8 - 1, low = -1, high = 0)
+        @test run([D(x) ~ a.y], [a], (1.0e8, 1.0e8 + 5), solver)[1][x][end] ≈ 4 rtol = 1.0e-7
+        @named a = Hysteresis(; signal = min(t, 1), low = 0, high = 1)
+        @test length(run([D(x) ~ a.y], [a], (0.0, 5.0), solver; adaptive = false, dt = 0.4, tstops = [1.0])[1].t) < 30
+    end
+    # In no order of the parts the latch sees the difference between two switches that change together
+    @named a = Hysteresis(; signal = t^2 - 2, low = -0.5, high = 0)
+    @named b = Hysteresis(; signal = a.y, low = 0.2, high = 0.8)
+    @named latch = Hysteresis(; signal = a.y - b.y, low = -Inf, high = 0.5)
+    for parts in ([a, b, latch], [a, latch, b], [latch, b, a])
+        @test run([D(x) ~ latch.y], parts, (0.0, 5.0); dt = 2)[1][x][end] == 0
+    end
+    # What is held or reset at the moment when a switch changes is the value after it
+    @named a = Hysteresis(; signal = t, low = 0.5, high = 1)
+    @named track = TrackHold(; signal = a.y, trigger = t - 1)
+    @named hold = SwitchHold(; at_rise = a.y, at_fall = -1, trigger = t - 1)
+    @named reset = Controller(; setpoint = 0, measurement = 0, Ti = 2, reset_when = t - 1, reset_to = a.y)
+    for parts in ([a, track, hold, reset], [track, hold, reset, a])
+        sol, sys = run([D(x) ~ track.y], parts, (0.0, 5.0))
+        @test sol(4.0; idxs = [sys.a.y, sys.track.y, sys.hold.y, sys.reset.y]) ≈ ones(4)
+        @test sol[sys.track.y][[1, end]] ≈ [0, 1] && sol[x][end] ≈ 4
+    end
+    # A switch moves nothing of the others, and a signal that rests exactly on a threshold is no event
+    @variables w(t) = 1.0
+    moving = D(w) ~ -w
+    @named other = Hysteresis(; signal = t, low = 1, high = 2)
+    @named track = TrackHold(; signal = t, trigger = t - 1)
+    @named hold = SwitchHold(; at_rise = t, at_fall = -1, trigger = t - 1)
+    @named reset = Controller(; setpoint = 1, measurement = 0, Ti = 1, reset_when = t - 1, reset_to = 1)
+    sol, sys = run([D(x) ~ w, moving], [other, track, hold, reset], (0.0, 5.0))
+    @test sol[[sys.track.y, sys.hold.y, sys.reset.y]][end] ≈ [1, 1, 5]
+    @named track = TrackHold(; signal = 1, trigger = 1)
+    @named reset = Controller(; setpoint = 1, measurement = 0, Ti = 1, reset_when = track.y - 1, reset_to = 1)
+    sol, sys = run([D(x) ~ reset.y, moving], [track, reset], (0.0, 5.0))
+    @test sol[x][end] ≈ 17.5 && length(sol.t) < 300
+    # Times stay exact late in a run
+    @named late = Hysteresis(; signal = 2, low = 0, high = 1, min_off = 5)
+    @named watch = Stopwatch(; signal = -1)
+    sol, sys = run([D(x) ~ late.y, moving], [late, watch], (1.0e7, 1.0e7 + 10))
+    @test sol[x][end] ≈ 5 rtol = 1.0e-7
+    @test sol[sys.watch.y][end] == 10
+    # Two resets together, one to what the other has become
+    @named first = Controller(; setpoint = 0, measurement = 0, Ti = 1, reset_when = t - 1, reset_to = 7)
+    @named second = Controller(; setpoint = 0, measurement = 0, Ti = 1, reset_when = t - 1, reset_to = first.y)
+    for parts in ([first, second], [second, first])
+        sol, sys = run([D(x) ~ second.y], parts, (0.0, 2.0))
+        @test sol[sys.second.y][end] ≈ 7
+    end
+    # Two switches that hang on each other: one helps the other, or they never agree, and the run stops
+    for (feedback, retcode) in ((0.5, ReturnCode.Success), (-1, ReturnCode.InitialFailure))
+        @named a = Hysteresis(; signal = Input(), low = 0.4, high = 0.6)
+        @named b = Hysteresis(; signal = a.y, low = 0.4, high = 0.6)
+        @named m = System([D(x) ~ b.y, a.signal ~ t + feedback * b.y], t, [x], []; systems = [a, b])
+        sol = solve(ODEProblem(mtkcompile(m), [], (0.0, 2.0)), FBDF(); reltol = 1.0e-8, abstol = 1.0e-8)
+        @test sol.retcode == retcode
+        feedback > 0 && @test sol[x][end] ≈ 1.4
+    end
+end

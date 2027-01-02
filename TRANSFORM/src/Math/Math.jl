@@ -65,6 +65,7 @@ end
 ramp(x, width) = x <= 0 ? zero(x) : x < width ? x^2 / 2width : x - width / 2
 @register_symbolic ramp(x, width)
 @register_derivative ramp(x, width) 1 clamp(x / width, 0, 1)
+@register_derivative ramp(x, width) 2 -clamp(x / width, 0, 1)^2 / 2
 
 "    one_way(x, width)\n\n0 for `x < 0`, `x` for `x > width`, and a smooth cubic between."
 one_way(x, width) = x <= 0 ? zero(x) : x < width ? x^2 * (2width - x) / width^2 : x

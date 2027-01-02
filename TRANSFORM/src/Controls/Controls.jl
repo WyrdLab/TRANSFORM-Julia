@@ -6,7 +6,8 @@ using ModelingToolkit: t_nounits as t, D_nounits as D, SymbolicContinuousCallbac
 using Symbolics: @register_symbolic, @register_derivative, Num
 using ForwardDiff: ForwardDiff
 using ModelingToolkit: SciMLBase
-using ModelingToolkit.ModelingToolkitBase.DiffEqBase: BrownFullBasicInit
+using ModelingToolkit.ModelingToolkitBase.DiffEqBase: BrownFullBasicInit, initialize_dae!
+using Base.ScopedValues: ScopedValue, with
 using ..Utilities
 using ..Media: PlainReal, plain
 using ..Fluid: AbstractPumpHead, pump_head
@@ -14,32 +15,77 @@ using ..Fluid: AbstractPumpHead, pump_head
 export Controller, Hysteresis, TrackHold, SwitchHold, Stopwatch, pump_speed, valve_opening
 
 """
-    switching(memory; rises, rises_if, falls, falls_if, others = (;), read = (;), rise, fall)
+    Switching(memory; rises, rises_if, falls, falls_if, others = (;), read = (;), rise, fall)
 
-Events that change `memory` from 0 to 1 and back. It becomes 1 when the condition `rises_if` holds and 0 when `falls_if` does; the expressions `rises` and `falls` pass 0 upwards there, by which
-the solver finds the time. `rise(now)` and `fall(now)` return new values for `others`, more memories or states, from all values just after that time.
-At the start of a run a memory has the value of its initial condition, an expression that is calculated together with the start of everything else.
+A `memory`, a discrete parameter, that goes from 0 to 1 and back. It becomes 1 when the condition `rises_if` holds and 0 when `falls_if` does; the expressions `rises` and `falls` pass 0 upwards
+there, by which the solver finds the time. `rise(now)` and `fall(now)` return new values for `others`, more such parameters, from all values at that time. With `jumps` they are states of the model.
 
-The events set the memory and nothing else. An equation as an affect would not do: ModelingToolkit then solves all equations that hold the memory again, also for the states of other
-components, and made the integral of a controller jump when it was switched on. Just after the crossing, because after an event just before a jump at a time in `tstops` the step left is too
-small for the solver. The solver misses a crossing where the event of another component ends its step: a check after each step finds it. The tiny step afterwards lets what hangs on this
-memory switch at the same time, whatever the order of the components.
+Use its `is_on` in the equations and give the memory an initial condition, an expression. Between events `is_on` is the memory: a model where a heater warms its own thermostat would otherwise find
+no consistent state at the threshold. At an event, [`settle!`](@ref) opens all switches of the model: `is_on` then follows from the signals. So switches that hang on each other find their new values
+together, whatever their order, and close with them. Where they form a loop and never agree, the run stops with `InitialFailure`; where both off and on fit at the start of a run, either may come out. A signal in such a loop must not jump at a given time: the solver
+stops there with `Unstable`; use a short ramp. An event of your own that changes a signal is seen at the end of the next step: put a time into `tstops` right after it.
 """
-function switching(memory; rises, rises_if = rises > 0, falls = -rises, falls_if = !rises_if, others = (;), read = (;), rise = now -> (;), fall = now -> (;))
-    due = ifelse(memory > 0, falls_if, rises_if)
-    change = ImperativeAffect(; modified = (; others..., memory), observed = (; read..., due = ifelse(due, 1, 0), t)) do modified, observed, ctx, integrator
+struct Switching
+    is_on
+    events::Vector
+end
+function Switching(memory; rises, rises_if = rises > 0, falls = -rises, falls_if = !rises_if, others = (;), read = (;), rise = now -> (;), fall = now -> (;), jumps = false)
+    # 0 off, 1 on; 2 and 3 are the same, but open; 4 goes on, and its jump is not done yet
+    is_on = ifelse(memory > 1.5, ifelse(memory > 3.5, true, ifelse(memory > 2.5, !falls_if, rises_if)), memory > 0.5)
+    due = ifelse(memory > 0.5, falls_if, rises_if)
+    change = ImperativeAffect(; modified = (; others..., memory), observed = (; read..., is_on = one_if(is_on), t)) do modified, observed, ctx, integrator
         now = merge(modified, observed)
-        SciMLBase.set_proposed_dt!(integrator, max(1.0e-9, 1.0e4 * eps(now.t)))
-        now.due > 0 || return modified # it only touched 0
-        return now.memory > 0 ? merge(modified, fall(now), (; memory = 0.0)) : merge(modified, rise(now), (; memory = 1.0))
+        (; phase, changed, jumping) = SETTLING[]
+        if phase == :idle
+            settle!(integrator)
+        elseif phase == :open
+            return (; memory = now.memory + 2)
+        elseif phase == :decide && jumps || phase == :close && !jumps
+            now.is_on == now.memory - 2 && return (; memory = now.is_on)
+            changed[] = true
+            jumps && now.is_on > 0 && (jumping[] += 1; return (; memory = 4.0))
+            return merge(now.is_on > 0 ? rise(now) : fall(now), (; memory = now.is_on))
+        elseif now.memory == 4
+            return phase == :jump ? rise(now) : phase == :close ? (; memory = 1.0) : (;)
+        end
+        return (;)
     end
-    reinitializealg = BrownFullBasicInit() # keeps the states
-    return [
-        SymbolicContinuousCallback([ifelse(memory > 0, falls, rises) ~ 0], change; affect_neg = nothing, rootfind = SciMLBase.RightRootFind, reinitializealg),
-        SymbolicDiscreteCallback(due, change; reinitializealg),
+    # Never 0, so that the solver also sees a signal leave the threshold where it stayed
+    distance = ifelse(memory > 0.5, falls, rises)
+    events = [
+        SymbolicContinuousCallback([ifelse(due, max(distance, 1.0e-100), min(distance, -1.0e-100)) ~ 0], change; affect_neg = nothing, rootfind = SciMLBase.RightRootFind, reinitializealg = KEEP_STATES),
+        # After each step: a jump, or a crossing where the event of another component ends the step
+        SymbolicDiscreteCallback(due, change; reinitializealg = KEEP_STATES),
     ]
+    return Switching(is_on, events)
 end
 one_if(condition) = ifelse(condition, 1.0, 0.0)
+
+const SETTLING = ScopedValue((; phase = :idle, changed = Ref(false), jumping = Ref(0)))
+# The unusual tolerance marks the events of this file among those of a model
+const KEEP_STATES = BrownFullBasicInit(; abstol = 1.0000001e-10)
+function settle!(integrator)
+    events = filter(event -> event.initializealg === KEEP_STATES, collect(integrator.opts.callback.discrete_callbacks))
+    changed, jumping = Ref(true), Ref(0)
+    function run!(phase)
+        with(() -> foreach(event -> event.affect!(integrator), events), SETTLING => (; phase, changed, jumping))
+        return initialize_dae!(integrator, KEEP_STATES) # the algebraic unknowns
+    end
+    for _ in 1:100
+        if !changed[]
+            foreach(event -> SciMLBase.save_discretes!(integrator, event), events)
+            return
+        end
+        changed[], jumping[] = false, 0
+        run!(:open)
+        run!(:decide)
+        foreach(_ -> run!(:jump), 1:jumping[]) # as often as there are: one may jump to what another has jumped to
+        run!(:close)
+    end
+    throw(ErrorException("the switches of this model find no state at t = $(integrator.t): each change causes another"))
+end
+# A state that stays 0. Added to an output that hangs on discrete parameters alone: ModelingToolkit can then show it, also where it hangs on the events of several components
+still() = only(@variables still(t) [irreducible = true])
 
 """
     Controller(; name, setpoint = Input(), measurement = Input(), k = 1, Ti = nothing, Td = nothing, options...)
@@ -51,14 +97,14 @@ Without `Ti` or `Td` it has no such part. Join it with equations: `pid.measureme
 - `k`: below 0 where a larger output lowers the measurement, as for a cooler.
 - `y_min`, `y_max`: one alone does not set the other.
 - `setpoint_weight = 1`, `setpoint_weight_D = 0`: how much a jump of the set point counts in `P` and `D`.
-- `Nd = 10`: the slope is smoothed over `Td / Nd`. At the start it is 0, whatever the plant does.
+- `Nd = 10`: the slope is smoothed over `Td / Nd`, at least a microsecond. At the start it is 0, whatever the plant does.
 - `Ni = 0.9`: at a limit the integral follows the limit, over `Ni * Ti`, and does not run away.
 - `I_start = 0`; or `y_start`, the output at the start, from which the integral follows; or `y_start = :steady`, where the integral stands still: for a plant with a steady start.
 - `on`: where this is 0 the output is 0 and the integral waits, or follows a limit that the output without `on` would pass; above 0 the controller works. See [`Hysteresis`](@ref).
 - `reset_when`, `reset_to = 0`: when the expression `reset_when` rises above 0, the integral jumps so that `k * (P + I + D)` is `reset_to`.
 
-TRANSFORM: `LimPID` and, with other settings, all controllers in `Controls`. Its factors `k_s` and `k_m` go into `setpoint` and `measurement`. Its `y_min` is `-y_max` unless given, it resets to
-`k * I_start` unless told otherwise, and it can start from a given state of the derivative.
+TRANSFORM: `LimPID` and, with other settings, all controllers in `Controls`. Its factors `k_s` and `k_m` go into `setpoint` and `measurement`. Its `y_min` is `-y_max` unless given, its `reset_to` is
+`I_start` unless given, and it can start from a given state of the derivative.
 """
 @component function Controller(;
         name, setpoint = Input(), measurement = Input(), k = 1, Ti = nothing, Td = nothing, bias = 0, feedforward = 0, y_min = -Inf, y_max = Inf,
@@ -68,7 +114,7 @@ TRANSFORM: `LimPID` and, with other settings, all controllers in `Controls`. Its
     quantity(name, value) = quantity!(q, name, value)
     setpoint, measurement, k = quantity(:setpoint, setpoint), quantity(:measurement, measurement), quantity(:k, k)
     bias, feedforward, weight = quantity(:bias, bias), quantity(:feedforward, feedforward), quantity(:setpoint_weight, setpoint_weight)
-    y_min, y_max = (isequal(abs(limit), Inf) ? limit : quantity(name, limit) for (name, limit) in ((:y_min, y_min), (:y_max, y_max)))
+    y_min, y_max = (limit isa Real && isequal(abs(limit), Inf) ? limit : quantity(name, limit) for (name, limit) in ((:y_min, y_min), (:y_max, y_max)))
     vars = @variables begin
         y(t), [description = "Output"]
         y_unlimited(t), [description = "Output without the limits"]
@@ -79,14 +125,15 @@ TRANSFORM: `LimPID` and, with other settings, all controllers in `Controls`. Its
         target = ifelse(on > 0, setpoint, measurement) # no error for the integral while it waits
     end
     P, I, slope = weight * target - measurement, 0, 0
-    eqs, initialization_eqs, initial_conditions, events, discretes = Equation[], Equation[], [], [], []
+    eqs, initialization_eqs, initial_conditions, events, memory = Equation[], Equation[], [], [], []
     if Td !== nothing
         Td, Nd, weight_D = quantity(:Td, Td), quantity(:Nd, Nd), quantity(:setpoint_weight_D, setpoint_weight_D)
         @variables smoothed(t) [description = "What the slope is taken of, smoothed"]
         input = weight_D * target - measurement
-        slope = Nd * (input - smoothed)
+        smoothing = max(Td / Nd, 1.0e-6) # so that Td may be 0
+        slope = Td * (input - smoothed) / smoothing
         push!(vars, smoothed)
-        push!(eqs, D(smoothed) ~ slope / max(Td, 1.0e-6)) # Td may be 0
+        push!(eqs, D(smoothed) ~ (input - smoothed) / smoothing)
         push!(initialization_eqs, smoothed ~ input)
     end
     if Ti !== nothing
@@ -104,17 +151,18 @@ TRANSFORM: `LimPID` and, with other settings, all controllers in `Controls`. Its
         end
         if reset_when !== nothing
             reset_when, reset_to = quantity(:reset_when, reset_when), quantity(:reset_to, reset_to)
-            above = only(@discretes reset_above(t))
-            push!(discretes, above)
-            push!(initial_conditions, above => one_if(reset_when > 0))
-            append!(events, switching(above; rises = reset_when, others = (; integral), read = (; to = reset_to / k - P - slope), rise = now -> (; integral = now.to)))
+            @discretes reset_above(t)
+            push!(memory, reset_above)
+            push!(initial_conditions, reset_above => one_if(reset_when > 0))
+            reset = Switching(reset_above; rises = reset_when, others = (; integral), read = (; to = reset_to / k - P - slope), rise = now -> (; integral = now.to), jumps = true)
+            append!(events, reset.events)
         end
     elseif y_start !== nothing || reset_when !== nothing
         throw(ArgumentError("y_start and reset_when set the integral part: give Ti"))
     end
     limited = y_limited(y_unlimited, y_min, y_max)
     append!(eqs, [y_unlimited ~ k * (P + I + slope) + bias + feedforward, y ~ (on === nothing ? limited : ifelse(on > 0, limited, 0))])
-    return System([q.equations; eqs], t, [q.variables; vars], [q.parameters; discretes]; name, initialization_eqs, initial_conditions, by_kind(events)...)
+    return System([q.equations; eqs], t, [q.variables; vars], [q.parameters; memory]; name, initialization_eqs, initial_conditions, by_kind(events)...)
 end
 by_kind(events) = (; continuous_events = SymbolicContinuousCallback[e for e in events if e isa SymbolicContinuousCallback], discrete_events = SymbolicDiscreteCallback[e for e in events if e isa SymbolicDiscreteCallback])
 # Without a limit there is nothing to compare
@@ -136,21 +184,23 @@ TRANSFORM: in `LimPID_Hysteresis`, `LimPID_HysteresisTimer` and `TankLevelContro
     goes_off = low != -Inf
     goes_off && (low = quantity!(q, :low, low))
     min_off = quantity!(q, :min_off, min_off)
-    discretes = @discretes begin
+    memory = @discretes begin
         above(t), [description = "1 from above high until below low"]
         rested(t), [description = "1 if it was off for long enough"]
         ready_at(t), [description = "Time at which it may go on, s"]
     end
+    zero = still()
     @variables y(t) [description = "1 on, 0 off"]
-    initial_conditions = [above => one_if(start ? (goes_off ? signal >= low : true) : signal > high), rested => one_if(min_off <= 0), ready_at => t + min_off]
-    events = [
-        switching(
-            above; rises = signal - high, falls = goes_off ? low - signal : -1, falls_if = goes_off ? signal < low : false,
-            others = (; rested, ready_at), read = (; min_off), fall = now -> (; rested = Float64(now.min_off <= 0), ready_at = now.t + now.min_off)
-        )
-        switching(rested; rises = t - ready_at, rises_if = t >= ready_at, falls = -1, falls_if = false, others = (; above, ready_at)) # the same as above, or `sol[y]` fails
-    ]
-    return System([q.equations; y ~ above * rested], t, [q.variables; y], [q.parameters; discretes]; name, initial_conditions, by_kind(events)...)
+    initial_conditions = [zero => 0, above => one_if(start ? (goes_off ? signal >= low : true) : signal > high), rested => one_if(min_off <= 0), ready_at => t + min_off]
+    high_enough = Switching(
+        above; rises = signal - high, falls = goes_off ? low - signal : -1, falls_if = goes_off ? signal < low : false,
+        others = (; rested, ready_at), read = (; min_off), fall = now -> (; rested = Float64(now.min_off <= 0), ready_at = now.t + now.min_off)
+    )
+    rest_over = Switching(rested; rises = t - ready_at, rises_if = t >= ready_at, falls = -1, falls_if = false)
+    return System(
+        [q.equations; D(zero) ~ 0; y ~ one_if(high_enough.is_on & rest_over.is_on) + zero], t, [q.variables; zero; y], [q.parameters; memory];
+        name, initial_conditions, by_kind([high_enough.events; rest_over.events])...
+    )
 end
 
 """
@@ -162,12 +212,14 @@ TRANSFORM's `Blocks.Logical.LatchHold` the one before.
 @component function TrackHold(; name, signal = Input(), trigger = Input())
     q = Quantities()
     signal, trigger = quantity!(q, :signal, signal), quantity!(q, :trigger, trigger)
-    discretes = @discretes above(t) kept(t)
+    memory = @discretes above(t) kept(t)
+    zero = still()
     @variables y(t)
-    events = switching(above; rises = trigger, others = (; kept), read = (; signal), rise = now -> (; kept = now.signal))
+    triggered = Switching(above; rises = trigger, others = (; kept), read = (; signal), rise = now -> (; kept = now.signal))
+    was_on = (above > 2.5) | ((above > 0.5) & (above < 1.5)) # else the value is not kept yet
     return System(
-        [q.equations; y ~ ifelse(above > 0, kept, signal)], t, [q.variables; y], [q.parameters; discretes];
-        name, initial_conditions = [above => one_if(trigger > 0), kept => signal], by_kind(events)...
+        [q.equations; D(zero) ~ 0; y ~ ifelse(was_on, ifelse(triggered.is_on, kept, signal), signal) + zero], t, [q.variables; zero; y], [q.parameters; memory];
+        name, initial_conditions = [zero => 0, above => one_if(trigger > 0), kept => signal], by_kind(triggered.events)...
     )
 end
 
@@ -180,12 +232,17 @@ jump, in TRANSFORM's `Blocks.Logical.SwitchHold` the one before.
 @component function SwitchHold(; name, at_rise = Input(), at_fall = Input(), trigger = Input())
     q = Quantities()
     at_rise, at_fall, trigger = quantity!(q, :at_rise, at_rise), quantity!(q, :at_fall, at_fall), quantity!(q, :trigger, trigger)
-    discretes = @discretes above(t) kept(t)
+    memory = @discretes above(t) kept(t)
+    zero = still()
     @variables y(t)
     value = ifelse(trigger > 0, at_rise, at_fall)
     keep(now) = (; kept = now.value)
-    events = switching(above; rises = trigger, others = (; kept), read = (; value), rise = keep, fall = keep)
-    return System([q.equations; y ~ kept], t, [q.variables; y], [q.parameters; discretes]; name, initial_conditions = [above => one_if(trigger > 0), kept => value], by_kind(events)...)
+    triggered = Switching(above; rises = trigger, others = (; kept), read = (; value), rise = keep, fall = keep)
+    changed = ifelse(abs(one_if(triggered.is_on) - (above - 2)) > 0.5, value, kept)
+    return System(
+        [q.equations; D(zero) ~ 0; y ~ ifelse(above > 1.5, changed, kept) + zero], t, [q.variables; zero; y], [q.parameters; memory];
+        name, initial_conditions = [zero => 0, above => one_if(trigger > 0), kept => value], by_kind(triggered.events)...
+    )
 end
 
 """
@@ -197,10 +254,14 @@ TRANSFORM: `Blocks.OffTimer`; for `OffTimer_DerivativeInformed` the signal is an
 @component function Stopwatch(; name, signal = Input())
     q = Quantities()
     signal = quantity!(q, :signal, signal)
-    discretes = @discretes above(t) from(t)
+    memory = @discretes above(t) from(t)
+    zero = still()
     @variables y(t)
-    events = switching(above; rises = signal, others = (; from), fall = now -> (; from = now.t))
-    return System([q.equations; y ~ t - from], t, [q.variables; y], [q.parameters; discretes]; name, initial_conditions = [above => one_if(signal > 0), from => t], by_kind(events)...)
+    runs = Switching(above; rises = signal, others = (; from), fall = now -> (; from = now.t))
+    return System(
+        [q.equations; D(zero) ~ 0; y ~ ifelse(above > 2.5, ifelse(runs.is_on, t - from, 0), t - from) + zero], t, [q.variables; zero; y], [q.parameters; memory];
+        name, initial_conditions = [zero => 0, above => one_if(signal > 0), from => t], by_kind(runs.events)...
+    )
 end
 
 """
