@@ -110,3 +110,49 @@ function saturation_state(::Water, p::PlainReal)
 end
 highest_boiling_pressure(::Water) = P_BOIL_MAX
 saturation_pressure(::Water, T::PlainReal) = plain(T) > 647.096 ? oftype(float(T), P_CRITICAL) : saturation_pressure(T)
+
+function isentropic_enthalpy(m::Water, p::PlainReal, h::PlainReal, p_out::PlainReal)
+    p, h, p_out = promote(float(p), float(h), float(p_out))
+    outside = oftype(h, NaN)
+    T, P = fluid_state(m, p, h).T, plain(p_out)
+    (isfinite(plain(T)) && 0 < P <= 100.0e6) || return outside
+    line = P_TRIPLE <= plain(p) <= P_BOIL_MAX ? boiling_line(p) : nothing
+    s = if line !== nothing && plain(line.h_l) <= plain(h) <= plain(line.h_v)
+        line.s_l + (h - line.h_l) / (line.h_v - line.h_l) * (line.s_v - line.s_l)
+    elseif plain(T) <= 623.15 + T_ROUNDING && plain(h) < 1.68e6 && P_TRIPLE <= plain(p)
+        region1_entropy(p, T)
+    else
+        region2_entropy(p, T)
+    end
+    steam(T) = region2_pT(p_out, isentropic_temperature(region2_entropy, region2_pT, p_out, s, plain(T))).h
+    liquid(T) = region1_pT(p_out, isentropic_temperature(region1_entropy, region1_pT, p_out, s, plain(T))).h
+    above(s_limit) = plain(s) >= plain(s_limit) * (1 - 1.0e-9) # both within the rounding of T
+    below(s_limit) = plain(s) <= plain(s_limit) * (1 + 1.0e-9)
+    P < P_TRIPLE && return above(region2_entropy(p_out, oftype(p_out, 273.15))) ? steam(273.15) : outside
+    if P > P_BOIL_MAX
+        T_steam = boundary23_temperature(p_out)
+        above(region2_entropy(p_out, T_steam)) && return steam(T_steam)
+        return below(region1_entropy(p_out, oftype(p_out, 623.15))) ? liquid(623.15) : outside
+    end
+    line = boiling_line(p_out)
+    plain(s) >= plain(line.s_v) && return steam(line.T)
+    plain(s) <= plain(line.s_l) && return liquid(line.T)
+    return line.h_l + (s - line.s_l) / (line.s_v - line.s_l) * (line.h_v - line.h_l)
+end
+# Between its ends, where the equations for liquid and steam do not meet exactly, a mixture is taken as a straight line
+function boiling_line(p)
+    T = region4_T(p)
+    return (; T, h_l = region1_pT(p, T).h, h_v = region2_pT(p, T).h, s_l = region1_entropy(p, T), s_v = region2_entropy(p, T))
+end
+# Newton steps in log(T), of which the entropy is almost a straight line. The last one carries the derivatives
+function isentropic_temperature(entropy, state, p, s, T)
+    step(p, s, T) = T * exp((s - entropy(p, T)) / state(p, T).cp)
+    for _ in 1:50
+        T_next = clamp(step(plain(p), plain(s), T), T / 1.5, 1.5T)
+        done = abs(T_next - T) < 1.0e-9T
+        T = T_next
+        done && break
+    end
+    T = step(p, s, T)
+    return 273.15 - 1.0e-5 <= plain(T) <= 1073.15 + 1.0e-6 ? T : oftype(T, NaN)
+end

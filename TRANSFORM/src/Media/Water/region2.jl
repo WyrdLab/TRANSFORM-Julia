@@ -193,6 +193,13 @@ function region2_pT(p, T)
     return (; v, h, cp, v_p, v_T)
 end
 
+"Specific entropy of region 2: (h - g) / T"
+function region2_entropy(p, T)
+    P, tau = p / 1.0e6, 540.0 / T
+    g = log(P) + sum(n * tau^j for (n, j) in REGION2_IDEAL) + sum(n * P^i * (tau - 0.5)^j for (n, i, j) in REGION2_RESIDUAL)
+    return region2_pT(p, T).h / T - R_WATER * g
+end
+
 "Temperature from pressure and enthalpy. Newton steps follow the backward equation, for the reason given at `region1_T_ph`."
 function region2_T_ph(p, h)
     P = p / 1.0e6

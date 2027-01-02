@@ -387,7 +387,7 @@ A `CoreChannel` joins three things that exist on their own too: `GenericPipe` fo
 - An absorber in the coolant, such as boron, does not change the reactivity yet, and a heated duct wall is not there.
 - To give the power yourself, set `Q_fission` in `kinetics`. `shares` is its shape along the rods.
 
-A whole plant loop, with a pump, a steam generator, and a tank whose pressure is held:
+A whole plant, with a pump, a steam generator, a tank whose pressure is held, and the turbine of the next section with its generator at the grid:
 
 ```julia
 @named main_pump = Pump(medium = water, head = QuadraticHead(V_flow = 0.8, head = 10.0), efficiency = 0.8)
@@ -398,21 +398,30 @@ A whole plant loop, with a pump, a steam generator, and a tank whose pressure is
 @named surge_tank = MixingVolume(medium = water, V = 5.0, n = 3, start = FixedStart(p = 1.55e7, T = 565.0))
 @named surge = Valve(medium = water, flow = LinearFlow(1.0e4))
 @named pressurizer = PressureBoundary(medium = water, p = 1.55e7, T = 575.0)
-@named feedwater = MassFlowSource(medium = water, m_flow = 80.0, T = 500.0)
-@named steam_line = PressureBoundary(medium = water, p = 6.0e6 - 3.0e5 * max(0, min(1, (t - 1000) / 10)), h = 2.7e6)   # the turbine opens its valves at 1000 s
+@named feedwater = MassFlowSource(medium = water, m_flow = 57.0, T = 500.0)
+@named steam_header = MixingVolume(medium = water, V = 20.0, start = FixedStart(p = 6.0e6, h = 2.75e6))
+@named steam_turbine = Turbine(
+    medium = water, flow = Stodola(stodola_area(m_flow = 57.0, p_in = 6.0e6, p_out = 7.0e3, rho = 31.0)), efficiency = 0.85, moisture = 1,
+    admission = 0.95 + 0.05 * max(0, min(1, (t - 1000) / 10)), shaft = Shaft(2π * 50)   # it opens its last nozzles at 1000 s
+)
+@named condenser_inlet = PressureBoundary(medium = water, p = 7.0e3, h = 2.0e6)
+@named machine = Generator(efficiency = 0.98)
+@named grid = Grid(f = 50)
 @named plant = System(
     [
         connect(main_pump.port_b, core.port_a), connect(core.port_b, generator.port_a1), connect(generator.port_b1, surge_tank.port_1), connect(surge_tank.port_2, main_pump.port_a),
         connect(pressurizer.port, surge.port_a), connect(surge.port_b, surge_tank.port_3),
-        connect(feedwater.port, generator.port_a2), connect(generator.port_b2, steam_line.port),
-    ], t, [], []; systems = [core, main_pump, generator, surge_tank, surge, pressurizer, feedwater, steam_line]
+        connect(feedwater.port, generator.port_a2), connect(generator.port_b2, steam_header.port_1),
+        connect(steam_header.port_2, steam_turbine.port_a), connect(steam_turbine.port_b, condenser_inlet.port),
+        connect(steam_turbine.shaft, machine.shaft), connect(machine.port, grid.port),
+    ], t, [], []; systems = [core, main_pump, generator, surge_tank, surge, pressurizer, feedwater, steam_header, steam_turbine, condenser_inlet, machine, grid]
 )
 sys_p = mtkcompile(plant)
 sol_p = solve(ODEProblem(sys_p, [], (0.0, 3000.0)), FBDF(); reltol = 1.0e-7, abstol = 1.0e-7, tstops = [1000.0], dtmax = 50.0)
-sol_p([990.0, 3000.0], idxs = sys_p.core.kinetics.Q_total)   # W
+sol_p([990.0, 3000.0], idxs = [sys_p.core.kinetics.Q_total, sys_p.grid.port.W])   # W
 ```
 
-Nothing tells the core to make more power. At the lower pressure the water in the generator boils at 3 K less, the loop cools, colder water adds reactivity, and the power rises by 7 % until the temperatures of the core balance again.
+Nothing tells the core to make more power. When the turbine takes more steam, the pressure in the steam generator falls by 1.6 bar and its water boils at a lower temperature. So the loop cools, colder water adds reactivity, and the power of the core rises by 4 % until its temperatures balance again. The steam gets drier, and the grid gets 7 % more.
 
 - **A reactor at rest gives the solver nothing to see**, so it can step over a short push. Name its times in `tstops` and limit the steps with `dtmax`, as above, whenever `rho` changes for a while.
 - For a steady start use `SteadyStart` for coolant and fuel. It was found in all of 225 trials with liquid water, with the flow in either direction. Where the water boils use `FixedStart`.
@@ -420,9 +429,27 @@ Nothing tells the core to make more power. At the lower pressure the water in th
 - A core that is shut down for long needs a source of neutrons, `Q_external`, and a small `abstol`: its fission power can fall below a part in 10⁹.
 - `fission_products = iodine_and_xenon(V = ..., Sigma_f = ...)` adds the xenon, and `history` starts precursors and decay heat from the power of the days before.
 
+## Turbines and generators
+
+```julia
+design = (m_flow = 50.0, p_in = 6.0e6, p_out = 1.5e6, rho = density(water, 6.0e6, enthalpy(water, 6.0e6, 700.0)))
+@named wheel = Turbine(medium = water, flow = Stodola(stodola_area(; design...)), efficiency = 0.85)      # its power is wheel.W
+@named governed = Turbine(
+    medium = water, flow = Stodola(stodola_area(; design...)), efficiency = 0.85, moisture = 1,  # 1 % of water in the steam takes 1 % off the efficiency
+    admission = min(1, 0.5 + t / 100), shaft = Shaft(2π * 50), delay = [0.3 => 0.3, 0.7 => 7.0]     # the part behind a reheater follows later
+)
+@named train = MultiStageTurbine(medium = water, p = [6.0e6, 1.5e6, 1.0e5], m_flow = [50.0, 42.0], T = 700.0, efficiency = 0.85, V_tap = 0.5)
+@named gas_wheel = Turbine(medium = IdealGas(), flow = Stodola(0.01), efficiency = 0.9)
+```
+
+- A turbine has no volume and sets the flow at both ends. Put a `MixingVolume` or a boundary on each side.
+- `MultiStageTurbine` has a port `tap_1`, `tap_2` and so on between its stages for steam that is taken out. It sizes each stage for the state in which the steam gets there by design. In TRANSFORM you give these temperatures, and wrong ones shift all pressures.
+- With `shaft = Shaft(w_nominal)` the turbine gives its full power from that speed on, and below it a torque that rises to about twice the nominal one at rest. Join the `shaft` to a `Generator`, and with an `Inertia(J = ...)` if the speed is free.
+- The electrical side has ports with a frequency and a power: `Generator`, `Grid`, `PowerSource` (a load if negative), `Battery`. A `Grid` holds the speed, unless it has a `droop`. A generator and loads without a grid run at the speed that their powers leave them, so something must govern the turbine: without it the speed rises or falls as long as the powers differ.
+
 ## Solvers and tolerance
 
-Start with `FBDF()` and `reltol = abstol = 1e-6`. Dymola's usual 1e-4 is not enough here: one pipe with a wall was 1.3 K off at 1e-3 and 0.03 K at 1e-4, and took longer than at 1e-6, where it was 0.0002 K off. `Rodas5P()` is more exact for the same tolerance in small models.
+Start with `FBDF()` and `reltol = abstol = 1e-6`. Dymola's usual 1e-4 is not enough here: one pipe with a wall was 1.3 K off at 1e-3 and 0.03 K at 1e-4, and took longer than at 1e-6, where it was 0.0002 K off. `Rodas5P()` is more exact for the same tolerance in small models. Where steam becomes wet on its way, as in a turbine with taps, its properties have a kink, and `FBDF()` can stop at 1e-8: take 1e-6, or `QNDF()`.
 
 **Where a flow stops or turns next to a one-way part**, the run may end with "dt was forced below floating point epsilon". Then let the solver calculate its slopes anew in every step:
 

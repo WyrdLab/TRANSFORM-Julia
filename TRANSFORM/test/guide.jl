@@ -39,11 +39,13 @@ s, r = simulate(boiling, 300.0)
 @test final(r, s.boiler.Q_flow_tube) ≈ 0.3 * (final(r, s.boiler.tube.pipe.h[end]) - enthalpy(water, 1.0e6, 440.0)) rtol = 1.0e-3
 @test final(r, s.boiler.tube.pipe.h[end]) > 1.0e6 # it boils from 0.763e6
 @test area / (π * 0.015) ≈ 108 rtol = 0.01
-# The plant: the steam generator takes the power of the core and the pump, before and after
+# The plant: the steam generator takes the power of the core and the pump, and opening the turbine raises it
 @test SciMLBase.successful_retcode(sol_p)
 power(time) = sol_p(time; idxs = sys_p.core.kinetics.Q_total)
 @test sol_p(990.0; idxs = sys_p.generator.Q_flow) ≈ power(990.0) + sol_p(990.0; idxs = sys_p.main_pump.W) rtol = 1.0e-3
-@test power(3000.0) / power(990.0) ≈ 1.07 atol = 0.01
+@test power(3000.0) / power(990.0) ≈ 1.043 atol = 0.005
+@test sol_p(990.0; idxs = sys_p.grid.port.W) ≈ 36.64e6 rtol = 0.005
+@test sol_p(3000.0; idxs = sys_p.grid.port.W) / sol_p(990.0; idxs = sys_p.grid.port.W) ≈ 1.067 atol = 0.005
 @test abs(sol_p(3000.0; idxs = sys_p.core.kinetics.rho_total)) < 1.0e-5
 # A thicker wall with a cooler outside gives the water less heat
 @test final(sol_thicker, sys.pipe.pipe.T[n]) < final(sol, sys.pipe.pipe.T[n])

@@ -12,10 +12,11 @@ include("HeatAndMassTransfer/HeatAndMassTransfer.jl")
 include("Fluid/Fluid.jl")
 include("HeatExchangers/HeatExchangers.jl")
 include("Nuclear/Nuclear.jl")
+include("Electrical/Electrical.jl")
 
 using .Math: Math
 using .Utilities: Utilities, FixedStart, SteadyStart
-@reexport using .Media, .HeatAndMassTransfer, .Fluid, .HeatExchangers, .Nuclear
+@reexport using .Media, .HeatAndMassTransfer, .Fluid, .HeatExchangers, .Nuclear, .Electrical
 export FixedStart, SteadyStart
 
 end

@@ -1,6 +1,8 @@
 # Findings about TRANSFORM
 
-Errors found in TRANSFORM (commit `ebe12139`) while porting, each shown with an outside source: **none so far.**
+Errors found in TRANSFORM (commit `ebe12139`) while porting, each shown with an outside source: **one.**
+
+**A turbine that is turned backward creates energy.** With a mechanical efficiency below 1 the shaft gets that part of what the fluid gives up. Turned backward, the shaft drives the fluid, and TRANSFORM multiplies by the same number (`PartialTurbine`, `SteamTurbineBase`): the fluid then gains more than the shaft gives. In its test `Turbines_StartFromRest`, 2 kg/s of helium and an efficiency of 0.96, the rotor that turns backward gives 2.341 MW at the start and the helium gains 2.438 MW. Against conservation of energy: 0.098 MW come from nothing. Here the fluid gets 0.96 of what the shaft gives. Turning forward nothing changes.
 
 ## Chosen differently here, not an error there
 

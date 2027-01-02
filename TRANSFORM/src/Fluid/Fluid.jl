@@ -27,6 +27,7 @@ include("FittingsAndResistances/losses.jl")
 include("FittingsAndResistances/Fitting.jl")
 include("Sensors/FluidSensor.jl")
 include("Machines/Pump.jl")
+include("Machines/Turbine.jl")
 include("Pipes/GenericPipe.jl")
 include("Pipes/PipeWithWall.jl")
 
