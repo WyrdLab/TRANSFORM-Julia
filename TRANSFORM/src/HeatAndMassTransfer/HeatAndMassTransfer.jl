@@ -14,5 +14,7 @@ include("Volumes/HeatCapacitor.jl")
 include("Correlations/internal_flow.jl")
 include("Correlations/two_phase.jl")
 include("DiscretizedModels/CylinderWall.jl")
+include("DiscretizedModels/solids.jl")
+include("DiscretizedModels/Conduction.jl")
 
 end

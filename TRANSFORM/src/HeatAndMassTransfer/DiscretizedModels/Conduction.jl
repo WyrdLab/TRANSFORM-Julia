@@ -1,0 +1,118 @@
+export Conduction
+
+"""
+    Conduction(; name, material, geometry, n = 1, ports = (:a1, :b1), start, q = 0, diffusing = (;), C_start = 0, source = 0, n_parallel = 1)
+
+Heat conduction in a solid in one, two or three directions.
+
+- `geometry`: a [`Box`](@ref), [`Cylinder`](@ref) or [`Sphere`](@ref). Its sizes are numbers that need a new compilation.
+- `n`: cells along each direction, as in `n = 5` or `(5, 1, 10)`. In place of a number a vector of edges for cells of unequal size, as in `n = ([0, 1, 3, 10], 1, 4)`.
+- `ports`: where heat can pass. `:a1` and `:b1` are the two ends of direction 1 and so on; `:cells` lets heat into every cell. They are heat ports `port_a1`, ..., with an element for
+  each cell there, the lower direction first. Other faces are adiabatic. A full circle is closed, and an axis or a pole has no port.
+- `start`: a [`FixedStart`](@ref) or [`SteadyStart`](@ref); its `T` is a number or an array of the size `n`.
+- `q`: heat source in W/m³. A number, an expression in time, an array of the size `n`, or a function of the temperature of a cell, as in `q = T -> j^2 * resistivity(T)`.
+- `diffusing`: substances in the solid and their diffusion coefficients in m²/s, numbers or functions of the temperature, as in `diffusing = (tritium = DIFFUSION[:T_SS316],)`. Each has
+  the same faces as the heat, as ports `tritium_a1`, ..., see [`MolePort`](@ref), a start concentration `C_start` and a `source` in mol/(m³·s), as `q` but not a function. For several substances
+  these may be named tuples. They do not decay, and do not change the material.
+- `n_parallel`: the flows at the ports are those of this many solids together.
+
+`T[i, j, k]` is the mean temperature of a cell. A steady wall with a uniform heat source is exact for any number of cells, if its conductivity is constant; TRANSFORM has this as
+`ParabolicFlux`. One cell is a lumped wall. TRANSFORM: `DiscretizedModels.Conduction_1D` to `3D`, `HMTransfer_1D` to `3D`, `Volumes.SimpleWall`.
+"""
+@component function Conduction(; name, material, geometry, n = 1, ports = (:a1, :b1), start, q = 0, diffusing = (;), C_start = 0, source = 0, n_parallel = 1)
+    edges = cell_edges.(limits(geometry), three(n))
+    sizes = length.(edges) .- 1
+    V = volumes(geometry, edges)
+    inputs = Quantities()
+    n_parallel = quantity!(inputs, :n_parallel, n_parallel)
+    given(name, value) = value isa Union{AbstractArray, Function} ? value : quantity!(inputs, name, value)
+    start.T === nothing && throw(ArgumentError("a solid starts from its temperature T"))
+    known = (:cells, :a1, :b1, :a2, :b2, :a3, :b3)
+    issubset(ports, known) || throw(ArgumentError("ports are $known"))
+
+    closed(d) = d == 2 && !(geometry isa Box) && limits(geometry)[2][2] > 2π * (1 - 1.0e-9)
+    for d in 1:3, (side, x) in zip((:a, :b), limits(geometry)[d])
+        port = Symbol(side, d)
+        port in ports && (closed(d) || area_along(geometry, d)(x) < 1.0e-12) && throw(ArgumentError("nothing passes at $port: a closed circle, an axis or a pole"))
+    end
+    matrices = [line_matrix(area_along(geometry, d), edges[d]; closed = closed(d), open_a = Symbol(:a, d) in ports, open_b = Symbol(:b, d) in ports) for d in 1:3]
+    factor(d, i) = line_factor(geometry, d, (edges[k][i[k]:(i[k] + 1)] for k in 1:3)...)
+
+    # The same for heat and for each substance. `value`: temperature or concentration; `coefficient(i)`: conductivity or diffusion coefficient in a cell
+    parts, vars, eqs = System[], [], Equation[]
+    function spread!(Port, prefix, level, rate, coefficient, potential, flow)
+        net = zeros(Num, sizes)
+        faces(d) = CartesianIndices(ntuple(k -> k == d ? 1 : sizes[k], 3)) # the cells at the first face
+        cell(i, d, m) = CartesianIndex(ntuple(k -> k == d ? m : i[k], 3))
+        for d in 1:3
+            all(iszero, matrices[d]) && continue
+            m = sizes[d] + 1
+            # Conductivity times fall of temperature across each face
+            drop = only(@variables ($(Symbol(rate, :_drop_, d))(t))[1:m, 1:length(faces(d))])
+            through = only(@variables ($(Symbol(rate, :_, d))(t))[1:m, 1:length(faces(d))] [description = "Flow through each face along this direction, one solid"])
+            append!(vars, [drop, through])
+            a, b = map((:a, :b)) do side
+                Symbol(side, d) in ports || return nothing
+                push!(parts, Port(; name = Symbol(prefix, side, d), n = length(faces(d))))
+                return parts[end]
+            end
+            for (l, i) in enumerate(faces(d))
+                outer(p, edge) = p === nothing ? nothing : (getproperty(p, potential)[l], edge)
+                side(k) = k == 0 ? (closed(d) ? cell(i, d, m - 1) : a) : k == m ? (closed(d) ? cell(i, d, 1) : b) : cell(i, d, k)
+                u(s) = s isa CartesianIndex ? level[s] : getproperty(s, potential)[l]
+                for k in 1:m
+                    left, right = side(k - 1), side(k)
+                    if left === nothing || right === nothing
+                        push!(eqs, drop[k, l] ~ 0)
+                    else
+                        push!(eqs, drop[k, l] ~ (coefficient(left, right, l) + coefficient(right, left, l)) / 2 * (u(left) - u(right)))
+                    end
+                    row = matrices[d][k, :]
+                    push!(eqs, through[k, l] ~ factor(d, i) * sum(row[j] * drop[j, l] for j in 1:m if row[j] != 0; init = 0))
+                end
+                a === nothing || push!(eqs, getproperty(a, flow)[l] ~ n_parallel * through[1, l])
+                b === nothing || push!(eqs, getproperty(b, flow)[l] ~ -n_parallel * through[m, l])
+                for k in 1:(m - 1)
+                    net[cell(i, d, k)] += through[k, l] - through[k + 1, l]
+                end
+            end
+        end
+        if :cells in ports
+            push!(parts, Port(; name = Symbol(prefix, :cells), n = length(net)))
+            for (l, i) in enumerate(CartesianIndices(net))
+                push!(eqs, getproperty(parts[end], potential)[l] ~ level[i])
+                net[i] += getproperty(parts[end], flow)[l] / n_parallel
+            end
+        end
+        return net
+    end
+
+    @variables (T(t))[1:sizes[1], 1:sizes[2], 1:sizes[3]] [description = "Mean temperature of each cell"]
+    pushfirst!(vars, T)
+    lambda(side, other, l) = solid_conductivity(material, side isa CartesianIndex ? T[side] : side.T[l])
+    net = spread!(HeatPort, :port_, T, :Q_flow, lambda, :T, :Q_flow)
+    q = given(:q, q)
+    balances = [net[i] + V[i] * (q isa Function ? q(T[i]) : q isa AbstractArray ? filled3(q, sizes)[i] : q) for i in CartesianIndices(V)]
+    for i in CartesianIndices(V)
+        push!(eqs, D(T[i]) ~ balances[i] / (solid_density(material) * solid_heat_capacity(material, T[i]) * V[i]))
+    end
+    start_values = Any[T => filled3(start.T, sizes)]
+    # In units of 10 W, see ADR 5
+    balances = Any[vec(balances) ./ 10;]
+
+    for substance in keys(diffusing)
+        mine(x) = x isa NamedTuple ? x[substance] : x
+        coefficient = diffusing[substance]
+        C = only(@variables ($(Symbol(:C_, substance))(t))[1:sizes[1], 1:sizes[2], 1:sizes[3]] [description = "Mean concentration in each cell, mol/m³"])
+        push!(vars, C)
+        # At a face the coefficient of the cell: the temperature there is known only where heat passes too
+        spreading(side, other, l) = (i = side isa CartesianIndex ? side : other; coefficient isa Function ? coefficient(T[i]) : coefficient)
+        net = spread!(MolePort, Symbol(substance, :_), C, Symbol(:n_flow_, substance), spreading, :C, :n_flow)
+        made = given(Symbol(:source_, substance), mine(source))
+        append!(eqs, [D(C[i]) ~ net[i] / V[i] + (made isa AbstractArray ? filled3(made, sizes)[i] : made) for i in CartesianIndices(V)])
+        push!(start_values, C => filled3(mine(C_start), sizes))
+    end
+    return System([inputs.equations; eqs], t, [inputs.variables; vars], inputs.parameters; name, systems = parts, starting(start, start_values, balances)...)
+end
+# An array may leave out the directions with one cell
+filled3(x, sizes) = x isa AbstractArray && length(x) == prod(sizes) ? reshape(x, sizes) : filled(x, sizes...)
