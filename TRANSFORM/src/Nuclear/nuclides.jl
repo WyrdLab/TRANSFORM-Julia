@@ -85,24 +85,30 @@ decaying(nuclides::Nuclides) = v -> balances(nuclides, v.C .* v.mass)
 decay_heating(nuclides::Nuclides) = v -> sum((property(nuclides, :w_near) .+ property(nuclides, :w_far)) .* decay_rates(nuclides, v.C .* v.mass))
 
 """
-    equilibrium(nuclides; fissions = 0, flux, atoms = (;))
+    equilibrium(nuclides; fissions = 0, flux, atoms = (;), nu = 2.4)
 
-The atoms of each nuclide after long operation with `fissions` per second of a fuel that is not in the list, in the neutron `flux` in 1/(m²·s). Those in `atoms`, such as `(U235 = 2.0e25,)`, stay at that amount. What neither decays nor
-catches neutrons has no such amount and gets 0. TRANSFORM: `Initial_FissionProducts`.
+The atoms of each nuclide after long operation with `fissions` per second of a fuel that is not in the list and gives `nu` neutrons in each, in the neutron `flux` in 1/(m²·s). Those in `atoms`, such as `(U235 = 2.0e25,)`, stay at
+that amount. One that is made and neither decays nor catches neutrons has no such amount and gets 0. TRANSFORM: `Initial_FissionProducts`.
 """
-equilibrium(nuclides::Nuclides; fissions = 0, flux, atoms = (;)) = equilibrium_atoms(nuclides, [get(atoms, name, NaN) for name in nuclides.names], fissions, flux)
-function equilibrium_atoms(nuclides, given, fissions, flux)
+equilibrium(nuclides::Nuclides; fissions = 0, flux, atoms = (;), nu = 2.4) = equilibrium_atoms(nuclides, [get(atoms, name, NaN) for name in nuclides.names], fissions, flux, nu)
+# In a known flux the atoms change by M * N + m * fissions, those of a fuel that is not in the list
+function linear_balances(nuclides, flux, nu)
     n = length(nuclides)
-    made(N, f) = balances(nuclides, N; fissions = f, flux)
-    constant = made(zeros(n), fissions)
-    M = reduce(hcat, [made(1.0 * (1:n .== j), 0) for j in 1:n])
-    for j in 1:n
+    one_of(j) = 1.0 * (1:n .== j)
+    M = reduce(hcat, [balances(nuclides, one_of(j); flux, neutrons = flux * per_flux(nuclides, one_of(j), 0, 0, 0).neutrons) for j in 1:n])
+    return Float64.(M), Float64.(balances(nuclides, zeros(n); fissions = 1, neutrons = nu))
+end
+function equilibrium_atoms(nuclides, given, fissions, flux, nu)
+    M, m = linear_balances(nuclides, flux, nu)
+    constant = m * fissions
+    for j in 1:length(nuclides)
         M[j, j] == 0 || !isnan(given[j]) || continue
-        M[j, :] = 1.0 * (1:n .== j)
+        M[j, :] = 1.0 * (1:length(nuclides) .== j)
         constant[j] = isnan(given[j]) ? 0 : -given[j]
     end
-    return Float64.(M) \ -Float64.(constant)
+    return M \ -constant
 end
+heat_of_decays(nuclides, N) = sum((property(nuclides, :w_near) .+ property(nuclides, :w_far)) .* decay_rates(nuclides, N))
 
 # The same where a fission power in W is given; `fuel` holds V, Sigma_f, nu and w_f of a fuel that is not in the list
 struct StartOf
@@ -111,17 +117,65 @@ struct StartOf
 end
 function start_atoms(s::StartOf, Q, fuel)
     V, Sigma_f, nu, w_f = fuel
-    unit = per_flux(s.nuclides, replace(s.given, NaN => 0.0), V * Sigma_f, nu, w_f)
-    flux = Q / unit.energy
-    return equilibrium_atoms(s.nuclides, s.given, unit.fissions * flux, flux)
+    N = replace(s.given, NaN => 0.0)
+    for _ in 1:100 # what they catch gives energy too, and so changes the flux for the same power
+        unit = per_flux(s.nuclides, N, V * Sigma_f, nu, w_f)
+        before, flux = N, Q / unit.energy
+        N = equilibrium_atoms(s.nuclides, s.given, unit.fissions * flux, flux, nu)
+        isapprox(N, before; rtol = 1.0e-14) && break
+    end
+    return N
 end
 # The fission power that makes `Q` together with the decay heat after long operation
 function start_power(s::StartOf, Q, fuel)
-    fission = Q
-    for _ in 1:20
-        fission *= Q / (fission + sum((property(s.nuclides, :w_near) .+ property(s.nuclides, :w_far)) .* decay_rates(s.nuclides, start_atoms(s, fission, fuel))))
+    excess(fission) = fission + heat_of_decays(s.nuclides, start_atoms(s, fission, fuel)) - Q
+    a, b = 0.0, float(Q)
+    y_a, y_b = excess(a), excess(b)
+    for _ in 1:50 # secants
+        (y_a == y_b || abs(y_b) <= 1.0e-14 * Q) && break
+        a, b, y_a = b, b - y_b * (b - a) / (y_b - y_a), y_b
+        y_b = excess(b)
     end
-    return fission
+    return max(0.0, b)
+end
+
+# The fission power at each point of a history of the power, and the atoms at its end. `fissions`: that power where the decay heat does not come from the nuclides. Those that are not given start with none
+function atoms_after(s::StartOf, history, fissions, held, fuel)
+    (; nuclides) = s
+    V, Sigma_f, nu, w_f = fuel
+    n, free = length(nuclides), [!(name in held) for name in nuclides.names]
+    N = replace(s.given, NaN => 0.0)
+    # Exact for a fuel that is not in the list as long as no neutrons are caught; else the flux is that of the middle of the step
+    function step(N, P_a, P_b, dt)
+        N_end = N
+        for _ in 1:3
+            unit = per_flux(nuclides, (N + N_end) / 2, V * Sigma_f, nu, w_f)
+            M, m = linear_balances(nuclides, (P_a + P_b) / 2 / unit.energy, nu)
+            per_watt = m * unit.fissions / unit.energy
+            size = max(maximum(abs, per_watt), 1.0e-30) / max(maximum(abs, M), 1.0e-30) # the matrix needs numbers of one size
+            A = [free .* M * dt free .* per_watt * (dt / size) zeros(n); zeros(1, n + 1) 1; zeros(1, n + 2)]
+            N_end = size * (exp(A) * [N / size; P_a; P_b - P_a])[1:n]
+        end
+        return N_end
+    end
+    parts = [range(0, 0.98, 50); 1 .- 0.02 * 0.5 .^ (1:15); 1.0] # finer towards the end of each line
+    powers = [fissions === nothing ? history[1, 2] - heat_of_decays(nuclides, N) : fissions[1]]
+    for i in 2:size(history, 1)
+        dt, P_a = history[i, 1] - history[i - 1, 1], powers[end]
+        through(P_b) = dt == 0 ? N : foldl((N, k) -> step(N, P_a + (P_b - P_a) * parts[k], P_a + (P_b - P_a) * parts[k + 1], dt * (parts[k + 1] - parts[k])), 1:(length(parts) - 1); init = N)
+        P_b = fissions === nothing ? history[i, 2] - heat_of_decays(nuclides, N) : fissions[i]
+        N_b = through(P_b)
+        if fissions === nothing
+            for _ in 1:20
+                last, P_b = P_b, history[i, 2] - heat_of_decays(nuclides, N_b)
+                N_b = through(P_b)
+                abs(P_b - last) <= 1.0e-12 * maximum(history[:, 2]) && break
+            end
+        end
+        N = N_b
+        push!(powers, P_b)
+    end
+    return powers, N
 end
 start_atom(s::StartOf, k, Q, fuel) = start_atoms(s, Q, fuel)[Int(k)]
 @register_symbolic start_atom(s::StartOf, k, Q, fuel::AbstractVector)
@@ -143,7 +197,7 @@ iodine_and_xenon() = Nuclides(
 const TRITIUM = Nuclides(H3 = (lambda = 1.782833500456991e-9, yield = 1.08e-4, w_near = 5.682e-3MeV))
 
 """
-What turns into tritium in FLiBe, as [`Nuclides`](@ref): Li-6, Li-7, Be-9 and He-6, with thermal cross-sections. Merge it with [`TRITIUM`](@ref) to follow the tritium. TRANSFORM: `Data.Tritium.FLiBe`.
+What turns into tritium in FLiBe, as [`Nuclides`](@ref): Li-6, Li-7, Be-9 and He-6, with cross-sections that are averages over the neutrons and the salt of a pebble-bed reactor (Stempien, 2015): for another reactor give its own. Merge it with [`TRITIUM`](@ref) to follow the tritium. TRANSFORM: `Data.Tritium.FLiBe`.
 """
 const FLIBE_ACTIVATION = Nuclides(
     Li6 = (sigma = 148.032barn, captures_to = (H3 = 148.026barn,)),

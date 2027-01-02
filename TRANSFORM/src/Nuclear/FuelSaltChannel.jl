@@ -5,7 +5,7 @@ export FuelSaltChannel
 
 The core of a reactor whose fuel is dissolved in the salt that flows through it: a pipe joined to [`FlowingFuel`](@ref). The salt is heated in itself, and carries precursors and fission products away and back again.
 
-- `salt = (; medium, geometry, start, ...)`: the keywords of a [`GenericPipe`](@ref) for one channel, such as `heat_transfer` to a moderator at its `heat_port`. The medium is
+- `salt = (; medium, geometry, start, ...)`: the keywords of a [`GenericPipe`](@ref) for one channel, such as `heat_transfer` to a moderator at its `heat_port`, but not `Q_gen` and `trace_gen`, which are set here. The medium is
   `WithTraces(FLiBe(), nuclides)`, and so it is in all of the loop. The concentrations at the start are in `start`, in atoms per kg.
 - `nuclides`: as in the medium, see [`Nuclides`](@ref).
 - `kinetics = (; Q_nominal, ...)`: the keywords of [`FlowingFuel`](@ref), for all channels together. `fissile` needs no volume.
@@ -18,7 +18,8 @@ Outside of the core the nuclides decay in the pipes that say so, with [`decaying
 @component function FuelSaltChannel(; name, salt, nuclides, kinetics, n = 10, n_parallel = 1, shares = ones(n), alpha_salt = 0, T_ref = nothing, gamma_share = 1)
     medium = salt.medium
     collect(trace_names(medium)) == nuclides.names || throw(ArgumentError("the medium must carry the nuclides: WithTraces(medium, nuclides)"))
-    get(kinetics, :critical, false) || haskey(kinetics, :Q_fission) || alpha_salt === 0 || T_ref !== nothing || throw(ArgumentError("give T_ref, or critical = true"))
+    get(kinetics, :critical, false) || haskey(kinetics, :Q_fission) || isequal(alpha_salt, 0) || T_ref !== nothing || throw(ArgumentError("give T_ref, or critical = true"))
+    (haskey(salt, :Q_gen) || haskey(salt, :trace_gen)) && throw(ArgumentError("Q_gen and trace_gen of the salt are set here"))
     salt = GenericPipe(; name = :salt, salt..., n, n_parallel, Q_gen = Input(n), trace_gen = Input())
     kinetics = FlowingFuel(; name = :kinetics, kinetics..., nuclides, n, V = Input(n), shares, feedback = true)
     @named port_a = FluidPort(; medium)
@@ -30,7 +31,7 @@ Outside of the core the nuclides decay in the pipes that say so, with [`decaying
     volume(i) = at(salt.geometry.area, i) * at(salt.geometry.dlength, i)
     eqs = [
         connect(port_a, salt.port_a), connect(salt.port_b, port_b),
-        T_salt ~ sum(salt.rho[i] * salt.T[i] for i in 1:n) / sum(salt.rho[i] for i in 1:n),
+        T_salt ~ sum(salt.rho[i] * volume(i) * salt.T[i] for i in 1:n) / sum(salt.rho[i] * volume(i) for i in 1:n),
         kinetics.rho_feedback ~ alpha_salt * (T_salt - T_ref),
     ]
     for i in 1:n

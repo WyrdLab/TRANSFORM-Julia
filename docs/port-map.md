@@ -1094,9 +1094,9 @@ To be recorded when a license is free:
 | `ReactorKinetics.Reactivity.FissionProducts_withDecayHeat` | ported as `nuclides` of `PointKinetics` |
 | `ReactorKinetics.Reactivity.TraceSubstances` | ported as `absorbers` of `CoreChannel`; in `FlowingFuel` they are `nuclides` |
 | `ReactorKinetics.SparseMatrix.PointKinetics_L1_atomBased_external_sparseMatrix` | ported as `FlowingFuel` |
-| `ReactorKinetics.SparseMatrix.PointKinetics_L1_powerBased_sparseMatrix` | replaced by `PointKinetics(; nuclides)` with the fuel in the list |
+| `ReactorKinetics.SparseMatrix.PointKinetics_L1_powerBased_sparseMatrix` | replaced by `PointKinetics(; nuclides)` with the fuel in the list; the reactivity of the nuclides counts from the start, there it is absolute, as in `FlowingFuel` here |
 | `ReactorKinetics.SparseMatrix.Data.Isotopes.Isotopes_TeIXeU` | ported as `URANIUM_XENON` |
-| `ReactorKinetics.SparseMatrix.Data.Isotopes.Isotopes_null` | left out: an empty list |
+| `ReactorKinetics.SparseMatrix.Data.Isotopes.Isotopes_null` | left out: a placeholder with one made-up isotope |
 | `ReactorKinetics.SparseMatrix.Data.Isotopes.PartialIsotopes` | replaced by `Nuclides` |
 | `ReactorKinetics.SparseMatrix.Functions.Initial_FissionProducts` | ported as `equilibrium` |
 | `ReactorKinetics.SparseMatrix.Functions.Initial_FissionProducts_Test` | left out: a test |
@@ -1160,7 +1160,7 @@ To be recorded when a license is free:
 | `max_len_seq_sine` | ported in `cosine_sequence`, to be sampled; where the sum only touches 0 it stays high |
 | `max_len_seq_ternary` | ported in `ternary_sequence` |
 | `mean` | replaced by `mean` of Statistics |
-| `meanFactor` | replaced by `SharedArea` |
+| `meanFactor` | replaced by `SharedArea`, which divides the temperatures and heat flows by these shares |
 | `pochhammer` | replaced by `prod(x + i for i in 0:(n - 1))` |
 | `psi` | replaced by the package SpecialFunctions.jl: `digamma` |
 | `quadraticCoefficients` | replaced by `\\` on a matrix of powers |
@@ -1169,7 +1169,7 @@ To be recorded when a license is free:
 | `radialspace` | replaced by `sqrt.(range(r_inner^2, r_outer^2; length = n))` |
 | `regExponent_cinterp` | replaced by the root that `SolubilityInterface` solves for |
 | `regExponent_cinterp_der` | replaced by automatic differentiation |
-| `regFun3` | left out: only obsolete classes use it |
+| `regFun3` | left out: it smooths a pressure loss over the static head, which is apart from the loss here |
 | `regRoot_cinterp` | ported as `signed_root`, with another curve near 0 |
 | `regRoot_cinterp_der` | replaced by automatic differentiation |
 | `regStep` | replaced by `cubic_hermite(clamp(x, -w, w), -w, w, below, above, 0, 0)[1]` with `w` above 0, or `ease` |
@@ -1191,7 +1191,7 @@ To be recorded when a license is free:
 | `spliceTanh` | ported as `splice_tanh` |
 | `spliceTanh_der` | replaced by automatic differentiation |
 | `splineDerivatives` | ported as `smooth_slopes` |
-| `variableFactor` | replaced by `SharedArea` |
+| `variableFactor` | replaced by `SharedArea`; it uses the shares of the variable areas, as `meanFactor` |
 | `xor` | replaced by `xor` |
 | `ComplexMath.ccubicRoots` | replaced by the package Polynomials.jl: `roots` |
 | `ComplexMath.csqrt` | replaced by `sqrt(complex(x))` |

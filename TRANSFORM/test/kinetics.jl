@@ -69,3 +69,39 @@ end
     sys, sol = simulate(core, 1000.0)
     @test sol[sys.N[1]][[1, end]] ≈ [0, 6.2414e20] rtol = 1.0e-4
 end
+
+@testset "nuclides at the start" begin
+    fissile = (V = 1.0, Sigma_f = 1.0)
+    at_start(; options...) = simulate(PointKinetics(; name = :core, Q_nominal = 1.0e6, nuclides = iodine_and_xenon(), fissile, options...), 1.0)
+    none = (Te135 = 0.0, I135 = 0.0, Xe135 = 0.0)
+    # A core that was switched on just now has none, and makes no decay heat
+    sys, sol = at_start(history = [0.0 0.0; 10.0 0.0; 10.0 1.0e6])
+    @test sol(0.0; idxs = sys.N) ≈ [0, 0, 0] atol = 1.0
+    @test sol(0.0; idxs = sys.Q_total) ≈ 1.0e6
+    # Full power, a ramp down, a shutdown and some hours: as the same run with the power given from its begin
+    fission(s) = s <= 2.0e5 ? 1.0e6 : s <= 2.2e5 ? 1.0e6 - 25 * (s - 2.0e5) : 0.0
+    @named long = PointKinetics(; Q_nominal = 1.0e6, nuclides = iodine_and_xenon(), fissile, atoms = none, Q_fission = ifelse(t <= 2.0e5, 1.0e6, ifelse(t <= 2.2e5, 1.0e6 - 25 * (t - 2.0e5), 0.0)))
+    sys = mtkcompile(long)
+    sol = solve(ODEProblem(sys, [], (0.0, 2.4e5)), FBDF(); reltol = 1.0e-10, abstol = 1.0e-10, tstops = [2.0e5, 2.2e5])
+    times = [0.0, 2.0e5, 2.2e5, 2.2e5, 2.4e5]
+    history = [times sol(times; idxs = sys.Q_decay).u .+ [1.0e6, 1.0e6, 5.0e5, 0, 0]]
+    N = sol(2.4e5; idxs = sys.N)
+    sys, sol = at_start(; history, rho = -0.1)
+    @test sol(0.0; idxs = sys.N)[2:3] ≈ N[2:3] rtol = 1.0e-5
+    @test sol(0.0; idxs = sys.Q_fission) ≈ 0 atol = 1.0
+    # The same where the heat comes from groups of its own. All of it is then in the power of the history
+    f = TRACE_DECAY_HEAT.fractions
+    sys, sol = at_start(; history = [0 1.0e6; 1.0e12 1.0e6], decay_heat = TRACE_DECAY_HEAT, Q_fission = 1.0e6)
+    @test sol(0.0; idxs = sys.N) ≈ equilibrium(iodine_and_xenon(); fissions = 1.0e6 / (1 + sum(f)) / (200 * 1.6022e-13), flux = 1.0e6 / (1 + sum(f)) / (200 * 1.6022e-13)) rtol = 1.0e-6
+    # Fission and decay heat together are what was asked for: cold, and where most is decay heat
+    sys, sol = at_start(Q_start = 0.0, Q_external = 1.0)
+    @test sol(0.0; idxs = [sys.Q_total, sys.N[3]]) ≈ [0, 0] atol = 1.0e-9
+    sys, sol = at_start(Q_start = 1000.0, atoms = (Te135 = 0.0, I135 = 0.0, Xe135 = 4.93374812345902e20))
+    @test sol(0.0; idxs = [sys.Q_fission, sys.Q_total]) ≈ [50, 1000] rtol = 1.0e-6
+    # Captures give energy too, and the start is steady all the same
+    (; names, data) = URANIUM_XENON
+    nuclides = Nuclides(names, [name == :Xe135 ? (; entry..., w_capture = 6 * 1.6022e-13) : entry for (name, entry) in zip(names, data)])
+    sys, sol = simulate(PointKinetics(; name = :core, Q_nominal = 5.0e7, Q_fission = 5.0e7, nuclides, atoms = (; U235 = 2.0e25), held = (:U235,)), 1000.0)
+    @test sol(0.0; idxs = sys.N[1]) ≈ 2.604332e18 rtol = 1.0e-6
+    @test sol(1000.0; idxs = sys.N) ≈ sol(0.0; idxs = sys.N) rtol = 1.0e-9
+end

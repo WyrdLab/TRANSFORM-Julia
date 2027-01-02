@@ -118,6 +118,10 @@ end
     @test sol(0.0; idxs = shown) ≈ [0.0481478311, 0.0376554057] rtol = 1.0e-4
     @test sol(1.0; idxs = shown) ≈ [0.0287539978, 0.0271302853] rtol = 1.0e-4
     @test sol(0.45; idxs = shown) == [0, 0] && all(isfinite, sol(0.45; idxs = sys.bed.C))
+    # Gas of 400 K warms a bed of two parts, by hand
+    sys, sol = simulate(through_a_bed(bed(mass = 1.0), gas, 0.01, 400.0, [0.0, 0.0], 2.0e5), 10.0)
+    x = 0.01 * 5193.2 * 10 / 500
+    @test sol(10.0; idxs = sys.bed.T) ≈ 400 .- 50 * [exp(-x), (1 + x) * exp(-x)] rtol = 1.0e-6
     # Backward: gas of 400 K warms the bed from its far end, and the substances pass unchanged
     system = through_a_bed(bed(mass = 1.0), gas, 0.05 - 0.1t, 350.0, [2.0, 1.0], 2.0e5; T_b = 400.0)
     sys, sol = simulate(system, 30.0; tstops = [0.5])

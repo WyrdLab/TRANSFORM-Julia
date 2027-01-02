@@ -26,7 +26,7 @@ end
             (5.0, [272182560.0, 272238784.0, 136119312.0, 0.00232309336, 1.19996009e17, -7023386610000000.0, -2.97992363e18]),
             (20.0, [417400320.0, 417552768.0, 208776304.0, 0.000841000758, 3.15717308e17, -1.13482807e16, -4.56980425e18]),
         )
-        @test sol(time; idxs = results) ≈ values rtol = 1.0e-5
+        @test all(isapprox.(sol(time; idxs = results), values; rtol = 1.0e-5, atol = 1.0e-3)) # one by one: their units differ
     end
 end
 
@@ -44,8 +44,7 @@ end
             (1.0, [118342840.0, 553846099000000.0, 1333118250000000.0, 1.23490714e16, -1.12004989e18]),
             (30.0, [142247728.0, 1.6492931e16, 3.9694135e16, 5.68490934e16, -1.34664418e18]),
         )
-        @test sol(time; idxs = results) ≈ values rtol = 1.0e-5
-        @test sol(time; idxs = results[2:3]) ≈ values[2:3] rtol = 1.0e-5 atol = 1.0e-3
+        @test all(isapprox.(sol(time; idxs = results), values; rtol = 1.0e-5, atol = 1.0e-3)) # one by one: their units differ
     end
 end
 
@@ -139,6 +138,13 @@ end
     end
 end
 
+@testset "precursors after long operation" begin
+    (; lambdas, betas) = FLIBE_PRECURSORS
+    N = equilibrium(merge(Nuclides(FLIBE_PRECURSORS), URANIUM_XENON); flux = 1.0e18, atoms = (; U235 = 2.0e25))
+    @test N[1:6] ≈ betas ./ lambdas * 2.43 * 587.3e-28 * 2.0e25 * 1.0e18
+    @test equilibrium(Nuclides(FLIBE_PRECURSORS); fissions = 1.0e15, flux = 1.0, nu = 2.5) ≈ betas ./ lambdas * 2.5e15
+end
+
 @testset "data" begin # DataRecords_Sources
     half_life(nuclides, name) = log(2) / nuclides.data[findfirst(==(name), nuclides.names)].lambda
     @test half_life(fission_products_91(), :Sb125) ≈ 87098976.0 rtol = 1.0e-6
@@ -220,6 +226,24 @@ end
     sol = run(sys, 100.0)
     @test final(sol, sys.core.kinetics.rho_critical) ≈ lost rtol = 1.0e-3
     @test final(sol, sys.core.kinetics.Q_fission) ≈ 1.0e6 rtol = 5.0e-3
+end
+
+@testset "a channel of salt with unequal volumes" begin # by hand
+    nuclides = Nuclides(a = (lambda = 0.1, decays_to = (b = 0.2,), w_near = 2.0e-13, w_far = 1.0e-13), b = (; lambda = 0.05))
+    salt, T = WithTraces(FLiBe(), nuclides), [800.0, 1000.0]
+    channel = FuelSaltChannel(;
+        name = :channel, nuclides, n = 2, n_parallel = 2, alpha_salt = -2.0e-5, T_ref = 900.0, gamma_share = 0.25, kinetics = (; Q_nominal = 1.0e5, Q_fission = 1.0e5, fissile = (; Sigma_f = 2.0)),
+        salt = (; medium = salt, geometry = FlowChannel(area = 0.01, perimeter = 0.4, length = [1.0, 3.0]), start = FixedStart(; p = 1.0e5, T, C = [1.0e15, 0.0]))
+    )
+    @named inlet = MassFlowSource(; medium = salt, m_flow = 1.0, T = 800.0)
+    @named outlet = PressureBoundary(; medium = salt, p = 1.0e5, T = 800.0)
+    sys, sol = simulate(System([connect(inlet.port, channel.port_a), connect(channel.port_b, outlet.port)], t, [], []; systems = [inlet, channel, outlet], name = :m), 1.0)
+    mass = [density(FLiBe(), 1.0e5, enthalpy(FLiBe(), 1.0e5, T)) for T in T] .* [0.01, 0.03]
+    @test sol(0.0; idxs = sys.channel.kinetics.rho_feedback) ≈ -2.0e-5 * (sum(mass .* T) / sum(mass) - 900) rtol = 1.0e-6
+    for i in 1:2
+        @test sol(0.0; idxs = sys.channel.salt.Q_gen[i]) ≈ 2.5e4 + 0.1 * 1.0e15 * mass[i] * (2.0e-13 + 0.25 * 1.0e-13) rtol = 1.0e-6
+        @test sol(0.0; idxs = [sys.channel.salt.trace_gen[i, k] for k in 1:2]) ≈ 1.0e14 * mass[i] * [-1, 0.2] rtol = 1.0e-6
+    end
 end
 
 @testset "dose, as in Dymola" begin # Dose_ParticleBeam and Dose_TissueAndGamma

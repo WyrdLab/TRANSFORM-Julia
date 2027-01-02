@@ -18,7 +18,7 @@ A reactor core: fuel rods, the coolant that flows along them, and the power, eac
   holds its power by itself has negative ones.
 - `T_fuel_ref`, `T_coolant_ref`: where these add nothing. Needed with `critical = false`, and where `alpha_fuel` or `alpha_coolant` change during the run. Otherwise only the change of
   the temperatures since the start counts.
-- `absorbers`: [`Nuclides`](@ref) in the coolant that catch neutrons, such as `Nuclides(B10 = (sigma = 3840barn,))`. They are all the traces of its medium, in atoms per kg. `kinetics` then needs `fissile`, for the flux. With
+- `absorbers`: [`Nuclides`](@ref) in the coolant that catch neutrons, such as `Nuclides(B10 = (sigma = 3840barn,))`. The medium is `WithTraces(coolant, absorbers)`, in atoms per kg. What they catch and how they decay changes their amount. `kinetics` then needs `fissile`, for the flux. With
   `critical = true` only their change since the start counts.
 
 All heat, decay heat too, is made in the fuel, and the coolant gets it from the rods only. Nuclides in the fuel need the volume of all
@@ -31,7 +31,11 @@ the fuel as `fissile.V`, which does not follow the rods. The parts are `core.coo
     power_given = get(kinetics, :Q_fission, nothing) !== nothing
     get(kinetics, :critical, true) || power_given || (T_fuel_ref !== nothing && T_coolant_ref !== nothing) ||
         throw(ArgumentError("with critical = false, give T_fuel_ref and T_coolant_ref"))
-    absorbers === nothing || (coolant = (; trace_gen = Input(), coolant...))
+    if absorbers !== nothing
+        collect(trace_names(medium)) == absorbers.names || throw(ArgumentError("the coolant must carry the absorbers in their order: WithTraces(medium, absorbers)"))
+        haskey(coolant, :trace_gen) && throw(ArgumentError("with absorbers, trace_gen of the coolant is set here, their decay included"))
+        coolant = (; coolant..., trace_gen = Input())
+    end
     coolant = GenericPipe(; name = :coolant, heat_transfer = TwoRegionNusselt(), wall_found = true, coolant..., n, n_parallel)
     fuel = FuelRod(; name = :fuel, fuel..., n, length = nothing, n_parallel = n_rods * n_parallel)
     kinetics = PointKinetics(; name = :kinetics, critical = !power_given, kinetics..., feedback = true)
@@ -43,19 +47,20 @@ the fuel as `fissile.V`, which does not follow the rods. The parts are `core.coo
     T_fuel_ref = quantity!(q, :T_fuel_ref, something(T_fuel_ref, 0.0))
     T_coolant_ref = quantity!(q, :T_coolant_ref, something(T_coolant_ref, 0.0))
     @variables T_coolant(t) [description = "Mean temperature of the coolant, by mass"] rho_absorbers(t) [description = "Reactivity of the absorbers in the coolant"]
+    mass(i) = coolant.rho[i] * at(coolant.geometry.area, i) * at(coolant.geometry.dlength, i)
     eqs = [
         connect(port_a, coolant.port_a), connect(coolant.port_b, port_b), connect(fuel.outer, coolant.heat_port),
-        T_coolant ~ sum(coolant.rho[i] * coolant.T[i] for i in 1:n) / sum(coolant.rho[i] for i in 1:n),
+        T_coolant ~ sum(mass(i) * coolant.T[i] for i in 1:n) / sum(mass(i) for i in 1:n),
         kinetics.rho_feedback ~ alpha_fuel * (fuel.T_fuel - T_fuel_ref) + alpha_coolant * (T_coolant - T_coolant_ref) + rho_absorbers,
         [fuel.heat[i] ~ kinetics.Q_total * shares[i] / sum(shares[j] for j in 1:n) for i in 1:n]...,
     ]
-    atoms(i) = [coolant.C[i, k] * coolant.rho[i] * at(coolant.geometry.area, i) * at(coolant.geometry.dlength, i) for k in eachindex(trace_sizes(medium))]
-    flux(i) = kinetics.flux * shares[i] * n / sum(shares[j] for j in 1:n)
+    atoms(i) = [coolant.C[i, k] * mass(i) for k in eachindex(trace_sizes(medium))]
+    share(i) = shares[i] * n / sum(shares[j] for j in 1:n) # the flux there over the mean
     if absorbers === nothing
         push!(eqs, rho_absorbers ~ 0)
     else
-        push!(eqs, rho_absorbers ~ -coolant.n_parallel * sum(per_flux(absorbers, atoms(i), 0, 0, 0).caught * flux(i) for i in 1:n) / (kinetics.neutrons * kinetics.flux))
-        append!(eqs, [coolant.trace_gen[i, k] ~ rate for i in 1:n for (k, rate) in enumerate(balances(absorbers, atoms(i); flux = flux(i)))])
+        push!(eqs, rho_absorbers ~ -coolant.n_parallel * sum(per_flux(absorbers, atoms(i), 0, 0, 0).caught * share(i) for i in 1:n) / kinetics.neutrons)
+        append!(eqs, [coolant.trace_gen[i, k] ~ rate for i in 1:n for (k, rate) in enumerate(balances(absorbers, atoms(i); flux = kinetics.flux * share(i)))])
     end
     # One size for each thing: the channel takes those of the rods, and the rods the length of the channel
     bindings = [

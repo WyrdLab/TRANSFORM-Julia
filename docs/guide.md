@@ -603,7 +603,7 @@ A `CoreChannel` joins three things that exist on their own too: `GenericPipe` fo
 - `rho` in `kinetics` is the reactivity from outside, such as that of control rods: a number or an expression. The temperatures add `alpha_fuel` and `alpha_coolant` for each kelvin.
 - The core is critical at the start: a constant `core.kinetics.rho_critical` makes up for everything else, so you need no reference temperatures as long as the coefficients are constant. Set `critical = false` and give them if you know them.
 - `core.kinetics.Q_total` is the power with the decay heat, `core.fuel.T_fuel` and `core.T_coolant` are the temperatures that count for the reactivity.
-- An absorber in the coolant, such as boron, does not change the reactivity yet, and a heated duct wall is not there.
+- `absorbers` are nuclides in the coolant that catch neutrons, such as boron. A heated duct wall is not there.
 - To give the power yourself, set `Q_fission` in `kinetics`. `shares` is its shape along the rods.
 
 A whole plant, with a pump, a steam generator, a tank whose pressure is held, and the turbine of the next section with its generator at the grid:
@@ -646,7 +646,7 @@ Nothing tells the core to make more power. When the turbine takes more steam, th
 - For a steady start use `SteadyStart` for coolant and fuel. It was found in all of 225 trials with liquid water, with the flow in either direction. Where the water boils use `FixedStart`.
 - If the flow may stop, give the coolant `heat_transfer = BoilingTube()`. The run ends where the steam reaches 1073 K. Some cores that start without flow need the solver `careful` of the next section.
 - A core that is shut down for long needs a source of neutrons, `Q_external`, and a small `abstol`: its fission power can fall below a part in 10⁹.
-- `nuclides = iodine_and_xenon(), fissile = (V = ..., Sigma_f = ...)` adds the xenon, `absorbers` of `CoreChannel` the boron in its coolant, and `history` starts precursors and decay heat from the power of the days before.
+- `nuclides = iodine_and_xenon(), fissile = (V = ..., Sigma_f = ...)` adds the xenon, and `history` starts precursors and decay heat from the power of the days before.
 
 ## Fuel that flows with the salt
 
@@ -667,7 +667,7 @@ decays = (; trace_gen = decaying(list), Q_gen = decay_heating(list))
 @named salt_run = System([connect(salt_inlet.port, salt_core.port_a), connect(salt_core.port_b, salt_line.port_a), connect(salt_line.port_b, salt_outlet.port)], t, [], []; systems = [salt_inlet, salt_core, salt_line, salt_outlet])
 sys_f = mtkcompile(salt_run)
 sol_f = solve(ODEProblem(sys_f, [], (0.0, 100.0)), FBDF(); reltol = 1.0e-7, abstol = 1.0e-7)
-sol_f[sys_f.salt_line.C[6, 1]][end]           # atoms per kg of the longest-lived precursor at the end of the line
+sol_f[sys_f.salt_line.C[6, 6]][end]           # atoms per kg of the longest-lived precursor at the end of the line
 ```
 
 A gas that leaves the salt goes through these two. A `TraceSeparator` takes substances out, or hands them to a second fluid, its `carrier`. An `AdsorberBed`, such as one of charcoal, holds them back until they have decayed, and is heated by that:

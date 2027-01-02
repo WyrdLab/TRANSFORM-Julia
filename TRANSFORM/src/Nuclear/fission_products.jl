@@ -139,7 +139,7 @@ end
 
 91 single fission products as [`Nuclides`](@ref), for the amounts of long-lived ones, xenon and samarium. `U235` and `Pu239` are the shares of the fissions, `fast` is for a fast reactor. Data: ENDF/B-VIII.0.
 Most of the short-lived products are missing, and with them most of the decay heat in operation and shortly after, one fifth of it from a day to 100 days, and almost none after a year; for the first ten days take
-[`fission_products_lumped`](@ref). Stable products have no amount after long operation: they start with none, or as you say. TRANSFORM: `fissionProducts_91_U235_Pu239`.
+[`fission_products_lumped`](@ref). Stable products that catch no neutrons have no amount after long operation: they start with none, or as you say. TRANSFORM: `fissionProducts_91_U235_Pu239`.
 """
 fission_products_91(; shares...) = fission_products(FISSION_PRODUCTS_91; shares...)
 
