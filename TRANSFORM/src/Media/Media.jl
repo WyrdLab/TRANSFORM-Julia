@@ -8,16 +8,21 @@ module Media
 
 using StaticArrays: StaticArrays, FieldVector, Size
 using Symbolics: @register_symbolic, @register_array_symbolic
+using ..Math: cubic_hermite, splice_tanh, smooth_slopes
 using ForwardDiff: ForwardDiff
 
 include("interface.jl")
 include("Liquids/LinearLiquid.jl")
+include("Liquids/Liquid.jl")
 include("Gases/IdealGas.jl")
 include("Water/region1.jl")
 include("Water/region2.jl")
 include("Water/transport.jl")
 include("Water/Water.jl")
+include("CoolPropFluid.jl")
+include("solubility.jl")
 include("WithTraces.jl")
 include("Solids/Solids.jl")
+include("Solids/Materials.jl")
 
 end
