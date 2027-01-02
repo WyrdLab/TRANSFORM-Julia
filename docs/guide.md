@@ -358,7 +358,7 @@ eqs = [
 @named plant = System(eqs, t, [], []; systems = [shell, outside, tubes, exhaust, condensate, river, river_back])
 sys_v = mtkcompile(plant)
 sol_v = solve(ODEProblem(sys_v, [], (0.0, 600.0)), FBDF(); reltol = 1.0e-6, abstol = 1.0e-6)
-sol_v[sys_v.shell.p][end]   # 9.4 kPa
+sol_v[sys_v.shell.p][end]   # 7.8 kPa
 ```
 
 An `IdealCondenser` keeps its pressure and tells the heat that takes. A `Thermocline` is a full tank with hot liquid above cold. `MixingVolume(; separator = 0.95, ...)` takes water out of wet steam.

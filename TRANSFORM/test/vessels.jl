@@ -209,11 +209,19 @@ end
     n, r_i, r_o, L = 1800, 0.008, 0.01, 5.0
     area(r) = n * 2π * r * L
     half = 0.001 / (solid_conductivity(GenericSolid(), 340.0) * area(0.009))
+    # As TRANSFORM: the properties at the mean temperature of wall and water, a smooth tube with its entrance
+    film = Nusselt(
+        function (f)
+            s = fluid_state(water, f.p, enthalpy(water, f.p, (f.T + f.T_wall) / 2))
+            Re, Pr, x = f.G * f.diameter / s.mu, s.mu * s.cp / s.lambda, f.x / f.diameter
+            return laminar_turbulent(Re, nusselt_laminar_pipe(Re, Pr, x), nusselt_rough_pipe(Re, Pr, x, 0)) * s.lambda / f.lambda
+        end
+    )
     @named shell = EquilibriumVessel(medium = water, shape = LyingCylinder(diameter = 3, length = L, V_inside = n * π * r_o^2 * L), level_start = 0.4, p_start = 1.2e4, heat_port = true)
     @named outside = HeatConductance(R = 1 / (3000 * area(r_o)) + half)
     @named steel = HeatCapacitor(C = 7763 * solid_heat_capacity(GenericSolid(), 340.0) * n * π * (r_o^2 - r_i^2) * L, start = FixedStart(T = 380.0))
     @named within = HeatConductance(R = half)
-    @named tubes = GenericPipe(; medium = water, geometry = StraightPipe(diameter = 2r_i, length = L), n_parallel = n, heat_transfer = TwoRegionNusselt(), start = FixedStart(p = 2.0e5, T = 290.0), pressure_at_b = false)
+    @named tubes = GenericPipe(; medium = water, geometry = StraightPipe(diameter = 2r_i, length = L), n_parallel = n, heat_transfer = film, start = FixedStart(p = 2.0e5, T = 290.0), pressure_at_b = false)
     @named steam = MassFlowSource(medium = water, m_flow = 5, h = 2.4e6)
     @named cold = MassFlowSource(medium = water, m_flow = 150, T = 290)
     @named out = PressureBoundary(medium = water, p = 1.0e5, T = 300)
