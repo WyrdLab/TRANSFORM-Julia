@@ -2,7 +2,7 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 534 ported, 416 replaced, 134 left out, 203 not yet.
+1287 classes: 541 ported, 416 replaced, 142 left out, 188 not yet.
 
 Materials ported, by the name of their package in `Media`. Solids: all with the same name, except `UO2`, `ZrNb_E125` as `ZrNb`, `Helium` as `HeliumGap`, `Hastelloy_N_Haynes` as `HastelloyN`, `Copper.OFHC_RRR200` as `Copper`, `FiberGlassGeneric` as `FiberGlass`, `Graphite_0` to `Graphite_4` as `Graphite(fluence = ...)`, `Sodium` as `SodiumSolid`, `Lambda_fT_d_7763_cp_fT` as `GenericSolid`; those with constant values as `ConstantSolid`. Fluids: see `Liquid` and the liquids below it in `Liquids/Liquid.jl`, each with the TRANSFORM name in its description; carbon dioxide, helium, hydrogen, nitrogen and R134a as `CoolPropFluid`; `HeXe` as `HeliumXenon`; trace substances as `WithTraces`; water, also `LinearWaterHot` and `Water_ph`, as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
@@ -34,8 +34,8 @@ To be recorded when a license is free:
 | `ClosureRelations.FluidConduction.Models.DistributedVolume_1D.None` | not yet |
 | `ClosureRelations.FluidConduction.Models.DistributedVolume_1D.PartialFluidConduction` | not yet |
 | `ClosureRelations.Geometry.Functions.channels_WireWrappedRodBundle` | ported as `wire_wrap_channels` |
-| `ClosureRelations.Geometry.Functions.coveredFraction_round` | not yet |
-| `ClosureRelations.Geometry.Functions.coveredFraction_round_der` | not yet |
+| `ClosureRelations.Geometry.Functions.coveredFraction_round` | ported as `covered_fraction` |
+| `ClosureRelations.Geometry.Functions.coveredFraction_round_der` | left out: derivatives are found automatically |
 | `ClosureRelations.Geometry.Functions.crossArea_BaffleGaps` | ported in `baffle_areas` |
 | `ClosureRelations.Geometry.Functions.crossArea_BaffleWindow` | ported in `baffle_areas` |
 | `ClosureRelations.Geometry.Functions.crossArea_TubeBundle` | ported in `baffle_areas` |
@@ -137,8 +137,8 @@ To be recorded when a license is free:
 | `ClosureRelations.HeatTransfer.Models.Lumped.PartialIdeal` | replaced by a `HeatConductance` at the `heat_port` of the volume, its `UA` a number or from `convection` |
 | `ClosureRelations.HeatTransfer.Models.Lumped.PartialSinglePhase` | replaced by a `HeatConductance` at the `heat_port` of the volume, its `UA` a number or from `convection` |
 | `ClosureRelations.HeatTransfer.Models.Lumped.PartialTwoPhase` | replaced by a `HeatConductance` at the `heat_port` of the volume, its `UA` a number or from `convection` |
-| `ClosureRelations.HeatTransfer.Models.Lumped.PhaseInterface.Alphas` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Lumped.PhaseInterface.PartialPhaseInterface` | not yet |
+| `ClosureRelations.HeatTransfer.Models.Lumped.PhaseInterface.Alphas` | ported as `SurfaceExchange(; heat)` |
+| `ClosureRelations.HeatTransfer.Models.Lumped.PhaseInterface.PartialPhaseInterface` | left out: a law is a value with a method, see ADR 3 |
 | `ClosureRelations.InternalTraceGeneration.Models.DistributedVolume_Trace_1D.GenericTraceGeneration` | not yet |
 | `ClosureRelations.InternalTraceGeneration.Models.DistributedVolume_Trace_1D.PartialInternalTraceGeneration` | not yet |
 | `ClosureRelations.InternalTraceGeneration.Models.DistributedVolume_Trace_1D.VolumetricTraceGeneration` | not yet |
@@ -164,16 +164,16 @@ To be recorded when a license is free:
 | `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.PartialTwoPhase` | not yet |
 | `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.Shs` | not yet |
 | `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.Shs_SinglePhase_2Region` | not yet |
-| `ClosureRelations.MassTransfer.Models.Lumped.Condensation_PhaseSeparation_TerminalVelocity` | not yet |
-| `ClosureRelations.MassTransfer.Models.Lumped.ConstantTimeDelay` | not yet |
-| `ClosureRelations.MassTransfer.Models.Lumped.Evaporation_PhaseSeparation_Hypothesis` | not yet |
-| `ClosureRelations.MassTransfer.Models.Lumped.PartialIdeal` | not yet |
-| `ClosureRelations.MassTransfer.Models.Lumped.PartialMassTransfer` | not yet |
-| `ClosureRelations.MassTransfer.Models.Lumped.PartialSinglePhase` | not yet |
-| `ClosureRelations.MassTransfer.Models.Lumped.PartialTwoPhase` | not yet |
-| `ClosureRelations.MassTransfer.Models.Lumped.PhaseInterface.Interface_GasKineticTheory` | not yet |
-| `ClosureRelations.MassTransfer.Models.Lumped.PhaseInterface.Interface_MassTransportCoefficient` | not yet |
-| `ClosureRelations.MassTransfer.Models.Lumped.PhaseInterface.PartialPhaseInterface` | not yet |
+| `ClosureRelations.MassTransfer.Models.Lumped.Condensation_PhaseSeparation_TerminalVelocity` | ported as `FallingDrops` |
+| `ClosureRelations.MassTransfer.Models.Lumped.ConstantTimeDelay` | ported: a number for `evaporation` or `condensation` of a `TwoRegionVessel` is the delay |
+| `ClosureRelations.MassTransfer.Models.Lumped.Evaporation_PhaseSeparation_Hypothesis` | ported as `RisingBubbles` |
+| `ClosureRelations.MassTransfer.Models.Lumped.PartialIdeal` | left out: a law is a value with a method, see ADR 3 |
+| `ClosureRelations.MassTransfer.Models.Lumped.PartialMassTransfer` | left out: a law is a value with a method, see ADR 3 |
+| `ClosureRelations.MassTransfer.Models.Lumped.PartialSinglePhase` | left out: a law is a value with a method, see ADR 3 |
+| `ClosureRelations.MassTransfer.Models.Lumped.PartialTwoPhase` | left out: a law is a value with a method, see ADR 3 |
+| `ClosureRelations.MassTransfer.Models.Lumped.PhaseInterface.Interface_GasKineticTheory` | ported as `KineticExchange` |
+| `ClosureRelations.MassTransfer.Models.Lumped.PhaseInterface.Interface_MassTransportCoefficient` | ported as `SurfaceExchange(; condensation)` |
+| `ClosureRelations.MassTransfer.Models.Lumped.PhaseInterface.PartialPhaseInterface` | left out: a law is a value with a method, see ADR 3 |
 | `ClosureRelations.PressureLoss.Functions.Bends.K_miterBend` | ported as `miter_bend_loss` |
 | `ClosureRelations.PressureLoss.Functions.Bends.K_smoothBend` | ported as `Bend` |
 | `ClosureRelations.PressureLoss.Functions.Diffusers.K_conicalConfuser` | ported as `Cone` |
@@ -568,7 +568,7 @@ To be recorded when a license is free:
 | `Volumes.BaseClasses.PartialVolume_wlevel` | replaced by the vessels themselves and their shared `balances.jl` |
 | `Volumes.BaseClasses.PartialVolume_wlevelold` | replaced by the vessels themselves and their shared `balances.jl` |
 | `Volumes.BaseClasses.Summary_Deaerator` | left out: an icon or a list of results |
-| `Volumes.BaseClasses.BaseDrum.PartialDrum2Phase` | not yet |
+| `Volumes.BaseClasses.BaseDrum.PartialDrum2Phase` | left out: `TwoRegionVessel` is one component |
 | `Volumes.BaseClasses.BaseDrum.Condensation.ConstantTimeDelay` | ported as a number for `evaporation` or `condensation`, the delay in s |
 | `Volumes.BaseClasses.BaseDrum.Condensation.PartialBulkCondensation` | replaced by a method of `evaporating`, `condensing` or `surface_condensing` |
 | `Volumes.BaseClasses.BaseDrum.DrumTypes.Integral` | ported as `Drum(; parts)` |
