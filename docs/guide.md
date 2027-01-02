@@ -191,7 +191,7 @@ sol_d = solve(ODEProblem(sys_d, [], (0.0, 60.0)), FBDF(); reltol = 1.0e-6, absto
 sol_d[sys_d.line.C[5, 1]][end]                # boron in the last volume: 2 g/kg
 ```
 
-`C[i, k]` is substance `k` in volume `i`. Everything that is connected needs the same substances, in any order: a port has a variable for each, such as `line.port_a.C_boron`. They do not decay, react or settle on a wall yet.
+`C[i, k]` is substance `k` in volume `i`. Everything that is connected needs the same substances, in any order: a port has a variable for each, such as `line.port_a.C_boron`. Radioactive ones, and those that catch neutrons, are under [Fuel that flows with the salt](#fuel-that-flows-with-the-salt).
 
 ## Swap a correlation, or write one
 
@@ -372,6 +372,7 @@ One component, `Valve`, with the law of the flow as an option:
 area = flow_area(m_flow = 1.3, dp = 2.0e5, rho = 950.0)  # from one known point of the open valve; or flow_area_Kv(Kv)
 @named control = Valve(medium = water, flow = LiquidFlow(area), opening = min(1, t / 10), characteristic = equal_percentage)
 @named relief = Valve(medium = water, flow = GasFlow(1.0e-4))               # steam, which expands and may choke
+@named letdown = Valve(medium = water, flow = VaporizingFlow(1.0e-4))        # hot water that boils inside and chokes
 @named orifice = Valve(medium = water, flow = LinearFlow(1.0e4), check = true)  # 1e4 Pa for each kg/s, one way only
 ```
 
@@ -398,7 +399,7 @@ One component, `Fitting`, with the pressure loss as an option:
 Most need none: every variable of a model can be read after the run (`sol[sys.tank.T]`, `sol[sys.pump.port_b.p - sys.pump.port_a.p]`) and used in an equation. For the temperature and the other properties of what flows *between* two components, put a sensor there:
 
 ```julia
-@named outlet_sensor = FluidSensor(medium = water)   # m_flow, V_flow, p, T, h, rho, and C of a medium with traces
+@named outlet_sensor = FluidSensor(medium = water)   # m_flow, V_flow, p, T, h, rho, and C of a medium with traces; with_entropy = true adds s
 ```
 
 Its value can drive another component, as in `opening = max(0, min(1, (outlet_sensor.T - 300) / 50))`.
@@ -645,7 +646,46 @@ Nothing tells the core to make more power. When the turbine takes more steam, th
 - For a steady start use `SteadyStart` for coolant and fuel. It was found in all of 225 trials with liquid water, with the flow in either direction. Where the water boils use `FixedStart`.
 - If the flow may stop, give the coolant `heat_transfer = BoilingTube()`. The run ends where the steam reaches 1073 K. Some cores that start without flow need the solver `careful` of the next section.
 - A core that is shut down for long needs a source of neutrons, `Q_external`, and a small `abstol`: its fission power can fall below a part in 10⁹.
-- `fission_products = iodine_and_xenon(V = ..., Sigma_f = ...)` adds the xenon, and `history` starts precursors and decay heat from the power of the days before.
+- `nuclides = iodine_and_xenon(), fissile = (V = ..., Sigma_f = ...)` adds the xenon, `absorbers` of `CoreChannel` the boron in its coolant, and `history` starts precursors and decay heat from the power of the days before.
+
+## Fuel that flows with the salt
+
+`Nuclides` is a list of what decays, catches neutrons and turns into something else. There are ready ones, such as `iodine_and_xenon()`, `TRITIUM` or `fission_products_91()`, and `merge` joins them. In a molten salt the list travels along as trace substances, in atoms per kg. `FuelSaltChannel` is a core through which the fuel itself flows; outside of it, tell each pipe and tank that the nuclides decay there too:
+
+```julia
+list = merge(Nuclides(TRACE_PRECURSORS), iodine_and_xenon())       # precursors of the delayed neutrons, and xenon
+fuel_salt = WithTraces(FLiBe(), list)
+salt_start = FixedStart(p = 2.0e5, T = 900.0)
+decays = (; trace_gen = decaying(list), Q_gen = decay_heating(list))
+@named salt_core = FuelSaltChannel(
+    salt = (; medium = fuel_salt, geometry = StraightPipe(diameter = 0.05, length = 2.0), start = salt_start), n = 4, n_parallel = 10, nuclides = list,
+    kinetics = (; Q_nominal = 1.0e6, Q_fission = 1.0e6, fissile = (; Sigma_f = 2.0))   # 1 MW, given; without Q_fission the reactivity sets it
+)
+@named salt_inlet = MassFlowSource(medium = fuel_salt, m_flow = 50.0, T = 900.0)
+@named salt_line = GenericPipe(; medium = fuel_salt, geometry = StraightPipe(diameter = 0.1, length = 6.0), n = 6, start = salt_start, pressure_at_a = false, decays...)
+@named salt_outlet = PressureBoundary(medium = fuel_salt, p = 2.0e5, T = 900.0)
+@named salt_run = System([connect(salt_inlet.port, salt_core.port_a), connect(salt_core.port_b, salt_line.port_a), connect(salt_line.port_b, salt_outlet.port)], t, [], []; systems = [salt_inlet, salt_core, salt_line, salt_outlet])
+sys_f = mtkcompile(salt_run)
+sol_f = solve(ODEProblem(sys_f, [], (0.0, 100.0)), FBDF(); reltol = 1.0e-7, abstol = 1.0e-7)
+sol_f[sys_f.salt_line.C[6, 1]][end]           # atoms per kg of the longest-lived precursor at the end of the line
+```
+
+A gas that leaves the salt goes through these two. A `TraceSeparator` takes substances out, or hands them to a second fluid, its `carrier`. An `AdsorberBed`, such as one of charcoal, holds them back until they have decayed, and is heated by that:
+
+```julia
+xenon = Nuclides(Xe135 = (lambda = log(2) / 32760, w_near = 9.1e-14))
+off_gas = WithTraces(IdealGas(), xenon)
+@named dirty = MassFlowSource(medium = off_gas, m_flow = 1.0e-3, T = 300.0, C = [1.0e16])
+@named filter = TraceSeparator(medium = off_gas, share = (Xe135 = 0.5,))
+@named charcoal = AdsorberBed(medium = off_gas, nuclides = xenon, K = (Xe135 = 0.5,), mass = 2000.0, R = 1.0e5, n = 5, start = FixedStart(T = 300.0))
+@named stack = PressureBoundary(medium = off_gas, p = 1.0e5, T = 300.0)
+@named clean = System([connect(dirty.port, filter.port_a), connect(filter.port_b, charcoal.port_a), connect(charcoal.port_b, stack.port)], t, [], []; systems = [dirty, filter, charcoal, stack])
+sys_g = mtkcompile(clean)
+sol_g = solve(ODEProblem(sys_g, [], (0.0, 3600.0)), FBDF(); reltol = 1.0e-7, abstol = 1.0e-7)
+sol_g[sys_g.charcoal.C[6, 1]][end]
+```
+
+What gets out gives a dose: `gamma_dose_rate(activity, energy, distance)`, `tissue_dose_rate` and `beam_dose_rate`, in Gy/s.
 
 ## Turbines and generators
 
