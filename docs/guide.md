@@ -440,6 +440,28 @@ sol_t = solve(ODEProblem(sys_t, [], (0.0, 60.0)), FBDF(); reltol = 1.0e-6, absto
 
 `check = true` in the inertia stands for a check valve in the line. Next to an inertia use this, and not a one-way valve or a pump with `check`: both would set the flow, and in trials every such run stopped. Without a check the water flows back through the slow pump, and then its power is not that of a real one.
 
+### A pump driven backwards
+
+A curve from the maker ends at zero flow. After a trip the water may turn round and drive the pump, which slows down, stops and runs backwards as a turbine. `PumpMap` knows all of this from a pump of the same kind, for which it takes the nominal point, and if you have them the curves too:
+
+```julia
+V_flow, lift = 0.05, 30.0                                      # m³/s and m at the nominal speed of 150 rad/s
+specific_speed(150.0, V_flow, lift)                            # 25: nearest to the set :radial, which has 35
+map = PumpMap(:radial; V_flow, head = lift, efficiency = 0.8, rho = 996.0)
+@named backwards = Pump(medium = water, head = map, speed = Shaft(150.0))
+```
+
+It has the head and the torque, so the pump takes neither `efficiency` nor `power`. Friction in the bearings is a part of its own on the shaft. The other sets are `:mixed`, `:axial`, `:bingham`, `:loft`, `:semiscale` and `:westinghouse`.
+
+To find the speed for a wanted flow or pressure, leave it open and give one equation more:
+
+```julia
+@named regulated = Pump(medium = water, head = map, speed = Input())
+wanted = regulated.port_b.p ~ 6.0e5                            # among the equations of the system around it
+```
+
+`PressurePump(medium = water, dp = 2.0e5)` only holds a pressure and knows nothing of head or power. `Compressor(medium = gas, efficiency = 0.8, p_ratio = 3)` is for gases. `suction_head(medium, p, T)` is the height left before the pump until the water boils in it. `resized(head, 1.1)` gives the curves with an impeller 10 % wider.
+
 ## Many equal pipes
 
 `n_parallel = 100`: the ports carry the flow of all hundred, everything inside is one pipe.

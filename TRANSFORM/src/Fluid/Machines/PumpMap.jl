@@ -95,7 +95,9 @@ specific_speed(w, V_flow, head) = 30 / π * w * sqrt(V_flow) / head^0.75
 
 How far in m the pressure before a pump is above that at which the liquid boils (net positive suction head available). Compare it with what the maker asks for.
 """
-suction_head(medium, p, T; g_n = 9.80665) = (p - saturation_pressure(medium, T)) / (density(medium, p, T) * g_n)
+suction_head(medium, p, T; g_n = 9.80665) = head_above_boiling(medium, p, T) / g_n
+head_above_boiling(medium::AbstractMedium, p::PlainReal, T::PlainReal) = (p - saturation_pressure(medium, T)) / density(medium, p, enthalpy(medium, p, T))
+@register_symbolic head_above_boiling(medium::AbstractMedium, p, T)
 
 """
     resized(curve, ratio; trimmed = false)
@@ -161,7 +163,7 @@ Compresses a gas from `port_a` to `port_b`. TRANSFORM has only its base model, `
     given = m_flow === nothing ? port_b.p ~ quantity!(q, :p_ratio, p_ratio) * port_a.p : port_a.m_flow ~ quantity!(q, :m_flow, m_flow)
     @variables dh(t) [description = "Enthalpy rise, J/kg"] W(t) [description = "Power at the shaft"]
     h_in = instream(port_a.h_outflow)
-    full = (isentropic_enthalpy(medium, port_a.p, h_in, port_b.p) - h_in) / efficiency
+    full = isentropic_rise(medium, port_a.p, h_in, port_b.p) / efficiency
     per_speed = max(port_a.m_flow, 0) * full / efficiency_mech
     turning = 1
     eqs = [q.equations; given]
@@ -175,3 +177,5 @@ Compresses a gas from `port_a` to `port_b`. TRANSFORM has only its base model, `
     append!(eqs, [dh ~ turning * full, W ~ turning * per_speed, passes_through(port_a, port_b, medium; dh_b = dh)...])
     return System(eqs, t, [q.variables; dh; W], q.parameters; name, systems)
 end
+isentropic_rise(medium::AbstractMedium, p::PlainReal, h::PlainReal, p_out::PlainReal) = isentropic_enthalpy(medium, p, h, p_out) - h
+@register_symbolic isentropic_rise(medium::AbstractMedium, p, h, p_out)

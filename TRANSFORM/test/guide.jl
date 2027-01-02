@@ -80,3 +80,10 @@ end
 @test final(sol_v, sys_v.shell.level) ≈ 0.4 atol = 0.01 # as much is taken out as comes in
 warmer = temperature(water, 1.0e5, final(sol_v, sys_v.tubes.port_b.h_outflow)) - 290
 @test warmer ≈ 5 * (2.4e6 - TRANSFORM.saturation_state(water, final(sol_v, sys_v.shell.p)).h_l) / (300 * 4184) rtol = 0.01
+# The pump whose speed is left open brings the water to the pressure asked for
+@named a = PressureBoundary(; medium = water, p = 3.5e5, T = 300.0)
+@named b = MassFlowSource(; medium = water, m_flow = -40.0, T = 300.0)
+@named m = System([connect(a.port, regulated.port_a), connect(regulated.port_b, b.port), wanted], t, [], []; systems = [a, b, regulated])
+sys_r, sol_r = simulate(m, 1.0)
+@test final(sol_r, sys_r.regulated.port_b.p) ≈ 6.0e5
+@test 0.9 < final(sol_r, sys_r.regulated.speed) < 1

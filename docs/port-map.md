@@ -2,7 +2,7 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 534 ported, 415 replaced, 134 left out, 204 not yet.
+1287 classes: 551 ported, 441 replaced, 139 left out, 156 not yet.
 
 Materials ported, by the name of their package in `Media`. Solids: all with the same name, except `UO2`, `ZrNb_E125` as `ZrNb`, `Helium` as `HeliumGap`, `Hastelloy_N_Haynes` as `HastelloyN`, `Copper.OFHC_RRR200` as `Copper`, `FiberGlassGeneric` as `FiberGlass`, `Graphite_0` to `Graphite_4` as `Graphite(fluence = ...)`, `Sodium` as `SodiumSolid`, `Lambda_fT_d_7763_cp_fT` as `GenericSolid`; those with constant values as `ConstantSolid`. Fluids: see `Liquid` and the liquids below it in `Liquids/Liquid.jl`, each with the TRANSFORM name in its description; carbon dioxide, helium, hydrogen, nitrogen and R134a as `CoolPropFluid`; `HeXe` as `HeliumXenon`; trace substances as `WithTraces`; water, also `LinearWaterHot` and `Water_ph`, as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
@@ -260,23 +260,23 @@ To be recorded when a license is free:
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.SinglePhase_WireWrappedRodBundle` | ported as `WallFriction(wire_wrap_friction(...))` |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.TwoPhase_Developed_2Region_NumStable` | ported as `WallFriction`, which also holds for boiling water |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.TwoPhase_Developed_2Region_NumStable_alternate` | ported as `WallFriction()` with water that boils |
-| `ClosureRelations.PumpCharacteristics.Functions.PerformanceCurve` | not yet |
-| `ClosureRelations.PumpCharacteristics.Functions.PerformanceCurve_der` | not yet |
-| `ClosureRelations.PumpCharacteristics.Functions.flowPastEnds` | not yet |
+| `ClosureRelations.PumpCharacteristics.Functions.PerformanceCurve` | ported in `pump_head` of a `HeadCurve` |
+| `ClosureRelations.PumpCharacteristics.Functions.PerformanceCurve_der` | left out: derivatives are automatic |
+| `ClosureRelations.PumpCharacteristics.Functions.flowPastEnds` | left out: here the head follows from the flow, also past the ends |
 | `ClosureRelations.PumpCharacteristics.Functions.headPastEnds` | ported in `pump_head` |
 | `ClosureRelations.PumpCharacteristics.Models.PartialCharacteristic` | replaced by `AbstractPumpHead` |
 | `ClosureRelations.PumpCharacteristics.Models.Efficiency.Constant` | ported as the number `efficiency` |
-| `ClosureRelations.PumpCharacteristics.Models.Efficiency.PartialEfficiencyChar` | not yet |
-| `ClosureRelations.PumpCharacteristics.Models.Efficiency.QuadraticCurve` | not yet |
+| `ClosureRelations.PumpCharacteristics.Models.Efficiency.PartialEfficiencyChar` | replaced by the number or expression `efficiency`, or a `PowerCurve` |
+| `ClosureRelations.PumpCharacteristics.Models.Efficiency.QuadraticCurve` | replaced by a `PowerCurve` of the power at the same points, `rho * g * head * V_flow / efficiency`; it needs the power without flow too, which an efficiency does not tell |
 | `ClosureRelations.PumpCharacteristics.Models.Head.PartialFlowChar` | replaced by `AbstractPumpHead` |
-| `ClosureRelations.PumpCharacteristics.Models.Head.PartialFlowChar2` | not yet |
+| `ClosureRelations.PumpCharacteristics.Models.Head.PartialFlowChar2` | replaced by `AbstractPumpHead` |
 | `ClosureRelations.PumpCharacteristics.Models.Head.PerformanceCurve` | ported as `HeadCurve`, from two points on |
-| `ClosureRelations.PumpCharacteristics.Models.Head.PerformanceCurvenew` | not yet |
+| `ClosureRelations.PumpCharacteristics.Models.Head.PerformanceCurvenew` | ported as `HeadCurve` |
 | `ClosureRelations.PumpCharacteristics.Models.Head.Quadratic` | ported as `QuadraticHead` |
-| `ClosureRelations.PumpCharacteristics.Models.Power.Constant` | not yet |
-| `ClosureRelations.PumpCharacteristics.Models.Power.PartialPowerChar` | not yet |
+| `ClosureRelations.PumpCharacteristics.Models.Power.Constant` | replaced by a `PowerCurve` with the same power at two flows; it falls with the third power of the speed |
+| `ClosureRelations.PumpCharacteristics.Models.Power.PartialPowerChar` | replaced by `PowerCurve` |
 | `ClosureRelations.PumpCharacteristics.Models.Power.PerformanceCurve` | ported as `PowerCurve`; the density always counts |
-| `ClosureRelations.PumpCharacteristics.Models.Power.power_quadraticCurve` | not yet |
+| `ClosureRelations.PumpCharacteristics.Models.Power.power_quadraticCurve` | replaced by `PowerCurve` through the same points |
 | `ClosureRelations.VoidFraction.HeldFluid` | not yet |
 | `ClosureRelations.VoidFraction.Homogeneous_wSlipVelocity` | not yet |
 | `ClosureRelations.VoidFraction.PartialVoidFraction` | not yet |
@@ -321,59 +321,59 @@ To be recorded when a license is free:
 | `Interfaces.Records.Visualization_showName` | not yet |
 | `Machines.MultiStageTurbine` | ported as `MultiStageTurbine`; the design temperature of each stage follows from the stage before |
 | `Machines.Pump` | ported as `Pump`, for a given speed and impeller, with the density at the inlet; with a `MixingVolume` behind it for its volume |
-| `Machines.Pump_Controlled` | ported as `Pump`, for a given speed and impeller; for a given flow partly as `MassFlowPump`, which does not find the speed |
-| `Machines.Pump_FourQuadrant` | not yet |
+| `Machines.Pump_Controlled` | ported as `Pump`, for a given speed and impeller; for a given flow as `MassFlowPump`, or as `Pump` with `speed = Input()` and an equation for the flow or a pressure, which finds the speed |
+| `Machines.Pump_FourQuadrant` | ported as `Pump` with a `PumpMap`; a set point is an equation with `speed = Input()`, the friction of the shaft a part of its own on it |
 | `Machines.Pump_Mechanical` | ported as `Pump` with `speed = Shaft(...)` |
-| `Machines.Pump_PressureBooster` | not yet |
+| `Machines.Pump_PressureBooster` | ported as `PressurePump` |
 | `Machines.Pump_SimpleMassFlow` | ported as `MassFlowPump` |
 | `Machines.Pump_wShaft` | ported as `Pump` with `speed = Shaft(...)` |
-| `Machines.ReverseVapourEnthalpy` | not yet |
+| `Machines.ReverseVapourEnthalpy` | ported as `DrySteamBackflow` |
 | `Machines.SteamTurbine` | ported as `Turbine` |
 | `Machines.Turbine_SinglePhase` | left out: deprecated in TRANSFORM, in `Obsolete` |
 | `Machines.Turbine_SinglePhase_Mechanical` | left out: deprecated in TRANSFORM, in `Obsolete` |
 | `Machines.Turbine_SinglePhase_Stodola` | ported as `Turbine` |
-| `Machines.TurboPump` | not yet |
-| `Machines.TurboPump_homologouscurves` | not yet |
-| `Machines.BaseClasses.PartialCompressor` | not yet |
+| `Machines.TurboPump` | ported as `Pump` with a `PumpMap` |
+| `Machines.TurboPump_homologouscurves` | ported as `Pump` with a `PumpMap` |
+| `Machines.BaseClasses.PartialCompressor` | ported as `Compressor` |
 | `Machines.BaseClasses.PartialPump` | replaced by the options of `Pump` |
-| `Machines.BaseClasses.PartialPumpVolume` | not yet |
+| `Machines.BaseClasses.PartialPumpVolume` | replaced by the options of `Pump`, with a `MixingVolume` behind it |
 | `Machines.BaseClasses.PartialPump_Simple` | replaced by the options of `Pump` |
 | `Machines.BaseClasses.PartialPump_nom` | replaced by the options of `Pump` |
 | `Machines.BaseClasses.PartialTurbine` | replaced by the options of `Turbine` |
-| `Machines.BaseClasses.PartialTurboPump` | not yet |
+| `Machines.BaseClasses.PartialTurboPump` | replaced by the options of `Pump` |
 | `Machines.BaseClasses.SteamTurbineBase` | replaced by the options of `Turbine` |
 | `Machines.BaseClasses.SteamTurbineBaseold` | left out: an old version |
 | `Machines.BaseClasses.PumpCharacteristics.PumpTripCoastdown` | replaced by an equation, `m_flow / (1 + t / t_half)` |
 | `Machines.BaseClasses.PumpCharacteristics.Efficiency.Constant` | ported as the number `efficiency` |
-| `Machines.BaseClasses.PumpCharacteristics.Efficiency.PartialEfficiencyChar` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.Efficiency.QuadraticCurve` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.Efficiency.QuadraticCurve_table` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.Flow.CombiTableCurve` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.Flow.Parabolic_2Region` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.Flow.Parabolic_2Region_Normalized` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.Flow.PartialFlowChar` | not yet |
+| `Machines.BaseClasses.PumpCharacteristics.Efficiency.PartialEfficiencyChar` | replaced by the number or expression `efficiency`, or a `PowerCurve` |
+| `Machines.BaseClasses.PumpCharacteristics.Efficiency.QuadraticCurve` | replaced by a `PowerCurve` of the power at the same points, `rho * g * head * V_flow / efficiency`; it needs the power without flow too, which an efficiency does not tell |
+| `Machines.BaseClasses.PumpCharacteristics.Efficiency.QuadraticCurve_table` | replaced by a `PowerCurve` of the power at the same points, `rho * g * head * V_flow / efficiency`; it needs the power without flow too, which an efficiency does not tell |
+| `Machines.BaseClasses.PumpCharacteristics.Flow.CombiTableCurve` | replaced by `HeadCurve`, which gives the head from the flow; the two curves differ between their points |
+| `Machines.BaseClasses.PumpCharacteristics.Flow.Parabolic_2Region` | left out: deprecated in TRANSFORM, in `Obsolete` |
+| `Machines.BaseClasses.PumpCharacteristics.Flow.Parabolic_2Region_Normalized` | left out: deprecated in TRANSFORM, in `Obsolete` |
+| `Machines.BaseClasses.PumpCharacteristics.Flow.PartialFlowChar` | replaced by `AbstractPumpHead` |
 | `Machines.BaseClasses.PumpCharacteristics.Flow.PerformanceCurve` | replaced by `HeadCurve`, which gives the head from the flow; the two curves differ between their points |
-| `Machines.BaseClasses.PumpCharacteristics.Flow.PerformanceCurve_table` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.Flow.Quadratic` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.Flow.TableBasedInterpolation_old` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Axial` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Bingham` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.LOFT` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Mixed` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.PartialHomoSet` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Radial` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Semiscale` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Westinghouse` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Axial` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Bingham` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.LOFT` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Mixed` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.PartialNonDimCurve` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Radial` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Semiscale` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Westinghouse` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.Power.Constant` | not yet |
-| `Machines.BaseClasses.PumpCharacteristics.Power.PartialPowerChar` | not yet |
+| `Machines.BaseClasses.PumpCharacteristics.Flow.PerformanceCurve_table` | replaced by `HeadCurve`, which gives the head from the flow; the two curves differ between their points |
+| `Machines.BaseClasses.PumpCharacteristics.Flow.Quadratic` | ported as `QuadraticHead` |
+| `Machines.BaseClasses.PumpCharacteristics.Flow.TableBasedInterpolation_old` | left out: deprecated in TRANSFORM, in `Obsolete` |
+| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Axial` | replaced by the set `:axial` of `PumpMap`, the same data in the form of Suter |
+| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Bingham` | replaced by the set `:bingham` of `PumpMap`, the same data in the form of Suter |
+| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.LOFT` | replaced by the set `:loft` of `PumpMap`, the same data in the form of Suter |
+| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Mixed` | replaced by the set `:mixed` of `PumpMap`, the same data in the form of Suter |
+| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.PartialHomoSet` | replaced by the named tuple of a set of `PumpMap` |
+| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Radial` | replaced by the set `:radial` of `PumpMap`, the same data in the form of Suter |
+| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Semiscale` | replaced by the set `:semiscale` of `PumpMap`, the same data in the form of Suter |
+| `Machines.BaseClasses.PumpCharacteristics.HomologousSets.Westinghouse` | replaced by the set `:westinghouse` of `PumpMap`, the same data in the form of Suter |
+| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Axial` | ported as the set `:axial` of `PumpMap` |
+| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Bingham` | ported as the set `:bingham` of `PumpMap` |
+| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.LOFT` | ported as the set `:loft` of `PumpMap` |
+| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Mixed` | ported as the set `:mixed` of `PumpMap` |
+| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.PartialNonDimCurve` | replaced by the named tuple of a set of `PumpMap` |
+| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Radial` | ported as the set `:radial` of `PumpMap` |
+| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Semiscale` | ported as the set `:semiscale` of `PumpMap` |
+| `Machines.BaseClasses.PumpCharacteristics.NondimensionalCurves.Westinghouse` | ported as the set `:westinghouse` of `PumpMap` |
+| `Machines.BaseClasses.PumpCharacteristics.Power.Constant` | replaced by a `PowerCurve` with the same power at two flows; it falls with the third power of the speed |
+| `Machines.BaseClasses.PumpCharacteristics.Power.PartialPowerChar` | replaced by `PowerCurve` |
 | `Machines.BaseClasses.PumpCharacteristics.Power.PerformanceCurve` | ported as `PowerCurve` |
 | `Machines.BaseClasses.TurbineCharacteristics.Efficiency.Constant` | left out: only the deprecated turbines use it |
 | `Machines.BaseClasses.TurbineCharacteristics.Efficiency.PartialEfficiencyChar` | left out: only the deprecated turbines use it |
@@ -519,7 +519,7 @@ To be recorded when a license is free:
 | `TraceComponents.TraceSeparator` | not yet |
 | `Types.CvTypes` | not yet |
 | `Types.Dynamics` | not yet |
-| `Types.ImpellerScaling` | not yet |
+| `Types.ImpellerScaling` | ported as `resized`, with or without `trimmed` |
 | `Types.LumpedLocation` | not yet |
 | `Valves.CheckValve` | ported as `CheckValve`, which takes a small pressure to open |
 | `Valves.StopValve` | replaced by `Valve` with `opening = 0`; open, it is no component |
