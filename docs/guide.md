@@ -132,6 +132,32 @@ sol_c[sys_c.condenser.T[1]][end]              # steam and water together at 10 b
 - With hardly any flow (a pressure loss of a few Pa), set `friction = WallFriction(properties = :mean)` and a tolerance of 1e-8. At 1e-6 the error allowed in a pressure of 10 bar is already 1 Pa, and a quarter of such runs got stuck.
 - Prefer a `FixedStart` and let the run settle. In a tall boiling pipe a `SteadyStart` did not find its state from half of the guesses tried. It then says so and stops.
 
+## Controllers and signals
+
+A quantity of a component that is a number can also be an expression in time, or `Input()`. Then you say with an equation where it comes from. Here a controller opens a valve so that a tank keeps its pressure:
+
+```julia
+@named supply = PressureBoundary(medium = water, p = 10.0e5, T = 300.0)
+@named valve = Valve(medium = water, flow = LiquidFlow(2.0e-4), opening = Input())
+@named tank = MixingVolume(medium = water, V = 0.5, start = FixedStart(p = 2.0e5, T = 300.0))
+@named leak = Valve(medium = water, flow = LiquidFlow(1.0e-4), opening = 0.5)
+@named drain = PressureBoundary(medium = water, p = 1.0e5, T = 300.0)
+@named pid = Controller(setpoint = ifelse(t < 50, 3.0, 5.0), k = 0.1, Ti = 5.0, y_min = 0, y_max = 1)  # pressures in bar
+eqs_p = [
+    connect(supply.port, valve.port_a), connect(valve.port_b, tank.port_1), connect(tank.port_2, leak.port_a), connect(leak.port_b, drain.port),
+    pid.measurement ~ tank.p / 1.0e5, valve.opening ~ pid.y,
+]
+@named kept = System(eqs_p, t, [], []; systems = [supply, valve, tank, leak, drain, pid])
+sys_p = mtkcompile(kept)
+sol_p = solve(ODEProblem(sys_p, [], (0.0, 100.0)), FBDF(); reltol = 1.0e-6, abstol = 1.0e-6, tstops = [50.0])
+sol_p[sys_p.tank.p][end]                      # 5 bar
+```
+
+- One `Controller` does P, PI, PID, limits, feed forward, a negative gain and a reset. Without `Ti` or `Td` it has no such part.
+- `Hysteresis(signal = ..., low = ..., high = ...)` is a switch. Put `on = switch.y` into a controller, or use `switch.y` (0 or 1) in any equation. `TrackHold`, `SwitchHold` and `Stopwatch` remember a value or a time.
+- Signals are functions of `t`: `rounded_ramp`, `ease`, `exponential_decay`, `pulse_sine`, `Table`. `binary_sequence`, `ternary_sequence` and `cosine_sequence` are test signals.
+- The solver does not know when a signal jumps. Give it the times: `tstops = [50.0]`, or `tstops = switch_times(sequence, t_end)`. Without them it can step over a short pulse, and over a switch that goes on and off within one step; `dtmax` helps too.
+
 ## Trace substances
 
 Small amounts of other substances travel along in a medium made with `WithTraces`. Give each a name and its usual size, in an amount per kg of fluid:

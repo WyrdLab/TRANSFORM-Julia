@@ -13,10 +13,13 @@ include("Fluid/Fluid.jl")
 include("HeatExchangers/HeatExchangers.jl")
 include("Nuclear/Nuclear.jl")
 include("Electrical/Electrical.jl")
+include("Controls/Controls.jl")
+include("Signals/Signals.jl")
 
-using .Math: Math
-using .Utilities: Utilities, FixedStart, SteadyStart
-@reexport using .Media, .HeatAndMassTransfer, .Fluid, .HeatExchangers, .Nuclear, .Electrical
-export FixedStart, SteadyStart
+using .Math: Math, ease, ease_sine, ease_power, ease_circle, ease_back, ease_expo, ease_elastic, ease_elastic_slow, smooth_max, smooth_min, Table
+using .Utilities: Utilities, FixedStart, SteadyStart, Input
+@reexport using .Media, .HeatAndMassTransfer, .Fluid, .HeatExchangers, .Nuclear, .Electrical, .Controls, .Signals
+export FixedStart, SteadyStart, Input
+export smooth_max, smooth_min, Table, ease, ease_sine, ease_power, ease_circle, ease_back, ease_expo, ease_elastic, ease_elastic_slow
 
 end

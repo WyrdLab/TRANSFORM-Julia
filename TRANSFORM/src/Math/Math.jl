@@ -3,9 +3,10 @@ Small numerical functions shared by the closures. They take numbers; the symboli
 """
 module Math
 
-using Symbolics: @register_symbolic
+using Symbolics: @register_symbolic, Num
 
-export splice_tanh, cubic_hermite, signed_root, ramp, one_way, smooth_slopes
+export ease, ease_sine, ease_power, ease_circle, ease_back, ease_expo, ease_elastic, ease_elastic_slow
+export splice_tanh, cubic_hermite, signed_root, ramp, one_way, smooth_slopes, smooth_max, smooth_min, Table
 
 """
     splice_tanh(pos, neg, x, deltax)
@@ -83,5 +84,47 @@ function smooth_slopes(x, y)
     end
     return d
 end
+
+"""
+    smooth_max(a, b, dx)
+    smooth_min(a, b, dx)
+
+The larger or smaller of two values, rounded by a parabola where they are closer than `dx`: by `dx / 4` where they are equal. TRANSFORM: `Math.smoothMax_quadratic`; it has
+three more roundings, and the same for the minimum.
+"""
+smooth_max(a, b, dx) = b + ramp(a - b + dx, 2dx)
+smooth_min(a, b, dx) = -smooth_max(-a, -b, dx)
+@doc (@doc smooth_max) smooth_min
+
+"""
+    Table(x, y; hold = false)
+    Table(x, y, z; hold = false)
+
+A table with straight lines between its points, to call like a function: `Table([0, 1, 5], [20, 80, 60])(t)`. With two variables `z[i, j]` is the value at `x[i]` and `y[j]`.
+Outside it goes on in a straight line, or with `hold` keeps the value at the edge. `x` and `y` must rise. TRANSFORM: `Math.interpolate_wLimit`, `Math.interpolate2D` and `Blocks.Tables`.
+"""
+struct Table <: Function
+    x::Vector{Float64}
+    y::Vector{Float64}
+    z::Matrix{Float64}
+    hold::Bool
+    function Table(x, y, z = zeros(0, 0); hold = false)
+        rising = all(>(0), diff(x)) && (isempty(z) || all(>(0), diff(y)))
+        size(z) in ((0, 0), (length(x), length(y))) && length(x) > 1 && rising && (!isempty(z) || length(x) == length(y)) || throw(ArgumentError("x and y must rise and fit the values"))
+        return new(x, y, z, hold)
+    end
+end
+function line(x, y, at, hold)
+    hold && (at = clamp(at, x[1], x[end]))
+    i = clamp(searchsortedlast(x, at), 1, length(x) - 1)
+    return y(i) + (y(i + 1) - y(i)) * (at - x[i]) / (x[i + 1] - x[i])
+end
+lookup(t::Table, x::Real) = line(t.x, i -> t.y[i], x, t.hold)
+lookup(t::Table, x::Real, y::Real) = line(t.x, i -> line(t.y, j -> t.z[i, j], y, t.hold), x, t.hold)
+@register_symbolic lookup(t::Table, x)
+@register_symbolic lookup(t::Table, x, y) false
+(t::Table)(x...) = lookup(t, x...)
+
+include("easing.jl")
 
 end
