@@ -205,3 +205,18 @@ end
     @test heat ≈ 0.5 * (final(sol, sys.pipe.port_b.h_outflow) - enthalpy(water, 2.0e5, 300.0)) rtol = 1.0e-4
     @test sol[sys.pipe.pipe.T[3]][1] ≈ final(sol, sys.pipe.pipe.T[3]) atol = 1.0e-4
 end
+
+@testset "a pipe at rest and flow that turns" begin
+    # Heat transfer that depends on the distance from the inlet: with a jump at zero flow the pipe at rest never got on
+    liquid = LinearLiquid(rho_ref = 1000.0, cp = 4000.0, beta_T = 2.0e-4, kappa_T = 5.0e-10)
+    law = Nusselt(f -> nusselt_laminar_pipe(f.Re, f.Pr, f.x / f.diameter))
+    for m_flow in (0, 0.001 * (1 - 2t)^3)
+        @named pipe = GenericPipe(; medium = liquid, geometry = StraightPipe(diameter = 0.02, length = 1.0), n = 2, pressure_at_b = true, heat_transfer = law, start = FixedStart(p = 1.0e5, T = 293.15))
+        @named a = MassFlowSource(; medium = liquid, m_flow, T = 293.15)
+        @named b = PressureBoundary(; medium = liquid, p = 1.0e5, T = 293.15)
+        @named wall = FixedTemperature(; T = 283.15, n = 2)
+        sys, sol = simulate(System([connect(a.port, pipe.port_a), connect(pipe.port_b, b.port), connect(wall.port, pipe.heat_port)], t, [], []; systems = [a, b, pipe, wall], name = :m), 1.0)
+        @test length(sol.t) < 1000
+        m_flow === 0 && @test final(sol, sys.pipe.heat_port.Q_flow[1]) ≈ final(sol, sys.pipe.heat_port.Q_flow[2]) rtol = 1.0e-3 # both are as far from an end
+    end
+end

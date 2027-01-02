@@ -144,6 +144,10 @@ end
 @testset "sections that change along a pipe" begin
     # Laminar, 1 m of 40 mm and 1 m of 10 mm: Hagen and Poiseuille, exactly, in either order and direction
     thin = LinearLiquid(rho_ref = 1000.0, mu = 1.0e-3, kappa_T = 1.0e-12)
+    # Two widths with the same area
+    @named pipe = GenericPipe(; medium = thin, n = 2, geometry = FlowChannel(; area = 1.0e-4, perimeter = [0.04, 0.1], length = [1.0, 3.0]), start = FixedStart(p = 2.0e5, T = 300.0))
+    sys, sol = with_flow(pipe, thin, 0.001, 300.0, 2.0e5)
+    @test final(sol, sys.pipe.port_a.p) - 2.0e5 ≈ 32 * 1.0e-3 * 0.01 * (1 / 0.01^2 + 3 / 0.004^2) rtol = 1.0e-3
     for diameters in ([0.04, 0.01], [0.01, 0.04]), at_a in (true, false), m_flow in (0.01, -0.01)
         @named pipe = GenericPipe(; medium = thin, n = 2, geometry = FlowChannel(; area = π / 4 * diameters .^ 2, perimeter = π * diameters, length = [1.0, 1.0]), pressure_at_a = at_a, start = FixedStart(p = 2.0e5, T = 300.0))
         sys, sol = with_flow(pipe, thin, m_flow, 300.0, 2.0e5)
@@ -166,8 +170,7 @@ end
         Re = 0.2 * diameter / (section.area * value(sys.pipe.mu[i]))
         (TRANSFORM.Fluid.friction_factor(Re, roughness / diameter) * length / diameter * (0.2 / section.area)^2 / 2rho, rho * 9.80665 * height)
     end
-    @test value(sys.pipe.p[1]) - 2.0e5 ≈ sum(sum, halves) rtol = 0.03 # the friction factor is that of one pipe in place of two
-    @test sum(first, halves) > 1000
+    @test value(sys.pipe.p[1]) - 2.0e5 - sum(last, halves) ≈ sum(first, halves) rtol = 0.1 # the friction factor is that of one pipe in place of two
     # Energy: what the water takes up is heat and height
     @test 0.2 * (value(sys.pipe.h[2]) - enthalpy(water, value(sys.pipe.p[1]), 300.0) + 9.80665 * 0.5) ≈ value(sys.pipe.Q_flow[1]) rtol = 1.0e-4
 end

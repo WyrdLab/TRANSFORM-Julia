@@ -466,6 +466,26 @@ wanted = regulated.port_b.p ~ 6.0e5                            # among the equat
 
 `n_parallel = 100`: the ports carry the flow of all hundred, everything inside is one pipe.
 
+## More that a pipe can do
+
+Steam runs ahead of the water it is mixed with. `slip` says by how much, as a number, an expression, or a function of both densities. The pipe then holds more water than the flow through it would suggest; at the same flow and heat what leaves is the same. `Q_gen` is heat made in the fluid itself, in W, one value or one for each volume.
+
+```julia
+@named riser = GenericPipe(medium = water, geometry = StraightPipe(diameter = 0.05, length = 4.0), n = 4, slip = (rho_l, rho_v) -> cbrt(rho_l / rho_v), Q_gen = 4.0e4, start = FixedStart(p = 7.0e6, h = 1.27e6))
+```
+
+The other options are for special cases: `axial_conduction` for liquid metal at rest, `trace_gen` for a substance that is made or decays, and `mass_transfer` for one that passes through the wall. The last gives the pipe one more port, such as `mole_tritium`, to join to a `Conduction` with `diffusing = (tritium = ...,)`:
+
+```julia
+salt = WithTraces(LinearLiquid(rho_ref = 1900.0, cp = 2400.0, mu = 5.0e-3, lambda = 1.0); tritium = 1.0e-6)
+through_wall = MassTransfer(sherwood = f -> laminar_turbulent(f.Re, 3.66, nusselt_dittus_boelter(f.Re, f.Sc)), diffusion = T -> 9.3e-7 * exp(-5050 / T), per_mole = 0.003)
+@named loop_pipe = GenericPipe(medium = salt, geometry = StraightPipe(diameter = 0.02, length = 3.0), n = 5, mass_transfer = (tritium = through_wall,), start = FixedStart(p = 2.0e5, T = 900.0, C = 1.0e-6))
+```
+
+`PipeWithWall` takes a tuple for a wall of several layers, from the inside out: `material = (steel, wool), thickness = (0.003, 0.04)`.
+
+A long pipe in which a change of temperature should arrive late and sharp needs many volumes. `PlugFlowPipe(; medium, V)` needs none: what enters leaves unchanged when its turn comes, also if the flow turns on the way. It has no friction and no heat transfer; put a `Fitting` next to it.
+
 ## Heat in solids
 
 `Conduction` is a wall, a rod or a ball, divided in one, two or three directions. Give it a shape, `Box`, `Cylinder` or `Sphere`, and the number of cells along each direction. Its ports are the faces that you name: `a1` is where direction 1 begins and `b1` where it ends. Here fuel makes heat along its height, and its surface is cooled:

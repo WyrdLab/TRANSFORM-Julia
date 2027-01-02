@@ -23,7 +23,7 @@ heat to the outside, and the usual correlations are for a flow along the tubes: 
     warm_wall = !haskey(tube, :start_wall)
     start = tube.start
     tube = PipeWithWall(; name = :tube, start_wall = start isa FixedStart ? FixedStart(T = 300.0) : SteadyStart(T = 300.0), tube..., n, n_r, n_parallel = n_tubes * n_parallel)
-    shell = GenericPipe(; name = :shell, heat_transfer = TwoRegionNusselt(), shell..., n, n_parallel)
+    shell = GenericPipe(; name = :shell, heat_transfer = TwoRegionNusselt(), wall_found = shell.start isa SteadyStart, shell..., n, n_parallel)
     @named port_a_tube = FluidPort(; medium = medium_tube)
     @named port_b_tube = FluidPort(; medium = medium_tube)
     @named port_a_shell = FluidPort(; medium = medium_shell)

@@ -23,20 +23,20 @@ flow(m_flow, T = 293.15; medium = simple, options...) = MassFlowSource(; name = 
         @test liquid_level(shape, TRANSFORM.Fluid.at_level(shape, first)[1] + 1) ≈ last rtol = 1.0e-5
     end
     @test wetted_area(frustum, 1.08366656) ≈ 4.40882969 rtol = 1.0e-5
-    # DrumCaps_EmptyAndFull, half full and full. TRANSFORM leaves out the wall of the lowest part of the second one
+    # DrumCaps_EmptyAndFull, half full and full. The lowest part of the second one belongs to the reactor vessel
     traditional = Drum(parts = [(:bottom, 1.6, 0), (:cylinder, 2.2, 1.5), (:top, 1.8, 0)])
-    integral = Drum(parts = [(:cylinder, 1.2, 0.9), (:cylinder, 2.2, 0.4), (:top, 2.6, 0)])
-    topcap = Drum(parts = [(:cylinder, 0.1, 0.1), (:top, 0.08, 0)])
-    for (shape, level, surface, wetted, wall, left_out) in (
-            (traditional, 1.6097796, 7.60265446 / 2, 19.2360668 / 2, 38.9557495 / 2, 0),
-            (integral, 1.49576008, 10.377799 / 2, 8.72719479 / 2, 26.7663689 / 2, 2π * 0.6 * 0.9 + π * 0.6^2),
-            (topcap, 0.058533363, 0.0157079641 / 2, 0.0367775969 / 2, 0.0829380453 / 2, π * 0.05^2),
+    integral = Drum(parts = [(:cylinder, 1.2, 0.9), (:cylinder, 2.2, 0.4), (:top, 2.6, 0)], no_wall_below = 0.9)
+    topcap = Drum(parts = [(:cylinder, 0.1, 0.1), (:top, 0.08, 0)], no_wall_below = 0)
+    for (shape, level, surface, wetted, wall) in (
+            (traditional, 1.6097796, 7.60265446 / 2, 19.2360668 / 2, 38.9557495 / 2),
+            (integral, 1.49576008, 10.377799 / 2, 8.72719479 / 2, 26.7663689 / 2),
+            (topcap, 0.058533363, 0.0157079641 / 2, 0.0367775969 / 2, 0.0829380453 / 2),
         )
         h = liquid_level(shape, vessel_volume(shape) / 2)
         @test h ≈ level rtol = 1.0e-5
         @test level_area(shape, h) ≈ surface rtol = 1.0e-5
-        @test wetted_area(shape, h) - left_out ≈ wetted atol = 2.0e-2 * wetted
-        @test vessel_wall_area(shape) - left_out ≈ wall rtol = 2.0e-2
+        @test wetted_area(shape, h) ≈ wetted atol = 2.0e-2 * wetted
+        @test vessel_wall_area(shape) ≈ wall rtol = 2.0e-2
     end
     # The surface is the slope of the volume, the level is its inverse, and the wall of a slender frustum is that of a cone
     for shape in (frustum, lying, traditional, integral, UprightCylinder(diameter = 1, height = 2)), part in (0.1, 0.35, 0.8)
@@ -87,13 +87,17 @@ end
     # One that is filled and emptied fast, a ball of water
     @named fast = Tank(medium = Water(), shape = Drum(diameter = 2), level_start = 1, start = FixedStart(p = 30.0e5, T = 300.0), n_gas = 1.4, ports = (a = 0,))
     sys, sol = fed(fast, 600.0; tstops = [300.0], a = flow(ifelse(t < 300, 5, -5), 310.0; medium = Water()))
-    @test sol(300.0; idxs = [sys.level, sys.p]) ≈ [1.51993048, 169.421158e5] rtol = 1.0e-4
-    @test sol(600.0; idxs = [sys.level, sys.p]) ≈ [1.00081491, 30.0514126e5] rtol = 1.0e-4
+    @test sol(300.0; idxs = sys.level) ≈ 1.51993048 rtol = 1.0e-4
+    @test sol(300.0; idxs = sys.p) ≈ 169.421158e5 rtol = 1.0e-4
+    @test sol(600.0; idxs = sys.level) ≈ 1.00081491 rtol = 1.0e-4
+    @test sol(600.0; idxs = sys.p) ≈ 30.0514126e5 rtol = 1.0e-4
     # Tank_Content: heat in the water while the gas over it gets to 101 bar
     @named water = Tank(medium = Water(), shape = UprightCylinder(diameter = 1, height = 4), level_start = 1, start = FixedStart(p = 1.0e5, T = 300.0), p_gas = 1.0e5 + 1.0e4 * t, Q_gen = 2.0e5, ports = (a = 0,))
     sys, sol = fed(water, 1000.0; a = flow(1.0, 330.0; medium = Water()))
-    @test sol(500.0; idxs = [sys.T, sys.level]) ≈ [330.506683, 1.65517342] rtol = 2.0e-5
-    @test sol(1000.0; idxs = [sys.T, sys.level]) ≈ [344.008362, 2.31225824] rtol = 5.0e-5
+    @test sol(500.0; idxs = sys.T) ≈ 330.506683 rtol = 2.0e-5
+    @test sol(500.0; idxs = sys.level) ≈ 1.65517342 rtol = 2.0e-5
+    @test sol(1000.0; idxs = sys.T) ≈ 344.008362 rtol = 5.0e-5
+    @test sol(1000.0; idxs = sys.level) ≈ 2.31225824 rtol = 5.0e-5
     # Energy by hand: what stays is what came in, less the work on the gas
     U = sys.rho * sys.V * sys.h - sys.p * sys.V
     steps = range(0, 1000, 2001)
@@ -124,6 +128,17 @@ end
     sys, sol = simulate(m, 1000.0)
     @test sol(100.0; idxs = sys.tank.level) ≈ 1.00557542 rtol = 1.0e-3
     @test sol(500.0; idxs = sys.tank.level) ≈ 1.00000727 rtol = 1.0e-4
+    # A level exactly at the edge of an opening: nothing moves. A closed tank that is heated
+    @test TRANSFORM.Fluid.covered_fraction(0.05, 0.1) ≈ 0.5
+    @named tank = Tank(medium = simple, shape = UprightCylinder(diameter = 2, height = 3), level_start = 1, start = FixedStart(p = 1.0e5, T = 293.15), ports = (out = 1,), openings = (out = 0.1,))
+    @named line = Valve(medium = simple, flow = LinearFlow(2000))
+    @named sink = PressureBoundary(medium = simple, p = 0.9e5, T = 293.15)
+    sys, sol = simulate(System([connect(tank.port_out, line.port_a), connect(line.port_b, sink.port)], t, [], []; systems = [tank, line, sink], name = :m), 100.0)
+    @test final(sol, sys.tank.level) ≈ 1 atol = 1.0e-5
+    @test final(sol, sys.tank.port_out.m_flow) ≈ 0 atol = 1.0e-2
+    @named tank = Tank(medium = simple, shape = UprightCylinder(diameter = 2, height = 3), level_start = 1, start = FixedStart(p = 1.0e5, T = 293.15), ports = (;), Q_gen = 1.0e5)
+    sys, sol = simulate(System(Equation[], t, [], []; systems = [tank], name = :m), 100.0)
+    @test final(sol, sys.tank.T) ≈ 293.15 + 1.0e7 / (995.586 * π * 4184) rtol = 1.0e-5
     # Without an opening the run stops when the level is at the port and liquid still leaves, and when the tank is full
     @named tank = Tank(medium = simple, shape = UprightCylinder(diameter = 1, height = 1), level_start = 0.5, start = FixedStart(p = 1.0e5, T = 300.0), ports = (a = 0.2,))
     for (m_flow, level) in ((-1.0, 0.2), (1.0, 1.0))

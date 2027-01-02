@@ -87,3 +87,14 @@ warmer = temperature(water, 1.0e5, final(sol_v, sys_v.tubes.port_b.h_outflow)) -
 sys_r, sol_r = simulate(m, 1.0)
 @test final(sol_r, sys_r.regulated.port_b.p) ≈ 6.0e5
 @test 0.85 < final(sol_r, sys_r.regulated.speed) < 1
+
+# The riser makes steam, and the salt loses tritium to a wall that has none
+@named below = MassFlowSource(medium = water, m_flow = 2, h = 1.25e6)
+@named above = PressureBoundary(medium = water, p = 7.0e6, h = 1.3e6)
+s, r = simulate(System([connect(below.port, riser.port_a), connect(riser.port_b, above.port)], t, [], []; systems = [riser, below, above], name = :m), 60.0)
+@test final(r, s.riser.port_b.h_outflow) ≈ 1.25e6 + 4 * 4.0e4 / 2 rtol = 1.0e-5
+@named inlet = MassFlowSource(medium = salt, m_flow = 0.5, T = 900.0, C = 1.0e-6)
+@named outlet = PressureBoundary(medium = salt, p = 2.0e5, T = 900.0, C = 1.0e-6)
+@named clean = FixedConcentration(C = 0, n = 5)
+s, r = simulate(System([connect(inlet.port, loop_pipe.port_a), connect(loop_pipe.port_b, outlet.port), connect(clean.port, loop_pipe.mole_tritium)], t, [], []; systems = [loop_pipe, inlet, outlet, clean], name = :m), 60.0)
+@test 0.9 < final(r, s.loop_pipe.C[5, 1]) / 1.0e-6 < 0.999

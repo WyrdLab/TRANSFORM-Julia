@@ -102,11 +102,12 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
     function segment(i, left, right, parts)
         over(x) = sum(w * at(x, j) for (j, w) in parts)
         mean(x) = sum(at(x, j) for (j, w) in parts) / length(parts)
-        # The one diameter and area that lose as much as the parts in a row, both in laminar flow, with 1 / (D² A), and with a constant friction factor, with 1 / (D A²).
+        # The one diameter and area that lose as much as the parts in a row, both in laminar flow, with 1 / (D² A), and where the friction factor is the same in all, with 1 / (D A²).
         # TRANSFORM takes the mean of each, and loses the narrow part: 21.5 in place of 40.9 Pa for 1 m of 40 mm and 1 m of 10 mm in laminar flow
         resists(f) = sum(w * at(geometry.dlength, j) * f(at(geometry.diameter, j), at(geometry.area, j)) for (j, w) in parts) / over(geometry.dlength)
         laminar, rough = resists((D, A) -> 1 / (D^2 * A)), resists((D, A) -> 1 / (D * A^2))
-        same = length(parts) == 1 || !(geometry.area isa AbstractArray || Symbolics.symbolic_type(geometry.area) isa Symbolics.ArraySymbolic)
+        many(x) = x isa AbstractArray || Symbolics.symbolic_type(x) isa Symbolics.ArraySymbolic
+        same = length(parts) == 1 || !(many(geometry.area) || many(geometry.diameter))
         diameter, area = same ? (mean(geometry.diameter), mean(geometry.area)) : (cbrt(rough / laminar^2), cbrt(laminar / rough^2))
         g = (; length = over(geometry.dlength), diameter, area, roughness = mean(geometry.roughness), share = over(geometry.dlength) / sum(at(geometry.dlength, j) for j in 1:n))
         # Each part is as heavy as the fluid of the volume it lies in, whichever way the fluid flows. TRANSFORM takes the density
@@ -122,7 +123,11 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
 
     # Heat transfer
     from_a(i) = sum(at(geometry.dlength, k) for k in 1:i) - at(geometry.dlength, i) / 2
-    from_inlet(i) = ifelse(m_flow[i] + m_flow[i + 1] >= 0, from_a(i), from_a(n) + at(geometry.dlength, n) / 2 - from_a(i))
+    # From one end to the other between Reynolds numbers of -100 and 100. With a jump the heat flow jumps too, and where it drives the flow back a pipe at rest never got on
+    function from_inlet(i)
+        share = clamp(0.5 + at(geometry.diameter, i) * (m_flow[i] + m_flow[i + 1]) / 2 / at(geometry.area, i) / mu[i] / 200, 0, 1)
+        return from_a(i) + (1 - share^2 * (3 - 2share)) * (from_a(n) + at(geometry.dlength, n) / 2 - 2from_a(i))
+    end
     function fluid_at_wall(i) # for the closures of heat and mass transfer
         diameter, G = at(geometry.diameter, i), abs(m_flow[i] + m_flow[i + 1]) / 2 / at(geometry.area, i)
         return (;
@@ -210,7 +215,9 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
         end
     end
 
-    start_values = [p => [p_start[i] for i in 1:n], h => h_start]
+    # The search for a steady state begins with a little flow. With none nothing ties the temperatures between two fluids to those at the ends, and the first step went astray
+    fall = start isa SteadyStart ? 1.0e-5 : 0
+    start_values = [p => [p_start[i] * (1 - fall * i) for i in 1:n], h => h_start]
     # In units of 10 g/s and 10 kW, see ADR 5
     balances = [[100 * m_b[i] for i in 1:n]; [E_b[i] / 1.0e4 for i in 1:n]]
     conditions = starting(start, start_values, balances)

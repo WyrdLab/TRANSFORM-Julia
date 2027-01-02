@@ -10,7 +10,7 @@ steam, and steam that condenses on a wall colder than saturation (Shah), with sm
 - Boiling ends where the film on the wall dries out, by default at the quality of Kon'kov for the heat flux `q_dryout` in
   W/m², at most 0.9. The change is `dx_dryout` wide to both sides, from 0.001 to 0.5. The heat flux of the wall itself has no effect on it.
 - With `critical_flux = 1` a film of steam also covers the wall where boiling would take more heat than the look-up table of Groeneveld
-  allows, also at a quality a little below 0. The film then dries out by this alone, up to a quality of 0.98, and `q_dryout` and `dx_dryout` have no effect. Another number is a factor on the table, see [`groeneveld_factor`](@ref). The change goes from there to 10 % more, and happens at the same wall temperature when the wall cools down. The table is for water. TRANSFORM: `Alphas_TwoPhase_3Region_CHFtransition`, which
+  allows, also at a quality a little below 0. The film then dries out by this alone, up to a quality of 1, and `q_dryout` and `dx_dryout` have no effect. Another number is a factor on the table, see [`groeneveld_factor`](@ref). The change goes from there to 10 % more, and happens at the same wall temperature when the wall cools down. The table is for water. TRANSFORM: `Alphas_TwoPhase_3Region_CHFtransition`, which
   changes to the coefficient of steam without a film.
 - Liquid takes part in boiling from a quality of -0.04 on.
 - A pipe in which steam becomes dry has drops left up to a quality of 1.2; one that holds only steam has none.
@@ -57,21 +57,21 @@ end
     liquid_laminar = laminar(X >= 0 ? sat.lambda_l : bulk.lambda)
     wet = begins(max(chen, liquid_laminar))
     isfinite(plain(critical_flux)) && (dx = oftype(dx, 0.02))
-    dry_from = isfinite(plain(critical_flux)) ? 1 - dx : clamp(min(0.9, konkov_dryout_quality(p, G, D, q_dryout)), dx, 1 - dx)
+    dry_from = isfinite(plain(critical_flux)) ? 1 + dx : clamp(min(0.9, konkov_dryout_quality(p, G, D, q_dryout)), dx, 1 - dx)
     film_of_steam() = max(groeneveld_delorme_film(medium, sat, p, D, G, xs, T_wall), laminar(lambda_steam))
     if isfinite(plain(critical_flux)) && T_wall > sat.T
         most = critical_flux * groeneveld_critical_flux(p, G, x)
         above = (wet * (T_wall - bulk.T) - most) / max(0.05 * most, 500) - 1
-        above > -1 && (wet = splice_tanh(film_of_steam(), wet, above, 1))
+        above > -1 && (wet = wet + clamp(T_wall - sat.T, 0, 1) * (splice_tanh(film_of_steam(), wet, above, 1) - wet)) # steam needs a wall above boiling: without a jump there
     end
-    warm = if xs - dry_from <= -dx
+    warm = if (isfinite(plain(critical_flux)) ? x : xs) - dry_from <= -dx
         wet
     else
         entered_wet = splice_tanh(1, 0, 0.95 - min(end_quality(medium, p_first, h_first, sat), end_quality(medium, p_last, h_last, sat)), 0.05)
         drops = entered_wet * splice_tanh(1, 0, T_wall - bulk.T + 1, 1)
         center, width = 0.95 + 0.15drops, 0.05 + 0.05drops
         film = x - center < width ? film_of_steam() : steam
-        splice_tanh(splice_tanh(steam, film, x - center, width), wet, xs - dry_from, dx)
+        splice_tanh(splice_tanh(steam, film, x - center, width), wet, (isfinite(plain(critical_flux)) ? x : xs) - dry_from, dx)
     end
     T_wall >= sat.T && return warm
 
