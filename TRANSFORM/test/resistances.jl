@@ -112,3 +112,54 @@ end
         @test [sol(x; idxs = sys.layer.C_gas[1, 1, 1]) for x in (3, 6)] ≈ values rtol = 1.0e-5
     end
 end
+
+@testset "nothing in between, and empty zones" begin
+    # Resistances_NoResistance: a layer without thickness, also where rounding makes it negative
+    @test conductance(Cylinder(r_inner = 0.1 + 0.2, r_outer = 0.3, length = 0.3), 2.0) == conductance(Sphere(r_inner = 0.1 + 0.2, r_outer = 0.3), 2.0) == conductance(Box(x = 0), 2.0) == Inf
+    for first in (MassConductance(KA = Inf, name = :first), MassConductance(R = 0, name = :first))
+        @named a = FixedConcentration(C = 5)
+        @named b = FixedConcentration(C = 1)
+        @named second = MassConductance(KA = 2 / 3)
+        sys, sol = simulate(System([connect(a.port, first.port_a), connect(first.port_b, second.port_a), connect(second.port_b, b.port)], t, [], []; systems = [a, b, first, second], name = :m), 1.0)
+        @test sol(1.0; idxs = [sys.first.port_b.C[1], sys.second.port_a.n_flow[1]]) ≈ [5, 8 / 3]
+    end
+    # A contact that becomes perfect at 1 s
+    @named a = FixedTemperature(T = 400.0)
+    @named b = FixedTemperature(T = 300.0)
+    @named contact = HeatConductance(R = max(0, 1 - t))
+    @named wall = HeatConductance(UA = 1.0)
+    sys, sol = simulate(System([connect(a.port, contact.port_a), connect(contact.port_b, wall.port_a), connect(wall.port_b, b.port)], t, [], []; systems = [a, b, contact, wall], name = :m), 2.0)
+    @test sol([0.5, 1.0, 2.0]; idxs = sys.wall.port_a.Q_flow[1]).u ≈ [100 / 1.5, 100, 100] rtol = 1.0e-6
+    # A fin in air whose coefficient changes: tanh(mL) / (mL)
+    for fin in (StraightFin(L = 0.02, th = 0.001), PinFin(L = 0.02, D = 0.002), UniformFin(L = 0.02, perimeter = 2.0, cross_area = 0.001))
+        @variables y(t)
+        sys, sol = simulate(System([y ~ fin_efficiency(fin, 50 + t, 200.0)], t; name = :m), 10.0)
+        @test sol(10.0; idxs = y) ≈ tanh(sqrt(60 * 2000 / 200) * 0.02) / (sqrt(60 * 2000 / 200) * 0.02) rtol = 1.0e-9
+    end
+    @variables y(t)
+    sys, sol = simulate(System([y ~ fin_efficiency(AnnularFin(r_inner = 0.01, r_outer = 0.02, th = 0.001), 50 + t, 200.0)], t; name = :m), 10.0)
+    @test sol(10.0; idxs = y) ≈ fin_efficiency(AnnularFin(r_inner = 0.01, r_outer = 0.02, th = 0.001), 60.0, 200.0)
+    # Heat into an empty zone goes to the area where it begins, as in VariableArea_EmptyZone; a thin one covers only its own area
+    for (zones, areas, T_a, heat) in (([0.5, 0, 0.5], [0.5, 0.5], [300, 400, 400], [0, 100]), ([1.0, 0, 0], [0.5, 0.5], [350, 400, 400], [0, 100]), ([0, 0, 1.0], [0.5, 0.5], [300, 300, 350], [100, 0]), ([0.5, 2.0e-9, 0.5 - 2.0e-9], [0.5, 0.5], [300, 400, 400], [0, 100]))
+        @named shared = SharedArea(; zones, areas)
+        @named into = FixedHeatFlow(Q_flow = [0.0, 100, 0], n = 3)
+        @named wall = FixedTemperature(T = [300.0, 400], n = 2)
+        sys, sol = simulate(System([connect(into.port, shared.port_a), connect(wall.port, shared.port_b)], t, [], []; systems = [shared, into, wall], name = :m), 1.0)
+        @test sol(1.0; idxs = [sys.shared.port_a.T[i] for i in 1:3]) ≈ T_a rtol = 1.0e-6
+        @test sol(1.0; idxs = [-sys.shared.port_b.Q_flow[j] for j in 1:2]) ≈ heat atol = 1.0e-4
+    end
+    # Hydrogen on a metal from nothing on: both sides stay in balance; and with a limited speed for two elements, one of them below 0
+    for (C, exponent, at_end) in ((t^2, 2, 1.0), (t, 2, 1.0), (1.0e-12, 2, 1.0e-6), (t, 1, 1.0))
+        @named gas = FixedConcentration(; C)
+        @named surface = SolubilityInterface(; exponent)
+        @named metal = MassConductance(KA = 1.0)
+        @named vacuum = FixedConcentration(C = 0)
+        sys, sol = simulate(System([connect(gas.port, surface.port_a), connect(surface.port_b, metal.port_a), connect(metal.port_b, vacuum.port)], t, [], []; systems = [gas, surface, metal, vacuum], name = :m), 1.0)
+        @test sol(1.0; idxs = sys.metal.port_a.n_flow[1]) ≈ at_end rtol = 1.0e-4
+    end
+    @named gas = FixedConcentration(C = 1, n = 2)
+    @named surface = SolubilityInterface(; exponent = 2, kA = 6.0, n = 2)
+    @named metal = FixedConcentration(C = [0.5, -0.5], n = 2)
+    sys, sol = simulate(System([connect(gas.port, surface.port_a), connect(surface.port_b, metal.port)], t, [], []; systems = [gas, surface, metal], name = :m), 1.0)
+    @test sol(1.0; idxs = [sys.surface.port_a.n_flow[i] for i in 1:2]) ≈ [3 * 0.75, 3 * 1.25]
+end

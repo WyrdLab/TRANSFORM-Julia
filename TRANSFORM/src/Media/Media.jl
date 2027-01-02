@@ -7,7 +7,7 @@ property functions of `interface.jl` with it, so a new medium is a new type with
 module Media
 
 using StaticArrays: StaticArrays, FieldVector, Size
-using Symbolics: @register_symbolic, @register_array_symbolic
+using Symbolics: @register_symbolic, @register_derivative, @register_array_symbolic
 using ..Math: plain, cubic_hermite, splice_tanh, smooth_slopes
 using ForwardDiff: ForwardDiff
 

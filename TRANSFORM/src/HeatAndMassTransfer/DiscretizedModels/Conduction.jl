@@ -11,17 +11,18 @@ Heat conduction in a solid in one, two or three directions, and the diffusion of
   each cell there, the lower direction first. Other faces are adiabatic. A full circle is closed, and an axis or a pole has no port.
 - `start`: a [`FixedStart`](@ref) or [`SteadyStart`](@ref); its `T` is a number or an array of the size `n`.
 - `q`: heat source in W/m³. A number, an expression in time, a function of the temperature of a cell, as in `q = T -> j^2 * resistivity(T)`, or an array of these of the size `n`.
-- `diffusing`: substances and their diffusion coefficients in m²/s, numbers or functions of the temperature, as in `diffusing = (tritium = DIFFUSION[:T_SS316],)`. Each has
-  the same faces as the heat, as ports `tritium_a1`, ..., see [`MolePort`](@ref), a start concentration `C_start` and a `source` in mol/(m³·s), as `q` but with functions of the concentrations,
-  as in `source = C -> -decay * C.tritium`. For several substances these are named tuples. Substances do not change the material.
-- `velocity`: of a material that moves through the component along each direction, in m/s. It carries heat and substances, and enters with the temperature and concentration of the port there.
-  Not along a radius or around an axis.
+- `diffusing`: substances and their diffusion coefficients in m²/s, numbers or functions of the temperature, as in `diffusing = (hydrogen = DIFFUSION[:H2_SS316],)`. Each has
+  the same faces as the heat, as ports `hydrogen_a1`, ..., see [`MolePort`](@ref), a start concentration `C_start` and a `source` in mol/(m³·s), as `q` but with functions of the concentrations,
+  as in `source = C -> -decay * C.hydrogen`. For several substances these are named tuples. Substances do not change the material.
+- `velocity`: of a material that moves through the component along each direction, in m/s. It carries heat and substances (in TRANSFORM only heat), and enters with the temperature and concentration of
+  the port there. The flows at those ports contain what the material carries, its heat counted from 298.15 K, so that two of them can be joined; without a port it leaves as it is. To cool or heat the
+  material on its way, use `:cells` or the other faces. Not along a radius or around an axis.
 - `n_parallel`: the flows at the ports are those of this many solids together.
 
-`T[i, j, k]` is the mean temperature of a cell, and `C_tritium[i, j, k]` its mean concentration. A steady wall with a uniform heat source is exact for any number of cells, if its conductivity is
-constant; TRANSFORM has this as `ParabolicFlux`. One cell is a lumped wall. Else the error falls with the square of the cell size, but only in proportion to it where a solid is warmer on one
-side of its axis or pole than on the other. TRANSFORM: `DiscretizedModels.Conduction_1D` to `3D`, `HMTransfer_1D` to `3D`, `ClassicalMethod.Cylinder_FD`,
-`Volumes.SimpleWall` and `UnitVolume`.
+`T[i, j, k]` is the mean temperature of a cell, and `C_hydrogen[i, j, k]` its mean concentration. One cell is a lumped wall. At rest, along one direction, with a constant conductivity and a uniform heat
+source the mean and the flows are exact for any number of cells. Else the error falls with the square of the cell size, and only in proportion to it where the material moves, and where a solid is
+warmer on one side of its axis or pole than on the other. TRANSFORM: `DiscretizedModels.Conduction_1D` to `3D`, `HMTransfer_1D` to `3D`, `ClassicalMethod.Cylinder_FD`,
+`Volumes.SimpleWall` and `UnitVolume`; `ParabolicFlux` there is exact for the same walls.
 """
 @component function Conduction(;
         name, material, geometry, n = 1, ports = (:a1, :b1), start, q = 0, diffusing = (;), C_start = 0, source = 0, velocity = (0, 0, 0), n_parallel = 1
@@ -45,7 +46,7 @@ side of its axis or pole than on the other. TRANSFORM: `DiscretizedModels.Conduc
     closed(d) = d == 2 && !(geometry isa Box) && limits(geometry)[2][2] > 2π * (1 - 1.0e-9)
     for d in 1:3, (side, x) in zip((:a, :b), limits(geometry)[d])
         port = Symbol(side, d)
-        port in ports && (closed(d) || area_along(geometry, d)(x) < 1.0e-12) && throw(ArgumentError("nothing passes at $port: a closed circle, an axis or a pole"))
+        port in ports && (closed(d) || d == 1 && x <= 0 && !(geometry isa Box) || geometry isa Sphere && d == 3 && sin(x) < 1.0e-12) && throw(ArgumentError("nothing passes at $port: a closed circle, an axis or a pole"))
     end
     moves(d) = !isequal(velocity[d], 0)
     any(d -> moves(d) && !(geometry isa Box || geometry isa Cylinder && d == 3), 1:3) && throw(ArgumentError("the solid cannot move along a radius or around an axis"))
@@ -53,10 +54,9 @@ side of its axis or pole than on the other. TRANSFORM: `DiscretizedModels.Conduc
     matrices = [line_matrix(area_along(geometry, d), edges[d]; closed = closed(d), open_a = Symbol(:a, d) in ports, open_b = Symbol(:b, d) in ports) for d in 1:3]
     factor(d, i) = line_factor(geometry, d, (edges[k][i[k]:(i[k] + 1)] for k in 1:3)...)
 
-    # The same for heat and for each substance. `value`: temperature or concentration; `coefficient(i)`: conductivity or diffusion coefficient in a cell
+    # The same for heat and for each substance. `level`: temperature or concentration; `coefficient`: conductivity or diffusion coefficient in a cell; `content(u)`: what 1 m³ of material holds
     parts, vars, eqs = System[], [], Equation[]
-    # `carried(i, u)`: what 1 m³ of material brings into cell i when it comes from where the temperature or concentration is u
-    function spread!(Port, prefix, level, rate, coefficient, potential, flow, carried)
+    function spread!(Port, prefix, level, rate, coefficient, potential, flow, content)
         net = zeros(Num, sizes)
         faces(d) = CartesianIndices(ntuple(k -> k == d ? 1 : sizes[k], 3)) # the cells at the first face
         cell(i, d, m) = CartesianIndex(ntuple(k -> k == d ? m : i[k], 3))
@@ -73,9 +73,9 @@ side of its axis or pole than on the other. TRANSFORM: `DiscretizedModels.Conduc
                 return parts[end]
             end
             for (l, i) in enumerate(faces(d))
-                outer(p, edge) = p === nothing ? nothing : (getproperty(p, potential)[l], edge)
                 side(k) = k == 0 ? (closed(d) ? cell(i, d, m - 1) : a) : k == m ? (closed(d) ? cell(i, d, 1) : b) : cell(i, d, k)
                 u(s) = s isa CartesianIndex ? level[s] : getproperty(s, potential)[l]
+                speed = moves(d) ? velocity[d] * sum(V[cell(i, d, k)] for k in 1:(m - 1)) / (edges[d][end] - edges[d][1]) : 0 # m³/s
                 for k in 1:m
                     left, right = side(k - 1), side(k)
                     if left === nothing || right === nothing
@@ -84,16 +84,15 @@ side of its axis or pole than on the other. TRANSFORM: `DiscretizedModels.Conduc
                         push!(eqs, drop[k, l] ~ (coefficient(left, right, l) + coefficient(right, left, l)) / 2 * (u(left) - u(right)))
                     end
                     row = matrices[d][k, :]
-                    push!(eqs, through[k, l] ~ factor(d, i) * sum(row[j] * drop[j, l] for j in 1:m if row[j] != 0; init = 0))
+                    conducted = factor(d, i) * sum(row[j] * drop[j, l] for j in 1:m if row[j] != 0; init = 0)
+                    # Through a face without a port the material goes as it is
+                    carried = moves(d) ? max(speed, 0) * content(u(left === nothing ? right : left)) - max(-speed, 0) * content(u(right === nothing ? left : right)) : 0
+                    push!(eqs, through[k, l] ~ conducted + carried)
                 end
                 a === nothing || push!(eqs, getproperty(a, flow)[l] ~ n_parallel * through[1, l])
                 b === nothing || push!(eqs, getproperty(b, flow)[l] ~ -n_parallel * through[m, l])
                 for k in 1:(m - 1)
-                    here = cell(i, d, k)
-                    net[here] += through[k, l] - through[k + 1, l]
-                    moves(d) || continue
-                    from(s) = s === nothing ? 0 : carried(here, u(s))
-                    net[here] += V[here] / (edges[d][k + 1] - edges[d][k]) * (max(velocity[d], 0) * from(side(k - 1)) + max(-velocity[d], 0) * from(side(k + 1)))
+                    net[cell(i, d, k)] += through[k, l] - through[k + 1, l]
                 end
             end
         end
@@ -110,14 +109,13 @@ side of its axis or pole than on the other. TRANSFORM: `DiscretizedModels.Conduc
     @variables (T(t))[1:sizes[1], 1:sizes[2], 1:sizes[3]] [description = "Mean temperature of each cell"]
     pushfirst!(vars, T)
     lambda(side, other, l) = solid_conductivity(material, side isa CartesianIndex ? T[side] : side.T[l])
-    brought(i, T_from) = solid_density(material) * solid_heat_capacity(material, (T[i] + T_from) / 2) * (T_from - T[i])
-    net = spread!(HeatPort, :port_, T, :Q_flow, lambda, :T, :Q_flow, brought)
     heat = in_cell(:q, q)
+    net = spread!(HeatPort, :port_, T, :Q_flow, lambda, :T, :Q_flow, T -> solid_density(material) * solid_enthalpy(material, T))
     balances = [net[i] + V[i] * heat(i, T[i]) for i in CartesianIndices(V)]
     for i in CartesianIndices(V)
         push!(eqs, D(T[i]) ~ balances[i] / (solid_density(material) * solid_heat_capacity(material, T[i]) * V[i]))
     end
-    start_values = Any[T => filled3(start.T, sizes)]
+    start_values, given = Any[T => filled3(start.T, sizes)], Any[]
     # In units of 10 W, see ADR 5
     balances = Any[vec(balances) ./ 10;]
 
@@ -129,13 +127,13 @@ side of its axis or pole than on the other. TRANSFORM: `DiscretizedModels.Conduc
         C = concentrations[substance]
         push!(vars, C)
         # At a face the coefficient of the cell: the temperature there is known only where heat passes too
-        spreading(side, other, l) = (i = side isa CartesianIndex ? side : other; coefficient isa Function ? coefficient(T[i]) : coefficient)
-        net = spread!(MolePort, Symbol(substance, :_), C, Symbol(:n_flow_, substance), spreading, :C, :n_flow, (i, C_from) -> C_from - C[i])
+        spreading(side, other, l) = (i = side isa CartesianIndex ? side : other; coefficient isa Function ? coefficient(T[i]) : isequal(coefficient, 0) ? 1.0e-30 : coefficient) # with 0 nothing would give the concentration at a port without a connection
+        net = spread!(MolePort, Symbol(substance, :_), C, Symbol(:n_flow_, substance), spreading, :C, :n_flow, identity)
         made = in_cell(Symbol(:source_, substance), mine(source))
         append!(eqs, [D(C[i]) ~ net[i] / V[i] + made(i, map(C -> C[i], concentrations)) for i in CartesianIndices(V)])
-        push!(start_values, C => filled3(mine(C_start), sizes))
+        push!(given, C => filled3(mine(C_start), sizes))
     end
-    return System([inputs.equations; eqs], t, [inputs.variables; vars], inputs.parameters; name, systems = parts, starting(start, start_values, balances)...)
+    return System([inputs.equations; eqs], t, [inputs.variables; vars], inputs.parameters; name, systems = parts, with_traces(starting(start, start_values, balances), given)...) # concentrations start at their values also in a steady start, as in a fluid
 end
 # An array may leave out the directions with one cell
 filled3(x, sizes) = x isa AbstractArray && length(x) == prod(sizes) ? reshape(x, sizes) : filled(x, sizes...)

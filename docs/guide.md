@@ -402,8 +402,8 @@ sol_r[sys_r.rod.T[1, 1, 5]][end]   # near the axis, at half height
 
 - `q` may be a number, an expression in time, a function of the temperature or an array of these.
 - A full circle, as in `n = (5, 12, 1)`, is closed.
-- `diffusing = (tritium = DIFFUSION[:T_SS316],)` lets a substance move through the same cells. It has ports of its own, `tritium_a1` and so on; `FixedConcentration`, `MassConductance` and `SolubilityInterface` connect to them.
-- For a steady wall with a constant conductivity one cell is exact. The default scheme of TRANSFORM needs more cells; to compare, choose its `ParabolicFlux`.
+- `diffusing = (hydrogen = DIFFUSION[:H2_SS316],)` lets a substance move through the same cells. It has ports of its own, `hydrogen_a1` and so on; `FixedConcentration`, `MassConductance` and `SolubilityInterface` connect to them.
+- For a steady wall with a constant conductivity and the same heat source everywhere one cell is exact. The default scheme of TRANSFORM needs more cells; to compare, choose its `ParabolicFlux`.
 
 A wall that stores no heat is a `HeatConductance(UA = conductance(Cylinder(r_inner = 0.01, r_outer = 0.012, length = 2.0), 15.0))`. Surfaces far apart in temperature exchange heat by `Radiation`, and `fin_efficiency(StraightFin(L = 0.02, th = 0.001), alpha, lambda)` tells how much a fin helps. `SharedArea` lays zones of changing size, such as water and steam in a tank, along a wall.
 
@@ -452,6 +452,17 @@ The fluids are two `GenericPipe`s and may differ. To change the conductance afte
 - The correlations are for a flow along the tubes. Baffles make it cross them: give the shell one `BaffledShell(...)` with the sizes of the bundle, both as `friction` and as `heat_transfer`.
 - Each fluid is a row of mixed volumes, so too few of them transfer too little heat. Try `2n`.
 - The wall has two nodes across. With tubes of 20 mm and a wall of 3 mm the heat was 0.4 % above the solution by hand, and 0.03 % with `n_r = 8`.
+
+**Plates and printed circuits** are a `PlateHX`, two sets of channels with a flat wall between them. `plate_channels` and `printed_channels` give the sizes for the usual stacks:
+
+```julia
+sizes = plate_channels(height_1 = 0.004, height_2 = 0.006, width = 0.2, length = 0.5, thickness = 5.0e-4, n_1 = 20, n_2 = 20)
+@named plates = PlateHX(
+    side_1 = (; sizes.side_1..., medium = water, heat_transfer = TwoRegionNusselt(), start = FixedStart(p = 2.0e5, T = 350.0)),
+    side_2 = (; sizes.side_2..., medium = water, heat_transfer = TwoRegionNusselt(), start = FixedStart(p = 2.0e5, T = 300.0)),
+    wall = (; geometry = sizes.wall, material = SS316())
+)
+```
 
 **For a first estimate**, or an exchanger that answers at once, take the effectiveness of the arrangement. The same formulas size it:
 

@@ -1,4 +1,4 @@
-export AbstractSolid, SS316, ConstantSolid, UO2, ZrNb, HeliumGap, solid_density, solid_heat_capacity, solid_conductivity
+export AbstractSolid, SS316, ConstantSolid, UO2, ZrNb, HeliumGap, solid_density, solid_heat_capacity, solid_enthalpy, solid_conductivity
 
 """
     AbstractSolid
@@ -11,6 +11,14 @@ abstract type AbstractSolid end
 function solid_density end
 function solid_heat_capacity end
 function solid_conductivity end
+"    solid_enthalpy(s, T)\n\nHeat in J/kg that the solid takes up from 298.15 K to `T`: the integral of its heat capacity."
+function solid_enthalpy(s::AbstractSolid, T)
+    points, step = (0.06943184420297371, 0.33000947820757187, 0.6699905217924281, 0.9305681557970262), (T - 298.15) / 8
+    weights = (0.17392742256872692, 0.32607257743127307, 0.32607257743127307, 0.17392742256872692)
+    return step * sum(w * solid_heat_capacity(s, 298.15 + step * (k + x)) for k in 0:7 for (x, w) in zip(points, weights))
+end
+@register_symbolic solid_enthalpy(s::AbstractSolid, T)
+@register_derivative solid_enthalpy(s, T) 2 solid_heat_capacity(s, T)
 
 "Stainless steel 316. TRANSFORM: `Media.Solids.SS316`, fits from aksteel.com."
 struct SS316 <: AbstractSolid end

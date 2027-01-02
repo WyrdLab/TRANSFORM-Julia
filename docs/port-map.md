@@ -2,7 +2,7 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 495 ported, 376 replaced, 132 left out, 284 not yet.
+1287 classes: 488 ported, 386 replaced, 132 left out, 281 not yet.
 
 Materials ported, by the name of their package in `Media`. Solids: all with the same name, except `UO2`, `ZrNb_E125` as `ZrNb`, `Helium` as `HeliumGap`, `Hastelloy_N_Haynes` as `HastelloyN`, `Copper.OFHC_RRR200` as `Copper`, `FiberGlassGeneric` as `FiberGlass`, `Graphite_0` to `Graphite_4` as `Graphite(fluence = ...)`, `Sodium` as `SodiumSolid`, `Lambda_fT_d_7763_cp_fT` as `GenericSolid`; those with constant values as `ConstantSolid`. Fluids: see `Liquid` and the liquids below it in `Liquids/Liquid.jl`, each with the TRANSFORM name in its description; carbon dioxide, helium, hydrogen, nitrogen and R134a as `CoolPropFluid`; `HeXe` as `HeliumXenon`; trace substances as `WithTraces`; water, also `LinearWaterHot` and `Water_ph`, as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
@@ -49,10 +49,10 @@ To be recorded when a license is free:
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.StraightAnnulus` | ported as `FlowChannel(CrossSection(:annulus; ...))` |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.StraightDuct` | ported as `FlowChannel(CrossSection(:rectangle; ...))` |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.StraightPipe` | ported as `StraightPipe` |
-| `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.CompactPlateHX` | not yet |
+| `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.CompactPlateHX` | ported as `plate_channels` for a `PlateHX` |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.ConcentricTubeHX` | ported as `Shell` with one tube |
-| `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.GenericHX` | not yet |
-| `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.PrintedCircuitHX` | not yet |
+| `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.GenericHX` | replaced by `PlateHX` or `HeatExchanger`; a `FlowChannel` may have a value for each volume, the wall has one size |
+| `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.PrintedCircuitHX` | ported as `printed_channels` for a `PlateHX` |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.ShellAndTubeHX` | ported as `Shell` |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.StraightPipeHX` | ported as `Shell` with an `area`; the tubes are a `StraightPipe` |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wall.GenericPipe` | not yet |
@@ -623,7 +623,7 @@ To be recorded when a license is free:
 | `BoundaryConditions.Heat.CounterFlow` | ported as the `counter_flow` of `HeatConductance` |
 | `BoundaryConditions.Heat.HeatFlow` | ported as `FixedHeatFlow` |
 | `BoundaryConditions.Heat.HeatFlow_multi` | ported as `FixedHeatFlow` with `n` |
-| `BoundaryConditions.Heat.ParallelFlow` | ported as the `counter_flow` of `HeatConductance` |
+| `BoundaryConditions.Heat.ParallelFlow` | replaced by the `n_parallel` of `Conduction`, `GenericPipe` and others |
 | `BoundaryConditions.Heat.Temperature` | ported as `FixedTemperature` |
 | `BoundaryConditions.Heat.Temperature_multi` | ported as `FixedTemperature` with `n` |
 | `BoundaryConditions.Mass.AdiabaticMass` | replaced by nothing: an unconnected port lets no substance through |
@@ -633,7 +633,7 @@ To be recorded when a license is free:
 | `BoundaryConditions.Mass.CounterFlow` | ported as the `counter_flow` of `MassConductance` |
 | `BoundaryConditions.Mass.MassFlow` | ported as `FixedMoleFlow` |
 | `BoundaryConditions.Mass.MassFlow_multi` | ported as `FixedMoleFlow` |
-| `BoundaryConditions.Mass.ParallelFlow` | ported as the `counter_flow` of `MassConductance` |
+| `BoundaryConditions.Mass.ParallelFlow` | replaced by the `n_parallel` of `Conduction` |
 | `ClosureRelations.Geometry.ConductionIcons` | left out: pictures |
 | `ClosureRelations.Geometry.Models.Cylinder_1D_r` | ported as `Cylinder` |
 | `ClosureRelations.Geometry.Models.Cylinder_1D_theta` | ported as `Cylinder` |
@@ -723,59 +723,59 @@ To be recorded when a license is free:
 | `DiscretizedModels.HMTransfer_1D` | ported as `Conduction` |
 | `DiscretizedModels.HMTransfer_2D` | ported as `Conduction` |
 | `DiscretizedModels.HMTransfer_3D` | ported as `Conduction` |
-| `DiscretizedModels.BaseClasses.ParabolicFluxLine` | ported in `Conduction` |
+| `DiscretizedModels.BaseClasses.ParabolicFluxLine` | replaced by the scheme of `Conduction`, exact for the same steady walls |
 | `DiscretizedModels.BaseClasses.Dimensions_1.ArrheniusMassDiffusionCoefficient` | ported as the `diffusing` of `Conduction`: a number, an `Arrhenius` or any function of the temperature |
-| `DiscretizedModels.BaseClasses.Dimensions_1.BackwardDifferenceMass_1O` | replaced by the more exact `ParabolicFlux`, which `Conduction` always uses |
-| `DiscretizedModels.BaseClasses.Dimensions_1.BackwardDifference_1O` | replaced by the more exact `ParabolicFlux`, which `Conduction` always uses |
-| `DiscretizedModels.BaseClasses.Dimensions_1.ForwardDifferenceMass_1O` | replaced by the more exact `ParabolicFlux`, which `Conduction` always uses |
-| `DiscretizedModels.BaseClasses.Dimensions_1.ForwardDifference_1O` | replaced by the more exact `ParabolicFlux`, which `Conduction` always uses |
-| `DiscretizedModels.BaseClasses.Dimensions_1.GenericHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_1.BackwardDifferenceMass_1O` | replaced by the scheme of `Conduction`, exact for the steady walls for which `ParabolicFlux` is |
+| `DiscretizedModels.BaseClasses.Dimensions_1.BackwardDifference_1O` | replaced by the scheme of `Conduction`, exact for the steady walls for which `ParabolicFlux` is |
+| `DiscretizedModels.BaseClasses.Dimensions_1.ForwardDifferenceMass_1O` | replaced by the scheme of `Conduction`, exact for the steady walls for which `ParabolicFlux` is |
+| `DiscretizedModels.BaseClasses.Dimensions_1.ForwardDifference_1O` | replaced by the scheme of `Conduction`, exact for the steady walls for which `ParabolicFlux` is |
+| `DiscretizedModels.BaseClasses.Dimensions_1.GenericHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
 | `DiscretizedModels.BaseClasses.Dimensions_1.GenericMassDiffusionCoefficient` | ported as the `diffusing` of `Conduction`: a number, an `Arrhenius` or any function of the temperature |
 | `DiscretizedModels.BaseClasses.Dimensions_1.GenericMassGeneration` | ported as the `source` of `Conduction` |
-| `DiscretizedModels.BaseClasses.Dimensions_1.OhmicHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
-| `DiscretizedModels.BaseClasses.Dimensions_1.ParabolicFlux` | ported in `Conduction` |
-| `DiscretizedModels.BaseClasses.Dimensions_1.ParabolicFluxMass` | ported in `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_1.OhmicHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_1.ParabolicFlux` | replaced by the scheme of `Conduction`, exact for the same steady walls |
+| `DiscretizedModels.BaseClasses.Dimensions_1.ParabolicFluxMass` | replaced by the scheme of `Conduction`, exact for the same steady walls |
 | `DiscretizedModels.BaseClasses.Dimensions_1.PartialDistributedFlow` | replaced by the body of `Conduction` |
 | `DiscretizedModels.BaseClasses.Dimensions_1.PartialDistributedMassFlow` | replaced by the body of `Conduction` |
 | `DiscretizedModels.BaseClasses.Dimensions_1.PartialDistributedVolume` | replaced by the body of `Conduction` |
-| `DiscretizedModels.BaseClasses.Dimensions_1.PartialInternalHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_1.PartialInternalHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
 | `DiscretizedModels.BaseClasses.Dimensions_1.PartialInternalMassGeneration` | ported as the `source` of `Conduction` |
 | `DiscretizedModels.BaseClasses.Dimensions_1.PartialMassDiffusionCoefficient` | replaced by the body of `Conduction` |
 | `DiscretizedModels.BaseClasses.Dimensions_1.Summary` | replaced by reading the variables of the solution |
-| `DiscretizedModels.BaseClasses.Dimensions_1.TotalHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
-| `DiscretizedModels.BaseClasses.Dimensions_1.VolumetricHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_1.TotalHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_1.VolumetricHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
 | `DiscretizedModels.BaseClasses.Dimensions_1.VolumetricMassGeneration` | ported as the `source` of `Conduction` |
-| `DiscretizedModels.BaseClasses.Dimensions_2.ForwardDifferenceMass_1O` | replaced by the more exact `ParabolicFlux`, which `Conduction` always uses |
-| `DiscretizedModels.BaseClasses.Dimensions_2.ForwardDifference_1O` | replaced by the more exact `ParabolicFlux`, which `Conduction` always uses |
-| `DiscretizedModels.BaseClasses.Dimensions_2.GenericHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_2.ForwardDifferenceMass_1O` | replaced by the scheme of `Conduction`, exact for the steady walls for which `ParabolicFlux` is |
+| `DiscretizedModels.BaseClasses.Dimensions_2.ForwardDifference_1O` | replaced by the scheme of `Conduction`, exact for the steady walls for which `ParabolicFlux` is |
+| `DiscretizedModels.BaseClasses.Dimensions_2.GenericHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
 | `DiscretizedModels.BaseClasses.Dimensions_2.GenericMassGeneration` | ported as the `source` of `Conduction` |
-| `DiscretizedModels.BaseClasses.Dimensions_2.OhmicHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
-| `DiscretizedModels.BaseClasses.Dimensions_2.ParabolicFlux` | ported in `Conduction` |
-| `DiscretizedModels.BaseClasses.Dimensions_2.ParabolicFluxMass` | ported in `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_2.OhmicHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_2.ParabolicFlux` | replaced by the scheme of `Conduction`, exact for the same steady walls |
+| `DiscretizedModels.BaseClasses.Dimensions_2.ParabolicFluxMass` | replaced by the scheme of `Conduction`, exact for the same steady walls |
 | `DiscretizedModels.BaseClasses.Dimensions_2.PartialDistributedFlow` | replaced by the body of `Conduction` |
 | `DiscretizedModels.BaseClasses.Dimensions_2.PartialDistributedMassFlow` | replaced by the body of `Conduction` |
 | `DiscretizedModels.BaseClasses.Dimensions_2.PartialDistributedVolume` | replaced by the body of `Conduction` |
-| `DiscretizedModels.BaseClasses.Dimensions_2.PartialInternalHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_2.PartialInternalHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
 | `DiscretizedModels.BaseClasses.Dimensions_2.PartialInternalMassGeneration` | ported as the `source` of `Conduction` |
 | `DiscretizedModels.BaseClasses.Dimensions_2.Summary` | replaced by reading the variables of the solution |
-| `DiscretizedModels.BaseClasses.Dimensions_2.TotalHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
-| `DiscretizedModels.BaseClasses.Dimensions_2.VolumetricHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_2.TotalHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_2.VolumetricHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
 | `DiscretizedModels.BaseClasses.Dimensions_2.VolumetricMassGeneration` | ported as the `source` of `Conduction` |
-| `DiscretizedModels.BaseClasses.Dimensions_3.ForwardDifferenceMass_1O` | replaced by the more exact `ParabolicFlux`, which `Conduction` always uses |
-| `DiscretizedModels.BaseClasses.Dimensions_3.ForwardDifference_1O` | replaced by the more exact `ParabolicFlux`, which `Conduction` always uses |
-| `DiscretizedModels.BaseClasses.Dimensions_3.GenericHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_3.ForwardDifferenceMass_1O` | replaced by the scheme of `Conduction`, exact for the steady walls for which `ParabolicFlux` is |
+| `DiscretizedModels.BaseClasses.Dimensions_3.ForwardDifference_1O` | replaced by the scheme of `Conduction`, exact for the steady walls for which `ParabolicFlux` is |
+| `DiscretizedModels.BaseClasses.Dimensions_3.GenericHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
 | `DiscretizedModels.BaseClasses.Dimensions_3.GenericMassGeneration` | ported as the `source` of `Conduction` |
-| `DiscretizedModels.BaseClasses.Dimensions_3.OhmicHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
-| `DiscretizedModels.BaseClasses.Dimensions_3.ParabolicFlux` | ported in `Conduction` |
-| `DiscretizedModels.BaseClasses.Dimensions_3.ParabolicFluxMass` | ported in `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_3.OhmicHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_3.ParabolicFlux` | replaced by the scheme of `Conduction`, exact for the same steady walls |
+| `DiscretizedModels.BaseClasses.Dimensions_3.ParabolicFluxMass` | replaced by the scheme of `Conduction`, exact for the same steady walls |
 | `DiscretizedModels.BaseClasses.Dimensions_3.PartialDistributedFlow` | replaced by the body of `Conduction` |
 | `DiscretizedModels.BaseClasses.Dimensions_3.PartialDistributedMassFlow` | replaced by the body of `Conduction` |
 | `DiscretizedModels.BaseClasses.Dimensions_3.PartialDistributedVolume` | replaced by the body of `Conduction` |
-| `DiscretizedModels.BaseClasses.Dimensions_3.PartialInternalHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_3.PartialInternalHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
 | `DiscretizedModels.BaseClasses.Dimensions_3.PartialInternalMassGeneration` | ported as the `source` of `Conduction` |
 | `DiscretizedModels.BaseClasses.Dimensions_3.Summary` | replaced by reading the variables of the solution |
-| `DiscretizedModels.BaseClasses.Dimensions_3.TotalHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
-| `DiscretizedModels.BaseClasses.Dimensions_3.VolumetricHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_3.TotalHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_3.VolumetricHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
 | `DiscretizedModels.BaseClasses.Dimensions_3.VolumetricMassGeneration` | ported as the `source` of `Conduction` |
 | `DiscretizedModels.BaseClasses.Functions.emptyZoneShares` | replaced by a zone that is a billionth wider in `SharedArea` |
 | `DiscretizedModels.BaseClasses.Functions.fluxMoments` | ported as the function `line_matrix` |
@@ -835,13 +835,13 @@ To be recorded when a license is free:
 | `Interfaces.Records.InitialConditions.BaseClasses.Ts2D` | replaced by the `start` of a component: `FixedStart` or `SteadyStart` |
 | `Interfaces.Records.InitialConditions.BaseClasses.Ts3D` | replaced by the `start` of a component: `FixedStart` or `SteadyStart` |
 | `Interfaces.Records.InitialConditions.BaseClasses.Ts3Dold` | replaced by the `start` of a component: `FixedStart` or `SteadyStart` |
-| `Resistances.Heat.Contact` | replaced by `HeatConductance(UA = A / R)`, with `R` in m²K/W |
+| `Resistances.Heat.Contact` | replaced by `HeatConductance(R = r / A)`, with `r` in m²K/W |
 | `Resistances.Heat.Convection` | replaced by `HeatConductance(UA = alpha * A)` |
 | `Resistances.Heat.ConvectionMedia` | ported as the function `convection` for the `UA` of a `HeatConductance` |
 | `Resistances.Heat.ConvectionMediaSimple` | ported as the function `convection` for the `UA` of a `HeatConductance` |
 | `Resistances.Heat.ConvectionMedia_singleNode` | ported as the function `convection` for the `UA` of a `HeatConductance` |
 | `Resistances.Heat.Cylinder` | replaced by `HeatConductance(UA = conductance(geometry, lambda))` |
-| `Resistances.Heat.Fin` | replaced by `HeatConductance(UA = alpha * (A + fin_efficiency(fin, alpha, lambda) * n * fin_area(fin)))` |
+| `Resistances.Heat.Fin` | replaced by `HeatConductance(UA = alpha * fin_efficiency(fin, alpha, lambda) * n * fin_area(fin))`, like there without the free wall |
 | `Resistances.Heat.GasLayer` | ported as the function `gas_layer` for the `UA` of a `HeatConductance` |
 | `Resistances.Heat.Plane` | replaced by `HeatConductance(UA = conductance(geometry, lambda))` |
 | `Resistances.Heat.Radiation` | ported as `Radiation` |
@@ -866,8 +866,8 @@ To be recorded when a license is free:
 | `Sensors.BaseClasses.PartialRelativeSensor` | replaced by reading the variable, see the guide |
 | `Sensors.BaseClasses.PartialRotationIcon_withValueIndicator` | left out: pictures |
 | `Sensors.BaseClasses.PartialTwoPortSensor` | replaced by reading the variable, see the guide |
-| `Volumes.SimpleWall` | ported as `Conduction` with one cell, whose temperature is a parabola between the ports, also right with a heat source |
-| `Volumes.SimpleWall_Cylinder` | ported as `Conduction` with one cell, whose temperature is a parabola between the ports, also right with a heat source |
+| `Volumes.SimpleWall` | ported as `Conduction` with one cell, for a wall with a hole; a full rod has no port at its axis here |
+| `Volumes.SimpleWall_Cylinder` | ported as `Conduction` with one cell, for a wall with a hole; a full rod has no port at its axis here |
 | `Volumes.SimpleWall_noMedia` | replaced by `HeatCapacitor` between two `HeatConductance(UA = 2 / R)` |
 | `Volumes.UnitVolume` | ported as `HeatCapacitor`, whose `C` may depend on its temperature |
 | `Volumes.UnitVolume_wTraceMass` | ported as `Conduction` with one cell |

@@ -48,8 +48,9 @@ The heat that a [`StraightFin`](@ref), [`PinFin`](@ref), [`AnnularFin`](@ref) or
 heat transfer coefficient `alpha` in W/(m²·K) and the conductivity `lambda` in W/(m·K). Fins are then a [`HeatConductance`](@ref) with `UA = alpha * fin_efficiency(...) * fin_area(fin) * number`.
 TRANSFORM: `FinEfficiency`.
 """
-fin_efficiency(f::UniformFin, alpha::Real, lambda::Real) = uniform_efficiency(alpha * f.perimeter / (lambda * f.cross_area) * f.L^2, f.tip ? f.cross_area / (f.perimeter * f.L) : 0)
-function fin_efficiency(f::Union{StraightFin, PinFin}, alpha::Real, lambda::Real)
+fin_efficiency(f::Fin, alpha, lambda) = efficiency(f, alpha, lambda)
+efficiency(f::UniformFin, alpha::Real, lambda::Real) = uniform_efficiency(alpha * f.perimeter / (lambda * f.cross_area) * f.L^2, f.tip ? f.cross_area / (f.perimeter * f.L) : 0)
+function efficiency(f::Union{StraightFin, PinFin}, alpha::Real, lambda::Real)
     pin = f isa PinFin
     m2 = (pin ? 4 / f.D : 2 / f.th) * alpha / lambda * f.L^2 # (mL)^2
     f.profile == :rectangular && return uniform_efficiency(m2, 0)
@@ -63,7 +64,7 @@ function uniform_efficiency(m2, tip)
     sides = m2 < 1.0e-6 ? 1 - m2 / 3 : tanh(sqrt(m2)) / sqrt(m2)
     return (sides + tip) / ((1 + m2 * tip * sides) * (1 + tip))
 end
-function fin_efficiency(f::AnnularFin, alpha::Real, lambda::Real)
+function efficiency(f::AnnularFin, alpha::Real, lambda::Real)
     m2, r2 = 2 * alpha / (lambda * f.th), f.r_outer + f.th / 2
     m2 * r2^2 < 1.0e-8 && return 1 - m2 * (r2 - f.r_inner)^2 / 3
     a, b = sqrt(m2) * f.r_inner, sqrt(m2) * r2
