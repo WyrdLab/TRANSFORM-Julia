@@ -132,6 +132,23 @@ sol_c[sys_c.condenser.T[1]][end]              # steam and water together at 10 b
 - With hardly any flow (a pressure loss of a few Pa), set `friction = WallFriction(properties = :mean)` and a tolerance of 1e-8. At 1e-6 the error allowed in a pressure of 10 bar is already 1 Pa, and a quarter of such runs got stuck.
 - Prefer a `FixedStart` and let the run settle. In a tall boiling pipe a `SteadyStart` did not find its state from half of the guesses tried. It then says so and stops.
 
+## Other fluids and solids
+
+```julia
+salt = FLiBe()                                # also FLiNaK, KClMgCl2, SolarSalt, Sodium, NaK, Lithium, PbLi, Therminol66 and more
+coolant = HeliumXenon(0.72)                   # mole fraction of helium; IdealGas(...) for any gas by numbers
+own = Liquid(rho = (1020.0, -0.6), cp = 1900.0, mu = T -> 2.0e-5 * exp(1500 / T), lambda = 0.12, T_ref = 400.0, kappa_T = 8.0e-10) # rho = 1020 - 0.6 T
+steel = SS304()                               # also Inconel690, HT9, Graphite, B4C, Concrete, UN, UZr and more
+@named loop = GenericPipe(medium = salt, geometry = StraightPipe(diameter = 0.05, length = 2.0), n = 5, start = FixedStart(p = 2.0e5, T = 850.0))
+```
+
+Carbon dioxide, helium, nitrogen, hydrogen, R134a and a hundred more come from CoolProp. Install it with `] add CoolProp`; then `using CoolProp` switches on `CoolPropFluid("CarbonDioxide")`.
+
+- TRANSFORM gives most liquids one heat capacity. Here it depends on the temperature wherever the source says so: for Therminol 66 it rises by half from 20 to 250 °C.
+- The density of a solid is one number, so that a wall keeps its mass. `SS304_TRACE`, `SS316_TRACE` and the fuels take it at `T_density`, by default 298.15 K. In TRANSFORM it follows the temperature of the wall, or with `use_constantDensity = true` it is that at one temperature, for most in the middle of the range.
+- No medium stops a run because a liquid freezes.
+- `DIFFUSION`, `SIEVERTS` and `HENRY` hold data for hydrogen and tritium in metals and salts: `DIFFUSION[:H2_SS316](900.0)` is in m²/s.
+
 ## Trace substances
 
 Small amounts of other substances travel along in a medium made with `WithTraces`. Give each a name and its usual size, in an amount per kg of fluid:
