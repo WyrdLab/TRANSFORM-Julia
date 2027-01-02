@@ -16,7 +16,7 @@ Variables: `p`, `T`, `level`, `V_liquid`, `x` (share of steam in the mass), `m`.
         name, medium, shape, level_start, p_start, C_start = 0, ports = (feed = InSteam(), drain = InLiquid()), heat_port = false, Q_gen = 0, g_n = 9.80665
     )
     q = Quantities()
-    fluid_ports = [FluidPort(; name = Symbol(:port_, place), medium) for place in keys(ports)]
+    fluid_ports = System[FluidPort(; name = Symbol(:port_, place), medium) for place in keys(ports)]
     pars = @parameters begin
         level_start = level_start, [description = "Level at the start in m"]
         p_start = p_start, [description = "Pressure at the start in Pa"]
@@ -41,8 +41,10 @@ Variables: `p`, `T`, `level`, `V_liquid`, `x` (share of steam in the mass), `m`.
     first = saturation_state(medium, p_start)
     m_l, m_v = level_volume(shape, level_start) * first.rho_l, (V - level_volume(shape, level_start)) * first.rho_v
     # Where there is no water or no steam, what leaves is what there is
-    h_l, h_v = min(h, sat.h_l), max(h, sat.h_l + (sat.h_v - sat.h_l) * liquid_share((V - V_liquid) / V))
-    traces = lumped_traces(:C, medium, C_start, m, m_b, k -> sum(semi_linear(port.m_flow, instream(outflow_traces(port, medium)[k]), outflow_traces(port, medium)[k]) for port in fluid_ports))
+    h_l = min(h, sat.h_l)
+    h_v = h_l + (max(h, sat.h_v) - h_l) * liquid_share((V - V_liquid) / level_area(shape, level)) # with less than 1 cm of steam left, water leaves with it
+    rho_l = ifelse(h < sat.h_l, rho, sat.rho_l)
+    traces = lumped_traces(:C, medium, C_start, m, m_b, k -> sum(semi_linear(port.m_flow, instream(outflow_traces(port, medium)[k]), outflow_traces(port, medium)[k]) for port in fluid_ports; init = Num(0)))
     eqs = [
         q.equations
         rho ~ fluid.rho
@@ -51,14 +53,14 @@ Variables: `p`, `T`, `level`, `V_liquid`, `x` (share of steam in the mass), `m`.
         x ~ clamp((h - sat.h_l) / (sat.h_v - sat.h_l), 0, 1)
         V_liquid ~ ifelse(h <= sat.h_l, V, (1 - x) * m / sat.rho_l)
         level ~ liquid_level(shape, V_liquid)
-        m_b ~ sum(port.m_flow for port in fluid_ports)
-        E_b ~ sum(semi_linear(port.m_flow, instream(port.h_outflow) - h, port.h_outflow - h) for port in fluid_ports) + Q_flow + Q_gen
+        m_b ~ sum((port.m_flow for port in fluid_ports); init = Num(0))
+        E_b ~ sum((semi_linear(port.m_flow, instream(port.h_outflow) - h, port.h_outflow - h) for port in fluid_ports); init = Num(0)) + Q_flow + Q_gen
         mass_and_energy(fluid, p, h, rho, V, m_b, E_b)
         traces.eqs
     ]
     for (place, port) in zip(values(ports), fluid_ports)
         drawn = liquid_drawn(place, level)
-        append!(eqs, [port.p ~ p + sat.rho_l * g_n * liquid_above(place, level), port.h_outflow ~ drawn * h_l + (1 - drawn) * h_v])
+        append!(eqs, [port.p ~ p + rho_l * g_n * liquid_above(place, level), port.h_outflow ~ drawn * h_l + (1 - drawn) * h_v])
         append!(eqs, [C_out ~ C for (C_out, C) in zip(outflow_traces(port, medium), collect(traces.C))])
     end
     systems = copy(fluid_ports)

@@ -70,16 +70,19 @@ Variables: `share` of the upper zone, `T_upper`, `T_lower`. The run stops when o
         h_lower(t), [description = "Specific enthalpy of the lower zone"]
         T_upper(t), [description = "Temperature of the upper zone"]
         T_lower(t), [description = "Temperature of the lower zone"]
+        p_upper(t), [description = "Pressure of the gas"]
         p_lower(t), [description = "Pressure at the boundary"]
         rho_upper(t), [description = "Density of the upper zone"]
         rho_lower(t), [description = "Density of the lower zone"]
     end
-    upper, lower = fluid_state(medium, p_gas, h_upper), fluid_state(medium, p_lower, h_lower)
+    upper, lower = fluid_state(medium, p_upper, h_upper), fluid_state(medium, p_lower, h_lower)
     V_upper, V_lower = share * V, (1 - share) * V
-    # As for a tank: rho dV = m_b - V rho_h dh with rho V dh = E_b. Pressures change so slowly that they move no volume
+    # As for a tank: rho dV = m_b - V (rho_p dp + rho_h dh) with rho V dh = E_b + V dp
     E_upper = semi_linear(port_upper.m_flow, instream(port_upper.h_outflow) - h_upper, 0)
     E_lower = semi_linear(port_lower.m_flow, instream(port_lower.h_outflow) - h_lower, 0)
-    dV = (port_upper.m_flow - upper.rho_h * E_upper / rho_upper) / rho_upper
+    dp = D(p_upper), D(p_upper) + g_n * port_upper.m_flow / area # the lower zone carries the mass of the upper one
+    dV = (port_upper.m_flow - upper.rho_h * E_upper / rho_upper - V_upper * (upper.rho_p + upper.rho_h / rho_upper) * dp[1]) / rho_upper
+    pushed = V_lower * (lower.rho_p + lower.rho_h / rho_lower) * dp[2] - rho_lower * dV
     traces = [
         lumped_traces(:C_upper, medium, start_upper.C, rho_upper * V_upper, port_upper.m_flow, k -> semi_linear(port_upper.m_flow, instream(outflow_traces(port_upper, medium)[k]), outflow_traces(port_upper, medium)[k])),
         lumped_traces(:C_lower, medium, start_lower.C, rho_lower * V_lower, port_lower.m_flow, k -> semi_linear(port_lower.m_flow, instream(outflow_traces(port_lower, medium)[k]), outflow_traces(port_lower, medium)[k])),
@@ -90,13 +93,14 @@ Variables: `share` of the upper zone, `T_upper`, `T_lower`. The run stops when o
         rho_lower ~ lower.rho
         T_upper ~ upper.T
         T_lower ~ lower.T
-        p_lower ~ p_gas + rho_upper * g_n * V_upper / area
+        p_upper ~ p_gas
+        p_lower ~ p_upper + rho_upper * g_n * V_upper / area
         D(share) ~ dV / V * holds(share, 1)
-        D(h_upper) ~ E_upper / (rho_upper * V_upper)
-        D(h_lower) ~ E_lower / (rho_lower * V_lower)
-        # The lower zone gives way: m_b = -rho dV + rho_h / rho E_b, solved for the flow, which E_b contains
-        port_lower.m_flow ~ -rho_lower * dV / (1 - ifelse(dV < 0, lower.rho_h / rho_lower * (instream(port_lower.h_outflow) - h_lower), 0))
-        port_upper.p ~ p_gas
+        D(h_upper) ~ (E_upper / V_upper + dp[1]) / rho_upper
+        D(h_lower) ~ (E_lower / V_lower + dp[2]) / rho_lower
+        # The lower zone gives way: m_b = pushed + rho_h / rho E_b, solved for the flow, which E_b contains
+        port_lower.m_flow ~ pushed / (1 - ifelse(pushed > 0, lower.rho_h / rho_lower * (instream(port_lower.h_outflow) - h_lower), 0))
+        port_upper.p ~ p_upper
         port_upper.h_outflow ~ h_upper
         port_lower.h_outflow ~ h_lower
         reduce(vcat, [tr.eqs for tr in traces])

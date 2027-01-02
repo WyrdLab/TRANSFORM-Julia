@@ -31,9 +31,9 @@ function by_hand(sizes, alpha; m_flow, lambda = 20.0, n = 3, n_parallel = 1, cou
 end
 
 @testset "started at rest" begin
-    # The start alone gives the heat by hand. With the temperature of each wall cell taken from its neighbour it failed from 3 volumes on
+    # The start alone gives the heat by hand. With the temperature of each wall cell taken from its neighbour it failed from 3 volumes on, and with the heat of the fluid as an unknown at 28 of 80 sizes
     sizes = plate_channels(height_1 = 0.004, width = 0.1, length = 0.5, thickness = 0.0005)
-    for n in (1, 3, 10), sign in (1, -1)
+    for n in (1, 4, 20), sign in (1, -1)
         x = plates(sizes, (3000.0, 2000.0); m_flow = 0.1, n, sign, Start = SteadyStart, t_end = 10.0)
         @test x.sol[x.hx.Q_flow][1] ≈ by_hand(sizes, (3000, 2000); m_flow = 0.1, n) rtol = 1.0e-5
         @test x.sol[x.hx.Q_flow][1] ≈ x.Q rtol = 1.0e-5

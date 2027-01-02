@@ -19,7 +19,7 @@ Two fluids in channels of any section on the two sides of a flat wall. TRANSFORM
     ports = [FluidPort(; side.medium, name = Symbol(:port_, face, k)) for (k, side) in enumerate((side_1, side_2)) for face in (:a, :b)]
     channels = map((:channel_1, :channel_2), (side_1, side_2)) do name, side
         options = Base.structdiff(side, NamedTuple{(:n_channels,)})
-        GenericPipe(; name, heat_transfer = TwoRegionNusselt(), options..., n, n_parallel = get(side, :n_channels, 1) * n_parallel)
+        GenericPipe(; name, heat_transfer = TwoRegionNusselt(), wall_found = side.start isa SteadyStart, options..., n, n_parallel = get(side, :n_channels, 1) * n_parallel)
     end
     start = side_1.start
     warm_wall = !haskey(wall, :start)

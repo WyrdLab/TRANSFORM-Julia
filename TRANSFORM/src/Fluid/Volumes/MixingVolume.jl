@@ -47,7 +47,7 @@ the flow. A port that is not connected is closed. TRANSFORM: `Fluid.Volumes.Mixi
         @named port_liquid = FluidPort(; medium)
         push!(systems, port_liquid)
         sat = saturation_state(medium, min(p, highest_boiling_pressure(medium)))
-        wet(h) = 1 - clamp((h - sat.h_l) / (sat.h_v - sat.h_l), 0, 1)
+        wet(h) = ifelse(p < highest_boiling_pressure(medium), 1, 0) * (1 - clamp((h - sat.h_l) / (sat.h_v - sat.h_l), 0, 1)) # above there is no liquid to take out
         liquid_eqs = [
             port_liquid.m_flow ~ -efficiency * sum(semi_linear(port.m_flow, wet(instream(port.h_outflow)), 0) for port in ports)
             port_liquid.h_outflow ~ min(h, sat.h_l)

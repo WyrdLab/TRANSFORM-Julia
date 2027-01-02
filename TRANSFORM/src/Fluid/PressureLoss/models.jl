@@ -154,7 +154,7 @@ end
     two_phase_multiplier(x, mu_l, mu_v, rho_l, rho_v)
 
 The friction of boiling water of quality `x` over that of the same mass flow as liquid, in turbulent flow without slip (Collier and Thome). It takes the friction factor as `Re^-0.25`. [`WallFriction`](@ref) needs no
-multiplier: it has the mean density and viscosity of the mixture already, with its own friction factor (4.7 in place of 4.2 at 7 MPa, a quality of 0.2 and 0.3 kg/s in a 20 mm tube).
+multiplier: it has the mean density and viscosity of the mixture already, with its own friction factor, and the loss comes out 4.7 in place of 4.2 times that of the liquid at 7 MPa, a quality of 0.2 and 0.3 kg/s in a 20 mm tube.
 """
 two_phase_multiplier(x, mu_l, mu_v, rho_l, rho_v) = (1 + x * (rho_l / rho_v - 1)) / (1 + x * (mu_l / mu_v - 1))^0.25
 
