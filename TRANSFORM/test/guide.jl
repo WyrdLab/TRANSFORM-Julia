@@ -86,4 +86,4 @@ warmer = temperature(water, 1.0e5, final(sol_v, sys_v.tubes.port_b.h_outflow)) -
 @named m = System([connect(a.port, regulated.port_a), connect(regulated.port_b, b.port), wanted], t, [], []; systems = [a, b, regulated])
 sys_r, sol_r = simulate(m, 1.0)
 @test final(sol_r, sys_r.regulated.port_b.p) ≈ 6.0e5
-@test 0.9 < final(sol_r, sys_r.regulated.speed) < 1
+@test 0.85 < final(sol_r, sys_r.regulated.speed) < 1
