@@ -1,0 +1,18 @@
+[deps]
+CoolProp = "e084ae63-2819-5025-826e-f8e611a84251"
+ModelingToolkit = "961ee093-0014-501f-94e3-6117800e7a78"
+ModelingToolkitStandardLibrary = "16a59e39-deab-5bd0-87e4-056b12336739"
+OrdinaryDiffEqBDF = "6ad6398a-0878-4a85-9266-38940aa047c8"
+SciMLBase = "0bca4576-84f4-4d90-8ffe-ffa030f20462"
+TRANSFORM = "0c7180ff-9ab5-45a6-a83d-f6dc1c30f3f0"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[sources]
+TRANSFORM = {path = ".."}
+
+[compat]
+CoolProp = "=0.2.2"
+ModelingToolkit = "=11.50.2"
+ModelingToolkitStandardLibrary = "=2.30.3"
+OrdinaryDiffEqBDF = "=2.8.4"
+SciMLBase = "=3.66.2"
