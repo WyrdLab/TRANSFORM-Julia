@@ -130,6 +130,14 @@ end
     @named wall = HeatConductance(UA = 1.0)
     sys, sol = simulate(System([connect(a.port, contact.port_a), connect(contact.port_b, wall.port_a), connect(wall.port_b, b.port)], t, [], []; systems = [a, b, contact, wall], name = :m), 2.0)
     @test sol([0.5, 1.0, 2.0]; idxs = sys.wall.port_a.Q_flow[1]).u ≈ [100 / 1.5, 100, 100] rtol = 1.0e-6
+    # `R` is that of both elements together, or one value for each
+    for (R, heat) in ((0.5, [100.0, 100.0]), ([1.0, 0.25], [100.0, 400.0]))
+        @named a = FixedTemperature(T = 400.0, n = 2)
+        @named b = FixedTemperature(T = 300.0, n = 2)
+        @named wall = HeatConductance(; R, n = 2)
+        sys, sol = simulate(System([connect(a.port, wall.port_a), connect(wall.port_b, b.port)], t, [], []; systems = [a, b, wall], name = :m), 1.0)
+        @test sol(1.0; idxs = [sys.wall.port_a.Q_flow[i] for i in 1:2]) ≈ heat
+    end
     # A fin in air whose coefficient changes: tanh(mL) / (mL)
     for fin in (StraightFin(L = 0.02, th = 0.001), PinFin(L = 0.02, D = 0.002), UniformFin(L = 0.02, perimeter = 2.0, cross_area = 0.001))
         @variables y(t)
