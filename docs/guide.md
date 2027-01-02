@@ -478,7 +478,7 @@ The other options are for special cases: `axial_conduction` for liquid metal at 
 
 ```julia
 salt = WithTraces(LinearLiquid(rho_ref = 1900.0, cp = 2400.0, mu = 5.0e-3, lambda = 1.0); tritium = 1.0e-6)
-through_wall = MassTransfer(sherwood = f -> laminar_turbulent(f.Re, 3.66, nusselt_dittus_boelter(f.Re, f.Sc)), diffusion = T -> 9.3e-7 * exp(-5050 / T), per_mole = 0.003)
+through_wall = MassTransfer(sherwood = f -> laminar_turbulent(f.Re, 3.66, nusselt_dittus_boelter(f.Re, f.Sc)), diffusion = DIFFUSION[:T2_FLiBe], per_mole = 0.003)
 @named loop_pipe = GenericPipe(medium = salt, geometry = StraightPipe(diameter = 0.02, length = 3.0), n = 5, mass_transfer = (tritium = through_wall,), start = FixedStart(p = 2.0e5, T = 900.0, C = 1.0e-6))
 ```
 
