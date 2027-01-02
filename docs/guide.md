@@ -449,6 +449,9 @@ V_flow, lift = 0.05, 30.0                                      # m³/s and m at 
 specific_speed(150.0, V_flow, lift)                            # 25: nearest to the set :radial, which has 35
 map = PumpMap(:radial; V_flow, head = lift, efficiency = 0.8, rho = 996.0)
 @named backwards = Pump(medium = water, head = map, speed = Shaft(150.0))
+
+# with the maker's curve: the head at three flows, and the efficiency there
+map = PumpMap(:radial; V_flow, head = lift, rho = 996.0, curve = HeadCurve([0.0, 0.05, 0.075], [36.0, 30.0, 20.0]), efficiency = [0.5, 0.8, 0.7])
 ```
 
 It has the head and the torque, so the pump takes neither `efficiency` nor `power`. Friction in the bearings is a part of its own on the shaft. The other sets are `:mixed`, `:axial`, `:bingham`, `:loft`, `:semiscale` and `:westinghouse`.
