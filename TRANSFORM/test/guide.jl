@@ -24,6 +24,12 @@ heat = sol[sys.pipe.pipe.Q_flow[1]][end]
 @test sol_t(3.0, idxs = sys_t.tripped.m_flow) > 5 && abs(final(sol_t, sys_t.tripped.m_flow)) < 1.0e-5
 @test 0 < final(sol_t, sys_t.flywheel.w) < 100
 @test SciMLBase.successful_retcode(sol_x) && 50.0e3 < final(sol_x, sys_x.cooler.Q_flow) < 2000 * 50
+# The heat of the rod passes the film, and its middle is hotter than the coolant by q r / 2 alpha and q (r^2 - r_cell^2) / 4 lambda
+@test SciMLBase.successful_retcode(sol_r)
+@test sum(final(sol_r, sys_r.rod.port_b1.Q_flow)) ≈ -sum(power((k - 0.5) / 10) for k in 1:10) * pi * 0.004^2 * 0.2 rtol = 1.0e-4
+hottest, q_hot = final(sol_r, sys_r.rod.T[1, 1, 5]), power(0.45)
+surface = 580 + q_hot * 0.004 / 2 / 3.0e4
+@test hottest ≈ surface + q_hot * 0.004^2 * (1 - 0.2^2 / 2) / 4 / TRANSFORM.solid_conductivity(UO2(), (hottest + surface) / 2) rtol = 0.02
 # The boiler makes steam, and the heater is as large as in the book (Cengel, example 11-8: 108 m of 15 mm)
 @named boiler_feed = MassFlowSource(medium = water, m_flow = 0.3, T = 440.0)
 @named boiler_hot = MassFlowSource(medium = water, m_flow = 5.0, T = 570.0)
@@ -49,6 +55,10 @@ power(time) = sol_p(time; idxs = sys_p.core.kinetics.Q_total)
 @test abs(sol_p(3000.0; idxs = sys_p.core.kinetics.rho_total)) < 1.0e-5
 # A thicker wall with a cooler outside gives the water less heat
 @test final(sol_thicker, sys.pipe.pipe.T[n]) < final(sol, sys.pipe.pipe.T[n])
+
+# The controller brings the tank to its new pressure
+@test sol_kept(49.0; idxs = sys_kept.tank.p) ≈ 3.0e5 rtol = 1.0e-3
+@test sol_kept[sys_kept.tank.p][end] ≈ 5.0e5 rtol = 1.0e-3
 
 # The tank empties its first content exponentially
 @named with_tank = System([connect(feed.port, tank.port_a), connect(tank.port_b, drain.port)], t, [], []; systems = [feed, tank, drain])

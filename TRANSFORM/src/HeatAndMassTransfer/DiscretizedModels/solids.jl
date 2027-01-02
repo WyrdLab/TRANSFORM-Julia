@@ -114,7 +114,7 @@ function cell_edges((a, b), n)
 end
 volumes(g::Solid3D, edges) = [
     line_factor(g, 1, (edges[d][i[d]:(i[d] + 1)] for d in 1:3)...) * (g isa Box ? edges[1][i[1] + 1] - edges[1][i[1]] : g isa Cylinder ? (edges[1][i[1] + 1]^2 - edges[1][i[1]]^2) / 2 : (edges[1][i[1] + 1]^3 - edges[1][i[1]]^3) / 3)
-    for i in CartesianIndices(length.(edges) .- 1)
+        for i in CartesianIndices(length.(edges) .- 1)
 ]
 
 "    solid_volume(geometry, n = (1, 1, 1))\n\nThe volume in m³ of each cell of a [`Conduction`](@ref), as an array with three dimensions. Its `sum` is that of the solid."

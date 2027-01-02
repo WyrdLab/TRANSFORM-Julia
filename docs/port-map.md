@@ -2,7 +2,7 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 293 ported, 216 replaced, 129 left out, 649 not yet.
+1287 classes: 380 ported, 298 replaced, 132 left out, 477 not yet.
 
 Materials ported, by the name of their package in `Media`. Solids: all with the same name, except `UO2`, `ZrNb_E125` as `ZrNb`, `Helium` as `HeliumGap`, `Hastelloy_N_Haynes` as `HastelloyN`, `Copper.OFHC_RRR200` as `Copper`, `FiberGlassGeneric` as `FiberGlass`, `Graphite_0` to `Graphite_4` as `Graphite(fluence = ...)`, `Sodium` as `SodiumSolid`, `Lambda_fT_d_7763_cp_fT` as `GenericSolid`; those with constant values as `ConstantSolid`. Fluids: see `Liquid` and the liquids below it in `Liquids/Liquid.jl`, each with the TRANSFORM name in its description; carbon dioxide, helium, hydrogen, nitrogen and R134a as `CoolPropFluid`; `HeXe` as `HeliumXenon`; trace substances as `WithTraces`; water, also `LinearWaterHot` and `Water_ph`, as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
@@ -615,45 +615,45 @@ To be recorded when a license is free:
 
 | Class | Here |
 |:--|:--|
-| `BoundaryConditions.Parallel_Real` | not yet |
-| `BoundaryConditions.Heat.Adiabatic` | not yet |
-| `BoundaryConditions.Heat.Adiabatic_multi` | not yet |
-| `BoundaryConditions.Heat.Collector` | not yet |
-| `BoundaryConditions.Heat.Collector_2D` | not yet |
+| `BoundaryConditions.Parallel_Real` | replaced by `/ n_parallel` in an equation |
+| `BoundaryConditions.Heat.Adiabatic` | replaced by nothing: an unconnected port lets no heat through |
+| `BoundaryConditions.Heat.Adiabatic_multi` | replaced by nothing: an unconnected port lets no heat through |
+| `BoundaryConditions.Heat.Collector` | ported as `Collector` |
+| `BoundaryConditions.Heat.Collector_2D` | ported as `Collector` |
 | `BoundaryConditions.Heat.CounterFlow` | ported as the `counter_flow` of `HeatConductance` |
 | `BoundaryConditions.Heat.HeatFlow` | ported as `FixedHeatFlow` |
 | `BoundaryConditions.Heat.HeatFlow_multi` | ported as `FixedHeatFlow` with `n` |
 | `BoundaryConditions.Heat.ParallelFlow` | ported as the `counter_flow` of `HeatConductance` |
 | `BoundaryConditions.Heat.Temperature` | ported as `FixedTemperature` |
 | `BoundaryConditions.Heat.Temperature_multi` | ported as `FixedTemperature` with `n` |
-| `BoundaryConditions.Mass.AdiabaticMass` | not yet |
-| `BoundaryConditions.Mass.AdiabaticMass_multi` | not yet |
-| `BoundaryConditions.Mass.Concentration` | not yet |
-| `BoundaryConditions.Mass.Concentration_multi` | not yet |
-| `BoundaryConditions.Mass.CounterFlow` | not yet |
-| `BoundaryConditions.Mass.MassFlow` | not yet |
-| `BoundaryConditions.Mass.MassFlow_multi` | not yet |
-| `BoundaryConditions.Mass.ParallelFlow` | not yet |
-| `ClosureRelations.Geometry.ConductionIcons` | not yet |
-| `ClosureRelations.Geometry.Models.Cylinder_1D_r` | not yet |
-| `ClosureRelations.Geometry.Models.Cylinder_1D_theta` | not yet |
-| `ClosureRelations.Geometry.Models.Cylinder_1D_z` | not yet |
-| `ClosureRelations.Geometry.Models.Cylinder_2D_r_theta` | not yet |
-| `ClosureRelations.Geometry.Models.Cylinder_2D_r_z` | ported as part of `CylinderWall` |
-| `ClosureRelations.Geometry.Models.Cylinder_2D_theta_z` | not yet |
-| `ClosureRelations.Geometry.Models.Cylinder_3D` | not yet |
-| `ClosureRelations.Geometry.Models.PartialGeometry_1D` | not yet |
-| `ClosureRelations.Geometry.Models.PartialGeometry_2D` | not yet |
-| `ClosureRelations.Geometry.Models.PartialGeometry_3D` | not yet |
-| `ClosureRelations.Geometry.Models.Plane_1D` | not yet |
-| `ClosureRelations.Geometry.Models.Plane_2D` | not yet |
-| `ClosureRelations.Geometry.Models.Plane_3D` | not yet |
-| `ClosureRelations.Geometry.Models.Sphere_1D_r` | not yet |
-| `ClosureRelations.Geometry.Models.Sphere_1D_theta` | not yet |
-| `ClosureRelations.Geometry.Models.Sphere_2D_r_phi` | not yet |
-| `ClosureRelations.Geometry.Models.Sphere_2D_r_theta` | not yet |
-| `ClosureRelations.Geometry.Models.Sphere_2D_theta_phi` | not yet |
-| `ClosureRelations.Geometry.Models.Sphere_3D` | not yet |
+| `BoundaryConditions.Mass.AdiabaticMass` | replaced by nothing: an unconnected port lets no substance through |
+| `BoundaryConditions.Mass.AdiabaticMass_multi` | replaced by nothing: an unconnected port lets no substance through |
+| `BoundaryConditions.Mass.Concentration` | ported as `FixedConcentration` |
+| `BoundaryConditions.Mass.Concentration_multi` | ported as `FixedConcentration` |
+| `BoundaryConditions.Mass.CounterFlow` | ported as the `counter_flow` of `MassConductance` |
+| `BoundaryConditions.Mass.MassFlow` | ported as `FixedMoleFlow` |
+| `BoundaryConditions.Mass.MassFlow_multi` | ported as `FixedMoleFlow` |
+| `BoundaryConditions.Mass.ParallelFlow` | ported as the `counter_flow` of `MassConductance` |
+| `ClosureRelations.Geometry.ConductionIcons` | left out: pictures |
+| `ClosureRelations.Geometry.Models.Cylinder_1D_r` | ported as `Cylinder` |
+| `ClosureRelations.Geometry.Models.Cylinder_1D_theta` | ported as `Cylinder` |
+| `ClosureRelations.Geometry.Models.Cylinder_1D_z` | ported as `Cylinder` |
+| `ClosureRelations.Geometry.Models.Cylinder_2D_r_theta` | ported as `Cylinder` |
+| `ClosureRelations.Geometry.Models.Cylinder_2D_r_z` | ported as `Cylinder`, for pipe walls also as part of `CylinderWall` |
+| `ClosureRelations.Geometry.Models.Cylinder_2D_theta_z` | ported as `Cylinder` |
+| `ClosureRelations.Geometry.Models.Cylinder_3D` | ported as `Cylinder` |
+| `ClosureRelations.Geometry.Models.PartialGeometry_1D` | replaced by the function `volumes` and others for `Box`, `Cylinder` and `Sphere` |
+| `ClosureRelations.Geometry.Models.PartialGeometry_2D` | replaced by the function `volumes` and others for `Box`, `Cylinder` and `Sphere` |
+| `ClosureRelations.Geometry.Models.PartialGeometry_3D` | replaced by the function `volumes` and others for `Box`, `Cylinder` and `Sphere` |
+| `ClosureRelations.Geometry.Models.Plane_1D` | ported as `Box` |
+| `ClosureRelations.Geometry.Models.Plane_2D` | ported as `Box` |
+| `ClosureRelations.Geometry.Models.Plane_3D` | ported as `Box` |
+| `ClosureRelations.Geometry.Models.Sphere_1D_r` | ported as `Sphere` |
+| `ClosureRelations.Geometry.Models.Sphere_1D_theta` | ported as `Sphere` |
+| `ClosureRelations.Geometry.Models.Sphere_2D_r_phi` | ported as `Sphere` |
+| `ClosureRelations.Geometry.Models.Sphere_2D_r_theta` | ported as `Sphere` |
+| `ClosureRelations.Geometry.Models.Sphere_2D_theta_phi` | ported as `Sphere` |
+| `ClosureRelations.Geometry.Models.Sphere_3D` | ported as `Sphere` |
 | `ClosureRelations.HeatTransfer.Functions.SinglePhase.ExternalFlow.Nu_BellDelaware_BaffledShell` | not yet |
 | `ClosureRelations.HeatTransfer.Functions.SinglePhase.ExternalFlow.Nu_BriggsYoung_FlowAcrossFinnedTubeBanks` | not yet |
 | `ClosureRelations.HeatTransfer.Functions.SinglePhase.ExternalFlow.Nu_Grimison_FlowAcrossTubeBanks` | not yet |
@@ -717,164 +717,164 @@ To be recorded when a license is free:
 | `ClosureRelations.MassTransfer.Models.PartialTwoPhase` | not yet |
 | `ClosureRelations.MassTransfer.Models.Shs` | not yet |
 | `ClosureRelations.MassTransfer.Models.Shs_SinglePhase_Overall` | not yet |
-| `DiscretizedModels.Conduction_1D` | not yet |
-| `DiscretizedModels.Conduction_2D` | ported as `CylinderWall`, for a cylinder with adiabatic ends and no heat source |
-| `DiscretizedModels.Conduction_3D` | not yet |
-| `DiscretizedModels.HMTransfer_1D` | not yet |
-| `DiscretizedModels.HMTransfer_2D` | not yet |
-| `DiscretizedModels.HMTransfer_3D` | not yet |
-| `DiscretizedModels.BaseClasses.ParabolicFluxLine` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_1.ArrheniusMassDiffusionCoefficient` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_1.BackwardDifferenceMass_1O` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_1.BackwardDifference_1O` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_1.ForwardDifferenceMass_1O` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_1.ForwardDifference_1O` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_1.GenericHeatGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_1.GenericMassDiffusionCoefficient` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_1.GenericMassGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_1.OhmicHeatGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_1.ParabolicFlux` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_1.ParabolicFluxMass` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_1.PartialDistributedFlow` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_1.PartialDistributedMassFlow` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_1.PartialDistributedVolume` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_1.PartialInternalHeatGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_1.PartialInternalMassGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_1.PartialMassDiffusionCoefficient` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_1.Summary` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_1.TotalHeatGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_1.VolumetricHeatGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_1.VolumetricMassGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_2.ForwardDifferenceMass_1O` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_2.ForwardDifference_1O` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_2.GenericHeatGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_2.GenericMassGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_2.OhmicHeatGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_2.ParabolicFlux` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_2.ParabolicFluxMass` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_2.PartialDistributedFlow` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_2.PartialDistributedMassFlow` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_2.PartialDistributedVolume` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_2.PartialInternalHeatGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_2.PartialInternalMassGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_2.Summary` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_2.TotalHeatGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_2.VolumetricHeatGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_2.VolumetricMassGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_3.ForwardDifferenceMass_1O` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_3.ForwardDifference_1O` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_3.GenericHeatGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_3.GenericMassGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_3.OhmicHeatGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_3.ParabolicFlux` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_3.ParabolicFluxMass` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_3.PartialDistributedFlow` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_3.PartialDistributedMassFlow` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_3.PartialDistributedVolume` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_3.PartialInternalHeatGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_3.PartialInternalMassGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_3.Summary` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_3.TotalHeatGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_3.VolumetricHeatGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Dimensions_3.VolumetricMassGeneration` | not yet |
-| `DiscretizedModels.BaseClasses.Functions.emptyZoneShares` | not yet |
-| `DiscretizedModels.BaseClasses.Functions.fluxMoments` | not yet |
-| `DiscretizedModels.BaseClasses.Functions.parabolicFluxMatrix` | not yet |
-| `DiscretizedModels.BaseClasses.Functions.parabolicFluxWeights` | not yet |
-| `DiscretizedModels.ClassicalMethod.Cylinder_FD` | not yet |
-| `DiscretizedModels.ClassicalMethod.BoundaryConditions.Adiabatic_FD` | not yet |
-| `DiscretizedModels.ClassicalMethod.BoundaryConditions.Convection_FD` | not yet |
-| `DiscretizedModels.ClassicalMethod.BoundaryConditions.Convection_constantArea_2DCyl` | not yet |
-| `DiscretizedModels.ClassicalMethod.BoundaryConditions.FixedTemperature_FD` | not yet |
-| `DiscretizedModels.ClassicalMethod.Cylindrical.BaseClasses.Partial_BaseFDCond_Cylinder` | not yet |
-| `DiscretizedModels.ClassicalMethod.Cylindrical.BaseClasses.Partial_FDCond_Cylinder` | not yet |
-| `DiscretizedModels.ClassicalMethod.Cylindrical.SolutionMethods.AxVolCentered_1DAxial` | not yet |
-| `DiscretizedModels.ClassicalMethod.Cylindrical.SolutionMethods.AxVolCentered_1DRadial` | not yet |
-| `DiscretizedModels.ClassicalMethod.Cylindrical.SolutionMethods.AxVolCentered_2D` | not yet |
-| `DiscretizedModels.ClassicalMethod.Cylindrical.SolutionMethods.NodeCentered_1DAxial` | not yet |
-| `DiscretizedModels.ClassicalMethod.Cylindrical.SolutionMethods.NodeCentered_1DRadial` | not yet |
-| `DiscretizedModels.ClassicalMethod.Cylindrical.SolutionMethods.NodeCentered_2D` | not yet |
-| `DiscretizedModels.ClassicalMethod.Interfaces.AxPowTOAxVolHeat` | not yet |
-| `DiscretizedModels.ClassicalMethod.Interfaces.AxialPowToNodeVolHeat_2DCyl` | not yet |
-| `DiscretizedModels.ClassicalMethod.Interfaces.NodeToVolumeHeatPort` | not yet |
-| `DiscretizedModels.ClassicalMethod.Interfaces.ScalePower` | not yet |
-| `DiscretizedModels.ClassicalMethod.Interfaces.VariableArea` | not yet |
-| `DiscretizedModels.ModelicaMethod.Conduction_123D` | not yet |
-| `DiscretizedModels.ModelicaMethod.Conduction_12D` | not yet |
-| `DiscretizedModels.ModelicaMethod.Conduction_1D` | not yet |
-| `FinEfficiency.GenericFin` | not yet |
-| `FinEfficiency.RectangleAnnular` | not yet |
-| `FinEfficiency.SpineRectangular` | not yet |
-| `FinEfficiency.SpineTriangular` | not yet |
-| `FinEfficiency.StraightParabolic` | not yet |
-| `FinEfficiency.StraightRectangular` | not yet |
-| `FinEfficiency.StraightTriangular` | not yet |
-| `FinEfficiency.BaseClasses.PartialFinEfficiency` | not yet |
+| `DiscretizedModels.Conduction_1D` | ported as `Conduction` |
+| `DiscretizedModels.Conduction_2D` | ported as `Conduction`, for pipe walls also as `CylinderWall` |
+| `DiscretizedModels.Conduction_3D` | ported as `Conduction` |
+| `DiscretizedModels.HMTransfer_1D` | ported as `Conduction` |
+| `DiscretizedModels.HMTransfer_2D` | ported as `Conduction` |
+| `DiscretizedModels.HMTransfer_3D` | ported as `Conduction` |
+| `DiscretizedModels.BaseClasses.ParabolicFluxLine` | ported in `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_1.ArrheniusMassDiffusionCoefficient` | ported as the `diffusing` of `Conduction`: a number, an `Arrhenius` or any function of the temperature |
+| `DiscretizedModels.BaseClasses.Dimensions_1.BackwardDifferenceMass_1O` | replaced by the more exact `ParabolicFlux`, which `Conduction` always uses |
+| `DiscretizedModels.BaseClasses.Dimensions_1.BackwardDifference_1O` | replaced by the more exact `ParabolicFlux`, which `Conduction` always uses |
+| `DiscretizedModels.BaseClasses.Dimensions_1.ForwardDifferenceMass_1O` | replaced by the more exact `ParabolicFlux`, which `Conduction` always uses |
+| `DiscretizedModels.BaseClasses.Dimensions_1.ForwardDifference_1O` | replaced by the more exact `ParabolicFlux`, which `Conduction` always uses |
+| `DiscretizedModels.BaseClasses.Dimensions_1.GenericHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_1.GenericMassDiffusionCoefficient` | ported as the `diffusing` of `Conduction`: a number, an `Arrhenius` or any function of the temperature |
+| `DiscretizedModels.BaseClasses.Dimensions_1.GenericMassGeneration` | ported as the `source` of `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_1.OhmicHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_1.ParabolicFlux` | ported in `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_1.ParabolicFluxMass` | ported in `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_1.PartialDistributedFlow` | replaced by the body of `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_1.PartialDistributedMassFlow` | replaced by the body of `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_1.PartialDistributedVolume` | replaced by the body of `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_1.PartialInternalHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_1.PartialInternalMassGeneration` | ported as the `source` of `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_1.PartialMassDiffusionCoefficient` | replaced by the body of `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_1.Summary` | replaced by reading the variables of the solution |
+| `DiscretizedModels.BaseClasses.Dimensions_1.TotalHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_1.VolumetricHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_1.VolumetricMassGeneration` | ported as the `source` of `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_2.ForwardDifferenceMass_1O` | replaced by the more exact `ParabolicFlux`, which `Conduction` always uses |
+| `DiscretizedModels.BaseClasses.Dimensions_2.ForwardDifference_1O` | replaced by the more exact `ParabolicFlux`, which `Conduction` always uses |
+| `DiscretizedModels.BaseClasses.Dimensions_2.GenericHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_2.GenericMassGeneration` | ported as the `source` of `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_2.OhmicHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_2.ParabolicFlux` | ported in `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_2.ParabolicFluxMass` | ported in `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_2.PartialDistributedFlow` | replaced by the body of `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_2.PartialDistributedMassFlow` | replaced by the body of `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_2.PartialDistributedVolume` | replaced by the body of `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_2.PartialInternalHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_2.PartialInternalMassGeneration` | ported as the `source` of `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_2.Summary` | replaced by reading the variables of the solution |
+| `DiscretizedModels.BaseClasses.Dimensions_2.TotalHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_2.VolumetricHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_2.VolumetricMassGeneration` | ported as the `source` of `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_3.ForwardDifferenceMass_1O` | replaced by the more exact `ParabolicFlux`, which `Conduction` always uses |
+| `DiscretizedModels.BaseClasses.Dimensions_3.ForwardDifference_1O` | replaced by the more exact `ParabolicFlux`, which `Conduction` always uses |
+| `DiscretizedModels.BaseClasses.Dimensions_3.GenericHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_3.GenericMassGeneration` | ported as the `source` of `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_3.OhmicHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_3.ParabolicFlux` | ported in `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_3.ParabolicFluxMass` | ported in `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_3.PartialDistributedFlow` | replaced by the body of `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_3.PartialDistributedMassFlow` | replaced by the body of `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_3.PartialDistributedVolume` | replaced by the body of `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_3.PartialInternalHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_3.PartialInternalMassGeneration` | ported as the `source` of `Conduction` |
+| `DiscretizedModels.BaseClasses.Dimensions_3.Summary` | replaced by reading the variables of the solution |
+| `DiscretizedModels.BaseClasses.Dimensions_3.TotalHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_3.VolumetricHeatGeneration` | ported as the `q` of `Conduction`, per volume. Total heat: divide by `sum(solid_volume(geometry))`. Current: `q = T -> j^2 * resistivity(T)` |
+| `DiscretizedModels.BaseClasses.Dimensions_3.VolumetricMassGeneration` | ported as the `source` of `Conduction` |
+| `DiscretizedModels.BaseClasses.Functions.emptyZoneShares` | replaced by a zone that is a billionth wider in `SharedArea` |
+| `DiscretizedModels.BaseClasses.Functions.fluxMoments` | ported as the function `line_matrix` |
+| `DiscretizedModels.BaseClasses.Functions.parabolicFluxMatrix` | ported as the function `line_matrix` |
+| `DiscretizedModels.BaseClasses.Functions.parabolicFluxWeights` | ported as the function `line_matrix` |
+| `DiscretizedModels.ClassicalMethod.Cylinder_FD` | replaced by `Conduction` with a `Cylinder`: one scheme, whose cells keep the heat |
+| `DiscretizedModels.ClassicalMethod.BoundaryConditions.Adiabatic_FD` | replaced by leaving the face out of the `ports` of `Conduction` |
+| `DiscretizedModels.ClassicalMethod.BoundaryConditions.Convection_FD` | replaced by `HeatConductance` |
+| `DiscretizedModels.ClassicalMethod.BoundaryConditions.Convection_constantArea_2DCyl` | replaced by `HeatConductance` |
+| `DiscretizedModels.ClassicalMethod.BoundaryConditions.FixedTemperature_FD` | replaced by `FixedTemperature` |
+| `DiscretizedModels.ClassicalMethod.Cylindrical.BaseClasses.Partial_BaseFDCond_Cylinder` | replaced by `Conduction` with a `Cylinder`: one scheme, whose cells keep the heat |
+| `DiscretizedModels.ClassicalMethod.Cylindrical.BaseClasses.Partial_FDCond_Cylinder` | replaced by `Conduction` with a `Cylinder`: one scheme, whose cells keep the heat |
+| `DiscretizedModels.ClassicalMethod.Cylindrical.SolutionMethods.AxVolCentered_1DAxial` | replaced by `Conduction` with a `Cylinder`: one scheme, whose cells keep the heat |
+| `DiscretizedModels.ClassicalMethod.Cylindrical.SolutionMethods.AxVolCentered_1DRadial` | replaced by `Conduction` with a `Cylinder`: one scheme, whose cells keep the heat |
+| `DiscretizedModels.ClassicalMethod.Cylindrical.SolutionMethods.AxVolCentered_2D` | replaced by `Conduction` with a `Cylinder`: one scheme, whose cells keep the heat |
+| `DiscretizedModels.ClassicalMethod.Cylindrical.SolutionMethods.NodeCentered_1DAxial` | replaced by `Conduction` with a `Cylinder`: one scheme, whose cells keep the heat |
+| `DiscretizedModels.ClassicalMethod.Cylindrical.SolutionMethods.NodeCentered_1DRadial` | replaced by `Conduction` with a `Cylinder`: one scheme, whose cells keep the heat |
+| `DiscretizedModels.ClassicalMethod.Cylindrical.SolutionMethods.NodeCentered_2D` | replaced by `Conduction` with a `Cylinder`: one scheme, whose cells keep the heat |
+| `DiscretizedModels.ClassicalMethod.Interfaces.AxPowTOAxVolHeat` | replaced by an array for the `q` of `Conduction`, and its `n_parallel` |
+| `DiscretizedModels.ClassicalMethod.Interfaces.AxialPowToNodeVolHeat_2DCyl` | replaced by an array for the `q` of `Conduction`, and its `n_parallel` |
+| `DiscretizedModels.ClassicalMethod.Interfaces.NodeToVolumeHeatPort` | replaced by `connect`: cells have no nodes at their edges |
+| `DiscretizedModels.ClassicalMethod.Interfaces.ScalePower` | replaced by an array for the `q` of `Conduction`, and its `n_parallel` |
+| `DiscretizedModels.ClassicalMethod.Interfaces.VariableArea` | ported as `SharedArea` |
+| `DiscretizedModels.ModelicaMethod.Conduction_123D` | replaced by `Conduction` |
+| `DiscretizedModels.ModelicaMethod.Conduction_12D` | replaced by `Conduction` |
+| `DiscretizedModels.ModelicaMethod.Conduction_1D` | replaced by `Conduction` |
+| `FinEfficiency.GenericFin` | ported as `UniformFin` |
+| `FinEfficiency.RectangleAnnular` | ported as `AnnularFin` |
+| `FinEfficiency.SpineRectangular` | ported as `PinFin` |
+| `FinEfficiency.SpineTriangular` | ported as `PinFin` |
+| `FinEfficiency.StraightParabolic` | ported as `StraightFin` |
+| `FinEfficiency.StraightRectangular` | ported as `StraightFin` |
+| `FinEfficiency.StraightTriangular` | ported as `StraightFin` |
+| `FinEfficiency.BaseClasses.PartialFinEfficiency` | replaced by the function `fin_efficiency` |
 | `Interfaces.HeatPort` | ported as `HeatPort` |
 | `Interfaces.HeatPort_Flow` | ported as `HeatPort` |
 | `Interfaces.HeatPort_State` | ported as `HeatPort` |
 | `Interfaces.HeatPorts_Flow` | ported as `HeatPort` |
 | `Interfaces.HeatPorts_State` | ported as `HeatPort` |
-| `Interfaces.MolePort` | not yet |
-| `Interfaces.MolePort_Flow` | not yet |
-| `Interfaces.MolePort_State` | not yet |
-| `Interfaces.MolePorts_Flow` | not yet |
-| `Interfaces.MolePorts_State` | not yet |
-| `Interfaces.Records.EnergyDynamics` | not yet |
-| `Interfaces.Records.Material_solid` | not yet |
-| `Interfaces.Records.Volume_solid` | not yet |
-| `Interfaces.Records.nodes` | not yet |
-| `Interfaces.Records.InitialConditions.DistributedVolume_solid` | not yet |
-| `Interfaces.Records.InitialConditions.DistributedVolume_solid1D` | not yet |
-| `Interfaces.Records.InitialConditions.DistributedVolume_solid2D` | not yet |
-| `Interfaces.Records.InitialConditions.DistributedVolume_solid3D` | not yet |
-| `Interfaces.Records.InitialConditions.BaseClasses.T` | not yet |
-| `Interfaces.Records.InitialConditions.BaseClasses.T_ab` | not yet |
-| `Interfaces.Records.InitialConditions.BaseClasses.Ts` | not yet |
-| `Interfaces.Records.InitialConditions.BaseClasses.Ts1D` | not yet |
-| `Interfaces.Records.InitialConditions.BaseClasses.Ts2D` | not yet |
-| `Interfaces.Records.InitialConditions.BaseClasses.Ts3D` | not yet |
-| `Interfaces.Records.InitialConditions.BaseClasses.Ts3Dold` | not yet |
-| `Resistances.Heat.Contact` | not yet |
-| `Resistances.Heat.Convection` | not yet |
+| `Interfaces.MolePort` | ported as `MolePort` |
+| `Interfaces.MolePort_Flow` | ported as `MolePort` |
+| `Interfaces.MolePort_State` | ported as `MolePort` |
+| `Interfaces.MolePorts_Flow` | ported as `MolePort` |
+| `Interfaces.MolePorts_State` | ported as `MolePort` |
+| `Interfaces.Records.EnergyDynamics` | replaced by the `start` of a component: `FixedStart` or `SteadyStart` |
+| `Interfaces.Records.Material_solid` | replaced by variables of the component |
+| `Interfaces.Records.Volume_solid` | replaced by variables of the component |
+| `Interfaces.Records.nodes` | replaced by variables of the component |
+| `Interfaces.Records.InitialConditions.DistributedVolume_solid` | replaced by the `start` of a component: `FixedStart` or `SteadyStart` |
+| `Interfaces.Records.InitialConditions.DistributedVolume_solid1D` | replaced by the `start` of a component: `FixedStart` or `SteadyStart` |
+| `Interfaces.Records.InitialConditions.DistributedVolume_solid2D` | replaced by the `start` of a component: `FixedStart` or `SteadyStart` |
+| `Interfaces.Records.InitialConditions.DistributedVolume_solid3D` | replaced by the `start` of a component: `FixedStart` or `SteadyStart` |
+| `Interfaces.Records.InitialConditions.BaseClasses.T` | replaced by the `start` of a component: `FixedStart` or `SteadyStart` |
+| `Interfaces.Records.InitialConditions.BaseClasses.T_ab` | replaced by the `start` of a component: `FixedStart` or `SteadyStart` |
+| `Interfaces.Records.InitialConditions.BaseClasses.Ts` | replaced by the `start` of a component: `FixedStart` or `SteadyStart` |
+| `Interfaces.Records.InitialConditions.BaseClasses.Ts1D` | replaced by the `start` of a component: `FixedStart` or `SteadyStart` |
+| `Interfaces.Records.InitialConditions.BaseClasses.Ts2D` | replaced by the `start` of a component: `FixedStart` or `SteadyStart` |
+| `Interfaces.Records.InitialConditions.BaseClasses.Ts3D` | replaced by the `start` of a component: `FixedStart` or `SteadyStart` |
+| `Interfaces.Records.InitialConditions.BaseClasses.Ts3Dold` | replaced by the `start` of a component: `FixedStart` or `SteadyStart` |
+| `Resistances.Heat.Contact` | replaced by `HeatConductance(UA = A / R)`, with `R` in m²K/W |
+| `Resistances.Heat.Convection` | replaced by `HeatConductance(UA = alpha * A)` |
 | `Resistances.Heat.ConvectionMedia` | not yet |
 | `Resistances.Heat.ConvectionMediaSimple` | not yet |
 | `Resistances.Heat.ConvectionMedia_singleNode` | not yet |
-| `Resistances.Heat.Cylinder` | not yet |
-| `Resistances.Heat.Fin` | not yet |
+| `Resistances.Heat.Cylinder` | replaced by `HeatConductance(UA = conductance(geometry, lambda))` |
+| `Resistances.Heat.Fin` | replaced by `HeatConductance(UA = alpha * (A + fin_efficiency(fin, alpha, lambda) * n * fin_area(fin)))` |
 | `Resistances.Heat.GasLayer` | not yet |
-| `Resistances.Heat.Plane` | not yet |
-| `Resistances.Heat.Radiation` | not yet |
-| `Resistances.Heat.SemiInfinitePlane` | not yet |
+| `Resistances.Heat.Plane` | replaced by `HeatConductance(UA = conductance(geometry, lambda))` |
+| `Resistances.Heat.Radiation` | ported as `Radiation` |
+| `Resistances.Heat.SemiInfinitePlane` | replaced by `HeatConductance(UA = lambda * A / sqrt(pi * a * (t + 1e-3)))`, with `a` the thermal diffusivity |
 | `Resistances.Heat.Specified_Resistance` | ported as `HeatConductance` |
-| `Resistances.Heat.Sphere` | not yet |
-| `Resistances.Heat.BaseClasses.PartialResistance` | not yet |
-| `Resistances.Mass.Convection` | not yet |
+| `Resistances.Heat.Sphere` | replaced by `HeatConductance(UA = conductance(geometry, lambda))` |
+| `Resistances.Heat.BaseClasses.PartialResistance` | replaced by the two ports of each resistance |
+| `Resistances.Mass.Convection` | replaced by `MassConductance(KA = alpha * A)` |
 | `Resistances.Mass.ConvectionMedia` | not yet |
-| `Resistances.Mass.Cylinder` | not yet |
-| `Resistances.Mass.Plane` | not yet |
-| `Resistances.Mass.SolubilityInterface` | not yet |
-| `Resistances.Mass.SolubilityInterface_finiteRate` | not yet |
-| `Resistances.Mass.Specified_Resistance` | not yet |
-| `Resistances.Mass.Sphere` | not yet |
-| `Resistances.Mass.BaseClasses.PartialResistance` | not yet |
+| `Resistances.Mass.Cylinder` | replaced by `MassConductance(KA = conductance(geometry, D))` |
+| `Resistances.Mass.Plane` | replaced by `MassConductance(KA = conductance(geometry, D))` |
+| `Resistances.Mass.SolubilityInterface` | ported as `SolubilityInterface` |
+| `Resistances.Mass.SolubilityInterface_finiteRate` | ported as `SolubilityInterface` |
+| `Resistances.Mass.Specified_Resistance` | ported as `MassConductance` |
+| `Resistances.Mass.Sphere` | replaced by `MassConductance(KA = conductance(geometry, D))` |
+| `Resistances.Mass.BaseClasses.PartialResistance` | replaced by the two ports of each resistance |
 | `Sensors.HeatFlowRate` | replaced by reading the variable, see the guide |
 | `Sensors.RelativeTemperature` | replaced by reading the variable, see the guide |
 | `Sensors.Temperature` | replaced by reading the variable, see the guide |
 | `Sensors.BaseClasses.PartialAbsoluteSensor` | replaced by reading the variable, see the guide |
-| `Sensors.BaseClasses.PartialRelativeIcon_withValueIndicator` | not yet |
+| `Sensors.BaseClasses.PartialRelativeIcon_withValueIndicator` | left out: pictures |
 | `Sensors.BaseClasses.PartialRelativeSensor` | replaced by reading the variable, see the guide |
-| `Sensors.BaseClasses.PartialRotationIcon_withValueIndicator` | not yet |
+| `Sensors.BaseClasses.PartialRotationIcon_withValueIndicator` | left out: pictures |
 | `Sensors.BaseClasses.PartialTwoPortSensor` | replaced by reading the variable, see the guide |
-| `Volumes.SimpleWall` | not yet |
-| `Volumes.SimpleWall_Cylinder` | not yet |
-| `Volumes.SimpleWall_noMedia` | not yet |
-| `Volumes.UnitVolume` | not yet |
-| `Volumes.UnitVolume_wTraceMass` | not yet |
-| `Volumes.UnitVolume_wTraceMass_withMedia` | not yet |
-| `Volumes.UnitVolume_withMedia` | not yet |
-| `Volumes.BaseClasses.PartialVolume` | not yet |
-| `Volumes.BaseClasses.PartialVolume_noMedia` | not yet |
+| `Volumes.SimpleWall` | ported as `Conduction` with one cell, whose temperature is a parabola between the ports, also right with a heat source |
+| `Volumes.SimpleWall_Cylinder` | ported as `Conduction` with one cell, whose temperature is a parabola between the ports, also right with a heat source |
+| `Volumes.SimpleWall_noMedia` | replaced by `HeatCapacitor` between two `HeatConductance(UA = 2 / R)` |
+| `Volumes.UnitVolume` | ported as `HeatCapacitor`, whose `C` may depend on its temperature |
+| `Volumes.UnitVolume_wTraceMass` | ported as `Conduction` with one cell |
+| `Volumes.UnitVolume_wTraceMass_withMedia` | ported as `Conduction` with one cell |
+| `Volumes.UnitVolume_withMedia` | ported as `HeatCapacitor`, whose `C` may depend on its temperature_withMedia |
+| `Volumes.BaseClasses.PartialVolume` | replaced by the body of each component |
+| `Volumes.BaseClasses.PartialVolume_noMedia` | replaced by the body of each component |
 
 ## HeatExchangers
 
@@ -1144,37 +1144,37 @@ To be recorded when a license is free:
 | `integral_TrapezoidalRule` | replaced by `sum(diff(x) .* (y[1:end-1] .+ y[2:end]) ./ 2)` |
 | `interpolate2D` | ported as `Table` |
 | `interpolate_wLimit` | ported as `Table` |
-| `isMonotonic` | replaced by `issorted` |
-| `linspaceRepeat_1D` | replaced by `range`; the components take one value for all cells or an array |
-| `linspaceRepeat_1D_multi` | replaced by `range`; the components take one value for all cells or an array |
-| `linspaceRepeat_2Dedge` | replaced by `range` and broadcasting |
-| `linspaceRepeat_3Dface` | replaced by `range` and broadcasting |
-| `linspace_1D` | replaced by `range`; the components take one value for all cells or an array |
-| `linspace_2Dcorner` | replaced by `range` and broadcasting |
-| `linspace_2Dedge` | replaced by `range` and broadcasting |
-| `linspace_3Dface` | replaced by `range` and broadcasting |
-| `logspace` | replaced by `exp10.(range(a, b; length = n))` and `diff` |
-| `logspace_dx` | replaced by `exp10.(range(a, b; length = n))` and `diff` |
+| `isMonotonic` | replaced by `issorted(x) \|\| issorted(x; rev = true)` |
+| `linspaceRepeat_1D` | replaced by `range`, for more than one point; the components take one value for all cells or an array |
+| `linspaceRepeat_1D_multi` | replaced by `range`, for more than one point; the components take one value for all cells or an array |
+| `linspaceRepeat_2Dedge` | replaced by `range` and broadcasting, for more than one point |
+| `linspaceRepeat_3Dface` | replaced by `range` and broadcasting, for more than one point |
+| `linspace_1D` | replaced by `range`, for more than one point; the components take one value for all cells or an array |
+| `linspace_2Dcorner` | replaced by `range` and broadcasting, for more than one point |
+| `linspace_2Dedge` | replaced by `range` and broadcasting, for more than one point |
+| `linspace_3Dface` | replaced by `range` and broadcasting, for more than one point |
+| `logspace` | replaced by `exp10.(range(log10(a), log10(b); length = n))`, for ends above 0 |
+| `logspace_dx` | replaced by `diff` of that |
 | `max_len_seq` | ported in `binary_sequence` |
 | `max_len_seq__sine_time` | ported in `cosine_sequence` |
-| `max_len_seq_sine` | ported in `cosine_sequence` |
+| `max_len_seq_sine` | ported in `cosine_sequence`, to be sampled; where the sum only touches 0 it stays high |
 | `max_len_seq_ternary` | ported in `ternary_sequence` |
 | `mean` | replaced by `mean` of Statistics |
 | `meanFactor` | not yet |
 | `pochhammer` | replaced by `prod(x + i for i in 0:(n - 1))` |
 | `psi` | replaced by the package SpecialFunctions.jl: `digamma` |
 | `quadraticCoefficients` | replaced by `\\` on a matrix of powers |
-| `quadraticCurve` | replaced by `evalpoly` |
-| `quadraticCurveMaximum` | replaced by `-b^2 / 4a + c` |
+| `quadraticCurve` | replaced by `evalpoly`, without TRANSFORM's tangents outside and its lower limit of 0 |
+| `quadraticCurveMaximum` | replaced by `c - b^2 / 4a`, where that lies between the points |
 | `radialspace` | replaced by `sqrt.(range(r_inner^2, r_outer^2; length = n))` |
 | `regExponent_cinterp` | not yet |
 | `regExponent_cinterp_der` | replaced by automatic differentiation |
 | `regFun3` | not yet |
-| `regRoot_cinterp` | ported as `signed_root` |
+| `regRoot_cinterp` | ported as `signed_root`, with another curve near 0 |
 | `regRoot_cinterp_der` | replaced by automatic differentiation |
-| `regStep` | replaced by `cubic_hermite(x, -w, w, a, b, 0, 0)[1]` or `ease` |
+| `regStep` | replaced by `cubic_hermite(clamp(x, -w, w), -w, w, below, above, 0, 0)[1]` or `ease` |
 | `replaceArrayValues` | replaced by `x[i] = y` |
-| `sigmoid` | replaced by `1 / (1 + exp(-x))` |
+| `sigmoid` | replaced by `1 / (1 + exp(-k * x))` |
 | `sigmoid_der` | replaced by automatic differentiation |
 | `smoothMax_cubic` | replaced by `smooth_max`, another rounding |
 | `smoothMax_exponential` | replaced by `smooth_max`, another rounding |
@@ -1228,7 +1228,7 @@ To be recorded when a license is free:
 
 | Class | Here |
 |:--|:--|
-| `LimPID` | ported as `Controller` |
+| `LimPID` | ported as `Controller`; its description names the other defaults |
 | `LimPID_Hysteresis` | ported as `Controller(on = ...)` with `Hysteresis` |
 | `LimPID_HysteresisTimer` | ported as `Controller(on = ...)` with `Hysteresis` |
 | `LimPIDold` | left out: old version of `LimPID` |
@@ -1245,7 +1245,7 @@ To be recorded when a license is free:
 
 | Class | Here |
 |:--|:--|
-| `ArrayToMatrix` | replaced by `reshape` |
+| `ArrayToMatrix` | replaced by `permutedims(reshape(x, columns, rows))` |
 | `DataTable` | replaced by a Julia array or named tuple |
 | `DataTable_Inputs` | replaced by a Julia array or named tuple |
 | `IntegerTable` | replaced by a Julia array or named tuple |
@@ -1269,7 +1269,7 @@ To be recorded when a license is free:
 | `Sources.EasingRamp` | ported as `rounded_ramp` |
 | `Sources.ExponentialDecay` | ported as `exponential_decay` |
 | `Sources.PulseSine` | ported as `pulse_sine` |
-| `Tables.CombiTable1Ds_start` | ported as `Table` |
+| `Tables.CombiTable1Ds_start` | ported as `Table`, for straight lines between the points |
 
 ## Electrical
 
@@ -1329,9 +1329,9 @@ To be recorded when a license is free:
 | `Diagnostics.AssertInequality` | replaced by `assertions` of a `System`, or `@test` on the solution |
 | `Diagnostics.CheckEquality` | replaced by an expression |
 | `Diagnostics.BaseClasses.PartialInputCheck` | replaced by `assertions` of a `System`, or `@test` on the solution |
-| `ErrorAnalysis.AbsRelRMS` | replaced by `@test x ≈ y rtol = ...` |
-| `ErrorAnalysis.Errors_AbsRelRMSold` | replaced by `@test x ≈ y rtol = ...` |
-| `ErrorAnalysis.UnitTests` | replaced by `@test x ≈ y rtol = ...` |
+| `ErrorAnalysis.AbsRelRMS` | replaced by `@test x ≈ y rtol = ...`, which judges the largest or total error and not the root mean square of each |
+| `ErrorAnalysis.Errors_AbsRelRMSold` | replaced by `@test x ≈ y rtol = ...`, which judges the largest or total error and not the root mean square of each |
+| `ErrorAnalysis.UnitTests` | replaced by `@test x ≈ y rtol = ...`, which judges the largest or total error and not the root mean square of each |
 | `Strings.concatenate` | replaced by Julia strings: `*`, `lpad`, `findfirst` |
 | `Strings.fillNumString` | replaced by Julia strings: `*`, `lpad`, `findfirst` |
 | `Strings.index` | replaced by Julia strings: `*`, `lpad`, `findfirst` |

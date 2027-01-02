@@ -48,14 +48,30 @@ end
     y = outputs([limited.measurement ~ x, 10D(x) ~ limited.y - x], [limited], [x, limited.y, limited.integral], [49, 53, 80]; vars = [x], tstops = [50])
     @test y[1, 1] ≈ 0.5 * (1 - exp(-4.9)) rtol = 1.0e-4
     @test y[:, 2] ≈ [0.5, 0, 0] atol = 1.0e-4
-    @test abs(y[1, 3]) < 1
-    # A steady start
-    @named steady = Controller(; setpoint = 3, k = 2, Ti = 5, y_start = :steady)
-    @named held = System([steady.measurement ~ x, 10D(x) ~ steady.y - x], t, [x], []; systems = [steady], initialization_eqs = [D(x) ~ 0])
-    sys = mtkcompile(held)
-    @test ODEProblem(sys, [], (0.0, 1.0)).f.sys !== nothing
-    sol = solve(ODEProblem(sys, [], (0.0, 20.0)), FBDF())
-    @test all(≈(3; rtol = 1.0e-6), sol[steady.y])
+    @test y[1, 3] ≈ 0.2 - 0.05 / (1 - 4.5 / 10) * (exp(-4.9) - exp(-49 / 4.5)) rtol = 1.0e-4 # it follows the limit: 4.5 dI/dt + I = 0.2 - 0.05 exp(-t / 10)
+    # A steady start, also at a limit and behind a switch that the signal turns on at once
+    @variables z(t)
+    for (limit, level, integral) in ((Inf, 3, 1.5), (1, 1, 0.3))
+        @named switch = Hysteresis(; signal = 2, low = 0, high = 1)
+        @named steady = Controller(; setpoint = 3, k = 2, Ti = 5, y_max = limit, y_start = :steady, on = switch.y)
+        @named held = System([steady.measurement ~ z, 10D(z) ~ steady.y - z], t, [z], []; systems = [switch, steady], initialization_eqs = [D(z) ~ 0])
+        sys = mtkcompile(held)
+        sol = solve(ODEProblem(sys, [], (0.0, 20.0); guesses = [z => 0.5, sys.steady.integral => 0.0]), FBDF())
+        @test sol.retcode == ReturnCode.Success && sol.t[end] == 20
+        @test all(≈(level; rtol = 1.0e-6), sol[z]) && all(≈(integral; rtol = 1.0e-6), sol[sys.steady.integral])
+    end
+end
+
+@testset "slope and limits" begin
+    @named slope = Controller(; setpoint = 3t, measurement = 0, k = 2, Td = 0.5, Nd = 4, setpoint_weight = 0, setpoint_weight_D = 1)
+    @named without = Controller(; setpoint = 500, measurement = 499 + 0.3t, k = 2, Ti = 40, Td = 0, y_max = 10)
+    y = outputs(Equation[], [slope, without], [slope.y, without.y], [0, 0.1, 1, 10])
+    @test y[:, 1] ≈ [2 * 0.5 * 3 * (1 - exp(-8x)) for x in (0, 0.1, 1, 10)] rtol = 1.0e-6 atol = 1.0e-9
+    @test y[:, 2] ≈ [2 * (1 - 0.3x + (x - 0.15x^2) / 40) for x in (0, 0.1, 1, 10)] rtol = 1.0e-5
+    # Parameters that are changed after the compilation
+    @named m = System(Equation[], t; systems = [without])
+    sys = mtkcompile(m)
+    @test solve(ODEProblem(sys, [sys.without.y_max => 1.5], (0.0, 1.0)), FBDF())[sys.without.y][1] ≈ 1.5
 end
 
 # The curve that TRANSFORM's feed forward puts through three points

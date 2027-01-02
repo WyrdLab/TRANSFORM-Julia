@@ -49,6 +49,7 @@ const LIQUIDS = [
         @test s.rho ≈ values_2[1] rtol = 1.0e-5
         @test all(isapprox.([s.mu, s.lambda], values_2[2:3]; rtol = 2.0e-6))
     end
+    @test state_at(EthyleneGlycol50(), 1.0e5, 390.0).cp ≈ 4180 * (0.81485 + 0.00073219 * (390 - 273.15)) rtol = 1.0e-6 # `cp_T` too
     @test state_at(Therminol66(), 1.0e5, 610.0).cp ≈ 2713.7787 rtol = 1.0e-6 # `cp_T`, which TRANSFORM's medium does not use
     @test ForwardDiff.derivative(h -> ForwardDiff.derivative(h -> fluid_state(Therminol66(), 1.0e5, h).T, h), enthalpy(Therminol66(), 1.0e5, 523.15)) ≈ -2.78906e-10 rtol = 1.0e-4
     @test isnan(fluid_state(DowthermA(), 1.0e5, -5.0e5).T) # below all its enthalpies
@@ -160,6 +161,15 @@ const REAL_SATURATION = [
     T_sat = saturation_state(R134a, 8.0e5).T
     @test [enthalpy(R134a, 8.0e5, T_sat + d) for d in (-1.0e-6, 0, 1.0e-6)] ≈ [243645.405, 243645.406, 415459.524] rtol = 1.0e-7
     @test isfinite(saturation_state(water, 0.9995 * 22.064e6).T)
+    # Next to the critical point, the references from CoolProp's equation of state told the phase (found in a review)
+    T = saturation_state(water, 22063970.0).T
+    @test [enthalpy(water, 22063970.0, T + d) for d in (-1.0e-5, 1.0e-5)] ≈ [2073508.938, 2095289.678] rtol = 1.0e-7
+    @test isentropic_enthalpy(water, 22064022.0, 2084256.0, 22064022.0) ≈ 2084256 rtol = 1.0e-8
+    @test isentropic_enthalpy(water, 22064022.0, 2084256.0, 2.5e7) ≈ 2092952.271 rtol = 1.0e-8
+    @test isfinite(saturation_state(water, 22063989.0).T)
+    # Carbon dioxide that expands until it is colder than its triple point; water at its triple point
+    @test isentropic_enthalpy(CoolPropFluid("CarbonDioxide"), 2.0e5, 456428.370726, 1.0e5) ≈ 428115.363 rtol = 1.0e-8
+    @test enthalpy(water, saturation_pressure(water, 273.16), 273.16) ≈ 0.6118 atol = 1.0e-3
     # Derivatives do not look across the line where boiling starts
     edge = saturation_state(water, 1.0e5)
     @test ForwardDiff.derivative(h -> density(water, 1.0e5, h), edge.h_l - 0.01) ≈ -0.000170226 rtol = 1.0e-3
@@ -171,6 +181,9 @@ const REAL_SATURATION = [
     @test ForwardDiff.derivative(p -> enthalpy(water, p, 600.0), 2.0e6) ≈ slope(p -> enthalpy(water, p, 600.0), 2.0e6, 100.0) rtol = 1.0e-5
     @test ForwardDiff.derivative(T -> saturation_pressure(water, T), 400.0) ≈ slope(T -> saturation_pressure(water, T), 400.0, 0.01) rtol = 1.0e-5
     air = CoolPropFluid("Air") # boils over a range of temperatures: no values there
+    @test fluid_state(air, 3752000.0, 171700.0).T ≈ 132.527326 rtol = 1.0e-8
+    saturation_state(air, 378600.0)
+    @test isnan(saturation_pressure(air, 100.0))
     @test isnan(fluid_state(air, 3.75e6, 158800.0).rho) && isfinite(fluid_state(air, 1.0e5, 4.0e5).rho)
     # Several threads at once
     found = fetch.([Threads.@spawn(i % 2 == 0 ? isnan(fluid_state(water, 1.0e5, -1.0e8).T) : 22.06e6 < highest_boiling_pressure(water) < 22.064e6) for i in 1:2000])

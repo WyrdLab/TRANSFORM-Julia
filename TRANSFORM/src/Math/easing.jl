@@ -21,6 +21,12 @@ struct Ease{F}
 end
 ease_symbolic(e::Ease, pos::Real, neg::Real, x::Real, deltax::Real) = ease(e.shape, pos, neg, x, deltax; e.at)
 @register_symbolic ease_symbolic(e::Ease, pos, neg, x, deltax)
+ease_slope(e::Ease, k::Int, x::Vararg{Real, 4}) = ForwardDiff.derivative(d -> ease_symbolic(e, ntuple(i -> x[i] + (i == k) * d, 4)...), 0.0)
+@register_symbolic ease_slope(e::Ease, k::Int, pos, neg, x, deltax)
+@register_derivative ease_symbolic(e, pos, neg, x, deltax) 2 ease_slope(e, 1, pos, neg, x, deltax)
+@register_derivative ease_symbolic(e, pos, neg, x, deltax) 3 ease_slope(e, 2, pos, neg, x, deltax)
+@register_derivative ease_symbolic(e, pos, neg, x, deltax) 4 ease_slope(e, 3, pos, neg, x, deltax)
+@register_derivative ease_symbolic(e, pos, neg, x, deltax) 5 ease_slope(e, 4, pos, neg, x, deltax)
 
 ease_sine(s) = 1 - cos(π * s / 2)
 ease_power(n) = s -> s^n

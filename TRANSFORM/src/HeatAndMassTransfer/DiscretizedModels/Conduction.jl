@@ -1,31 +1,43 @@
 export Conduction
 
 """
-    Conduction(; name, material, geometry, n = 1, ports = (:a1, :b1), start, q = 0, diffusing = (;), C_start = 0, source = 0, n_parallel = 1)
+    Conduction(; name, material, geometry, n = 1, ports = (:a1, :b1), start, q = 0, diffusing = (;), C_start = 0, source = 0, velocity = (0, 0, 0), n_parallel = 1)
 
-Heat conduction in a solid in one, two or three directions.
+Heat conduction in a solid in one, two or three directions, and the diffusion of substances in it.
 
-- `geometry`: a [`Box`](@ref), [`Cylinder`](@ref) or [`Sphere`](@ref). Its sizes are numbers that need a new compilation.
+- `geometry`: a [`Box`](@ref), [`Cylinder`](@ref) or [`Sphere`](@ref). Its sizes are numbers; other sizes need a new compilation.
 - `n`: cells along each direction, as in `n = 5` or `(5, 1, 10)`. In place of a number a vector of edges for cells of unequal size, as in `n = ([0, 1, 3, 10], 1, 4)`.
 - `ports`: where heat can pass. `:a1` and `:b1` are the two ends of direction 1 and so on; `:cells` lets heat into every cell. They are heat ports `port_a1`, ..., with an element for
   each cell there, the lower direction first. Other faces are adiabatic. A full circle is closed, and an axis or a pole has no port.
 - `start`: a [`FixedStart`](@ref) or [`SteadyStart`](@ref); its `T` is a number or an array of the size `n`.
-- `q`: heat source in W/m³. A number, an expression in time, an array of the size `n`, or a function of the temperature of a cell, as in `q = T -> j^2 * resistivity(T)`.
-- `diffusing`: substances in the solid and their diffusion coefficients in m²/s, numbers or functions of the temperature, as in `diffusing = (tritium = DIFFUSION[:T_SS316],)`. Each has
-  the same faces as the heat, as ports `tritium_a1`, ..., see [`MolePort`](@ref), a start concentration `C_start` and a `source` in mol/(m³·s), as `q` but not a function. For several substances
-  these may be named tuples. They do not decay, and do not change the material.
+- `q`: heat source in W/m³. A number, an expression in time, a function of the temperature of a cell, as in `q = T -> j^2 * resistivity(T)`, or an array of these of the size `n`.
+- `diffusing`: substances and their diffusion coefficients in m²/s, numbers or functions of the temperature, as in `diffusing = (tritium = DIFFUSION[:T_SS316],)`. Each has
+  the same faces as the heat, as ports `tritium_a1`, ..., see [`MolePort`](@ref), a start concentration `C_start` and a `source` in mol/(m³·s), as `q` but with functions of the concentrations,
+  as in `source = C -> -decay * C.tritium`. For several substances these are named tuples. Substances do not change the material.
+- `velocity`: of a material that moves through the component along each direction, in m/s. It carries heat and substances, and enters with the temperature and concentration of the port there.
+  Not along a radius or around an axis.
 - `n_parallel`: the flows at the ports are those of this many solids together.
 
-`T[i, j, k]` is the mean temperature of a cell. A steady wall with a uniform heat source is exact for any number of cells, if its conductivity is constant; TRANSFORM has this as
-`ParabolicFlux`. One cell is a lumped wall. TRANSFORM: `DiscretizedModels.Conduction_1D` to `3D`, `HMTransfer_1D` to `3D`, `Volumes.SimpleWall`.
+`T[i, j, k]` is the mean temperature of a cell, and `C_tritium[i, j, k]` its mean concentration. A steady wall with a uniform heat source is exact for any number of cells, if its conductivity is
+constant; TRANSFORM has this as `ParabolicFlux`. One cell is a lumped wall. Else the error falls with the square of the cell size, but only in proportion to it where a solid is warmer on one
+side of its axis or pole than on the other. TRANSFORM: `DiscretizedModels.Conduction_1D` to `3D`, `HMTransfer_1D` to `3D`, `ClassicalMethod.Cylinder_FD`,
+`Volumes.SimpleWall` and `UnitVolume`.
 """
-@component function Conduction(; name, material, geometry, n = 1, ports = (:a1, :b1), start, q = 0, diffusing = (;), C_start = 0, source = 0, n_parallel = 1)
+@component function Conduction(;
+        name, material, geometry, n = 1, ports = (:a1, :b1), start, q = 0, diffusing = (;), C_start = 0, source = 0, velocity = (0, 0, 0), n_parallel = 1
+    )
     edges = cell_edges.(limits(geometry), three(n))
     sizes = length.(edges) .- 1
     V = volumes(geometry, edges)
     inputs = Quantities()
     n_parallel = quantity!(inputs, :n_parallel, n_parallel)
-    given(name, value) = value isa Union{AbstractArray, Function} ? value : quantity!(inputs, name, value)
+    # A source in cell i. `now` are the temperature or the concentrations there
+    function in_cell(name, value)
+        value isa AbstractArray && (values = filled3(value, sizes); return (i, now) -> values[i] isa Function ? values[i](now) : values[i])
+        value isa Function && return (i, now) -> value(now)
+        x = quantity!(inputs, name, value)
+        return (i, now) -> x
+    end
     start.T === nothing && throw(ArgumentError("a solid starts from its temperature T"))
     known = (:cells, :a1, :b1, :a2, :b2, :a3, :b3)
     issubset(ports, known) || throw(ArgumentError("ports are $known"))
@@ -35,17 +47,21 @@ Heat conduction in a solid in one, two or three directions.
         port = Symbol(side, d)
         port in ports && (closed(d) || area_along(geometry, d)(x) < 1.0e-12) && throw(ArgumentError("nothing passes at $port: a closed circle, an axis or a pole"))
     end
+    moves(d) = !isequal(velocity[d], 0)
+    any(d -> moves(d) && !(geometry isa Box || geometry isa Cylinder && d == 3), 1:3) && throw(ArgumentError("the solid cannot move along a radius or around an axis"))
+    velocity = [moves(d) ? quantity!(inputs, Symbol(:velocity_, d), velocity[d]) : 0 for d in 1:3]
     matrices = [line_matrix(area_along(geometry, d), edges[d]; closed = closed(d), open_a = Symbol(:a, d) in ports, open_b = Symbol(:b, d) in ports) for d in 1:3]
     factor(d, i) = line_factor(geometry, d, (edges[k][i[k]:(i[k] + 1)] for k in 1:3)...)
 
     # The same for heat and for each substance. `value`: temperature or concentration; `coefficient(i)`: conductivity or diffusion coefficient in a cell
     parts, vars, eqs = System[], [], Equation[]
-    function spread!(Port, prefix, level, rate, coefficient, potential, flow)
+    # `carried(i, u)`: what 1 m³ of material brings into cell i when it comes from where the temperature or concentration is u
+    function spread!(Port, prefix, level, rate, coefficient, potential, flow, carried)
         net = zeros(Num, sizes)
         faces(d) = CartesianIndices(ntuple(k -> k == d ? 1 : sizes[k], 3)) # the cells at the first face
         cell(i, d, m) = CartesianIndex(ntuple(k -> k == d ? m : i[k], 3))
         for d in 1:3
-            all(iszero, matrices[d]) && continue
+            all(iszero, matrices[d]) && !moves(d) && continue
             m = sizes[d] + 1
             # Conductivity times fall of temperature across each face
             drop = only(@variables ($(Symbol(rate, :_drop_, d))(t))[1:m, 1:length(faces(d))])
@@ -73,7 +89,11 @@ Heat conduction in a solid in one, two or three directions.
                 a === nothing || push!(eqs, getproperty(a, flow)[l] ~ n_parallel * through[1, l])
                 b === nothing || push!(eqs, getproperty(b, flow)[l] ~ -n_parallel * through[m, l])
                 for k in 1:(m - 1)
-                    net[cell(i, d, k)] += through[k, l] - through[k + 1, l]
+                    here = cell(i, d, k)
+                    net[here] += through[k, l] - through[k + 1, l]
+                    moves(d) || continue
+                    from(s) = s === nothing ? 0 : carried(here, u(s))
+                    net[here] += V[here] / (edges[d][k + 1] - edges[d][k]) * (max(velocity[d], 0) * from(side(k - 1)) + max(-velocity[d], 0) * from(side(k + 1)))
                 end
             end
         end
@@ -90,9 +110,10 @@ Heat conduction in a solid in one, two or three directions.
     @variables (T(t))[1:sizes[1], 1:sizes[2], 1:sizes[3]] [description = "Mean temperature of each cell"]
     pushfirst!(vars, T)
     lambda(side, other, l) = solid_conductivity(material, side isa CartesianIndex ? T[side] : side.T[l])
-    net = spread!(HeatPort, :port_, T, :Q_flow, lambda, :T, :Q_flow)
-    q = given(:q, q)
-    balances = [net[i] + V[i] * (q isa Function ? q(T[i]) : q isa AbstractArray ? filled3(q, sizes)[i] : q) for i in CartesianIndices(V)]
+    brought(i, T_from) = solid_density(material) * solid_heat_capacity(material, (T[i] + T_from) / 2) * (T_from - T[i])
+    net = spread!(HeatPort, :port_, T, :Q_flow, lambda, :T, :Q_flow, brought)
+    heat = in_cell(:q, q)
+    balances = [net[i] + V[i] * heat(i, T[i]) for i in CartesianIndices(V)]
     for i in CartesianIndices(V)
         push!(eqs, D(T[i]) ~ balances[i] / (solid_density(material) * solid_heat_capacity(material, T[i]) * V[i]))
     end
@@ -100,16 +121,18 @@ Heat conduction in a solid in one, two or three directions.
     # In units of 10 W, see ADR 5
     balances = Any[vec(balances) ./ 10;]
 
-    for substance in keys(diffusing)
+    concentrations = NamedTuple(
+        substance => only(@variables ($(Symbol(:C_, substance))(t))[1:sizes[1], 1:sizes[2], 1:sizes[3]] [description = "Mean concentration in each cell, mol/m³"]) for substance in keys(diffusing)
+    )
+    for (substance, coefficient) in pairs(diffusing)
         mine(x) = x isa NamedTuple ? x[substance] : x
-        coefficient = diffusing[substance]
-        C = only(@variables ($(Symbol(:C_, substance))(t))[1:sizes[1], 1:sizes[2], 1:sizes[3]] [description = "Mean concentration in each cell, mol/m³"])
+        C = concentrations[substance]
         push!(vars, C)
         # At a face the coefficient of the cell: the temperature there is known only where heat passes too
         spreading(side, other, l) = (i = side isa CartesianIndex ? side : other; coefficient isa Function ? coefficient(T[i]) : coefficient)
-        net = spread!(MolePort, Symbol(substance, :_), C, Symbol(:n_flow_, substance), spreading, :C, :n_flow)
-        made = given(Symbol(:source_, substance), mine(source))
-        append!(eqs, [D(C[i]) ~ net[i] / V[i] + (made isa AbstractArray ? filled3(made, sizes)[i] : made) for i in CartesianIndices(V)])
+        net = spread!(MolePort, Symbol(substance, :_), C, Symbol(:n_flow_, substance), spreading, :C, :n_flow, (i, C_from) -> C_from - C[i])
+        made = in_cell(Symbol(:source_, substance), mine(source))
+        append!(eqs, [D(C[i]) ~ net[i] / V[i] + made(i, map(C -> C[i], concentrations)) for i in CartesianIndices(V)])
         push!(start_values, C => filled3(mine(C_start), sizes))
     end
     return System([inputs.equations; eqs], t, [inputs.variables; vars], inputs.parameters; name, systems = parts, starting(start, start_values, balances)...)

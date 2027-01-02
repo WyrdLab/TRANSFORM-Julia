@@ -132,7 +132,6 @@ sol_c[sys_c.condenser.T[1]][end]              # steam and water together at 10 b
 - With hardly any flow (a pressure loss of a few Pa), set `friction = WallFriction(properties = :mean)` and a tolerance of 1e-8. At 1e-6 the error allowed in a pressure of 10 bar is already 1 Pa, and a quarter of such runs got stuck.
 - Prefer a `FixedStart` and let the run settle. In a tall boiling pipe a `SteadyStart` did not find its state from half of the guesses tried. It then says so and stops.
 
-<<<<<<< HEAD
 ## Controllers and signals
 
 A quantity of a component that is a number can also be an expression in time, or `Input()`. Then you say with an equation where it comes from. Here a controller opens a valve so that a tank keeps its pressure:
@@ -149,16 +148,16 @@ eqs_p = [
     pid.measurement ~ tank.p / 1.0e5, valve.opening ~ pid.y,
 ]
 @named kept = System(eqs_p, t, [], []; systems = [supply, valve, tank, leak, drain, pid])
-sys_p = mtkcompile(kept)
-sol_p = solve(ODEProblem(sys_p, [], (0.0, 100.0)), FBDF(); reltol = 1.0e-6, abstol = 1.0e-6, tstops = [50.0])
-sol_p[sys_p.tank.p][end]                      # 5 bar
+sys_kept = mtkcompile(kept)
+sol_kept = solve(ODEProblem(sys_kept, [], (0.0, 100.0)), FBDF(); reltol = 1.0e-6, abstol = 1.0e-6, tstops = [50.0])
+sol_kept[sys_kept.tank.p][end]                      # 5 bar
 ```
 
 - One `Controller` does P, PI, PID, limits, feed forward, a negative gain and a reset. Without `Ti` or `Td` it has no such part.
 - `Hysteresis(signal = ..., low = ..., high = ...)` is a switch. Put `on = switch.y` into a controller, or use `switch.y` (0 or 1) in any equation. `TrackHold`, `SwitchHold` and `Stopwatch` remember a value or a time.
 - Signals are functions of `t`: `rounded_ramp`, `ease`, `exponential_decay`, `pulse_sine`, `Table`. `binary_sequence`, `ternary_sequence` and `cosine_sequence` are test signals.
 - The solver does not know when a signal jumps. Give it the times: `tstops = [50.0]`, or `tstops = switch_times(sequence, t_end)`. Without them it can step over a short pulse, and over a switch that goes on and off within one step; `dtmax` helps too.
-=======
+
 ## Other fluids and solids
 
 ```julia
@@ -172,10 +171,9 @@ steel = SS304()                               # also Inconel690, HT9, Graphite, 
 Carbon dioxide, helium, nitrogen, hydrogen, R134a and a hundred more come from CoolProp. Install it with `] add CoolProp`; then `using CoolProp` switches on `CoolPropFluid("CarbonDioxide")`.
 
 - TRANSFORM gives most liquids one heat capacity. Here it depends on the temperature wherever the source says so: for Therminol 66 it rises by half from 20 to 250 °C.
-- The density of a solid is one number, so that a wall keeps its mass. `SS304_TRACE`, `SS316_TRACE` and the fuels take it at `T_density`, by default 298.15 K. In TRANSFORM it follows the temperature of the wall, or with `use_constantDensity = true` it is that in the middle of the range.
+- The density of a solid is one number, so that a wall keeps its mass. `SS304_TRACE`, `SS316_TRACE` and the fuels take it at `T_density`, by default 298.15 K. In TRANSFORM it follows the temperature of the wall, or with `use_constantDensity = true` it is that at one temperature, for most in the middle of the range.
 - No medium stops a run because a liquid freezes.
 - `DIFFUSION`, `SIEVERTS` and `HENRY` hold data for hydrogen and tritium in metals and salts: `DIFFUSION[:H2_SS316](900.0)` is in m²/s.
->>>>>>> media
 
 ## Trace substances
 
@@ -353,6 +351,31 @@ sol_t = solve(ODEProblem(sys_t, [], (0.0, 60.0)), FBDF(); reltol = 1.0e-6, absto
 ## Many equal pipes
 
 `n_parallel = 100`: the ports carry the flow of all hundred, everything inside is one pipe.
+
+## Heat in solids
+
+`Conduction` is a wall, a rod or a ball, divided in one, two or three directions. Give it a shape, `Box`, `Cylinder` or `Sphere`, and the number of cells along each direction. Its ports are the faces that you name: `a1` is where direction 1 begins and `b1` where it ends. Here fuel makes heat along its height, and its surface is cooled:
+
+```julia
+power(z) = 3.0e8 * sin(pi * z)
+@named rod = Conduction(
+    material = UO2(), geometry = Cylinder(r_outer = 0.004, length = 2.0), n = (5, 1, 10), ports = (:b1,),
+    q = [power((k - 0.5) / 10) for i in 1:5, j in 1:1, k in 1:10], start = FixedStart(T = 600.0)
+)
+@named film = HeatConductance(UA = 3.0e4 * 2pi * 0.004 * 2.0, n = 10)
+@named coolant = FixedTemperature(T = 580.0, n = 10)
+@named cooled = System([connect(rod.port_b1, film.port_a), connect(film.port_b, coolant.port)], t, [], []; systems = [rod, film, coolant])
+sys_r = mtkcompile(cooled)
+sol_r = solve(ODEProblem(sys_r, [], (0.0, 100.0)), FBDF())
+sol_r[sys_r.rod.T[1, 1, 5]][end]   # near the axis, at half height
+```
+
+- `q` may be a number, an expression in time, a function of the temperature or an array of these.
+- A full circle, as in `n = (5, 12, 1)`, is closed.
+- `diffusing = (tritium = DIFFUSION[:T_SS316],)` lets a substance move through the same cells. It has ports of its own, `tritium_a1` and so on; `FixedConcentration`, `MassConductance` and `SolubilityInterface` connect to them.
+- For a steady wall with a constant conductivity one cell is exact. The default scheme of TRANSFORM needs more cells; to compare, choose its `ParabolicFlux`.
+
+A wall that stores no heat is a `HeatConductance(UA = conductance(Cylinder(r_inner = 0.01, r_outer = 0.012, length = 2.0), 15.0))`. Surfaces far apart in temperature exchange heat by `Radiation`, and `fin_efficiency(StraightFin(L = 0.02, th = 0.001), alpha, lambda)` tells how much a fin helps. `SharedArea` lays zones of changing size, such as water and steam in a tank, along a wall.
 
 ## Heat exchangers
 
