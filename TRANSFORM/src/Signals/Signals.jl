@@ -18,14 +18,16 @@ A ramp whose two corners are arcs of a circle, in the plain numbers of height an
 middle; with `keep_slope` it keeps its slope and begins earlier and ends later. TRANSFORM: `Blocks.Sources.EasingRamp`. See also [`ease`](@ref).
 """
 function rounded_ramp(t; height = 1, duration, start = 0, offset = 0, rounding = 0.5, keep_slope = false)
-    h, T = abs(height), duration
+    h, T = float(abs(height)), float(duration)
     (T > 0 && h > 0) || return offset + height * ifelse(t < start, 0, 1)
     slope = h / T
     radius = rounding * (h > T ? T / 2 : (T / 2)^2 / h + h / 4)
-    if keep_slope
+    if radius < eps() # as in TRANSFORM
+        return offset + sign(height) * slope * max(0, min(t - start, T))
+    elseif keep_slope
         radius = min(radius, T * hypot(1, slope) * (1 + hypot(1, slope)) / 2slope) # the arcs meet in the middle
     else
-        radius > 0 && (rounding < 1 || rounding == 1 && h < T || throw(ArgumentError("the middle of the ramp would be vertical: take a rounding below 1")))
+        rounding < 1 || rounding == 1 && h < T || throw(ArgumentError("the middle of the ramp would be vertical: take a rounding below 1"))
         # The line through the middle of the ramp that touches the circle
         root = sqrt(max(0, T^2 + h^2 - 4radius * h))
         slope = radius <= h / 2 ? (T * (h / 2 - radius) + radius * root) / (2 * (T^2 / 4 - radius^2)) : h * (2radius - h / 2) / (T * (radius - h / 2) + radius * root)
@@ -38,7 +40,6 @@ function rounded_ramp(t; height = 1, duration, start = 0, offset = 0, rounding =
     arc(x) = (x = max(0, min(x, arc_end - arc_start)); x^2 / (radius + sqrt(max(0, radius^2 - x^2))))
     line = slope * max(arc_end, min(x, T - arc_end)) + below
     rise = ifelse(x < arc_end, arc(x - arc_start), ifelse(x > T - arc_end, h - arc(T - arc_start - x), line))
-    radius == 0 && (rise = slope * max(0, min(x, T)))
     return offset + sign(height) * rise
 end
 
@@ -57,10 +58,10 @@ struct Sequence <: Function
     offset::Float64
     Sequence(times, levels, period; start = 0, offset = 0) = new(times, levels, period, start, offset)
 end
-level(s::Sequence, t::Real) = t < s.start ? s.offset : s.offset + s.levels[searchsortedlast(s.times, min(mod(t - s.start, s.period) + 1.0e-12 * s.period, s.period))]
+level(s::Sequence, t::Real) = t < s.start ? s.offset : s.offset + s.levels[searchsortedlast(s.times, mod(t - s.start + 1.0e-12 * s.period, s.period))]
 @register_symbolic level(s::Sequence, t)
 (s::Sequence)(t) = level(s, t)
-Symbolics.derivative(::typeof(level), ::NTuple{2, Any}, ::Val{2}) = 0
+Symbolics.@register_derivative level(s, t) 2 0
 
 "    switch_times(s::Sequence, t_end)\n\nThe times up to `t_end` at which a [`Sequence`](@ref) jumps, for `solve(...; tstops = ...)`."
 switch_times(s::Sequence, t_end) = [x for n in 0:max(0, ceil(Int, (t_end - s.start) / s.period)) for x in s.start + n * s.period .+ s.times if 0 <= x <= t_end]
@@ -110,7 +111,7 @@ end
     cosine_sequence(; period, weights = ones(7), harmonics = 2 .^ (0:6), amplitude = 1, bias = 0, start = 0, offset = 0)
 
 A [`Sequence`](@ref) of the two levels `bias` and `1 + bias` times `amplitude`, the upper one while the sum of `weights[i] * cos(2π * harmonics[i] * t / period)` is above 0. So it excites a plant
-at these frequencies. TRANSFORM: `Blocks.Noise.MFBS`, `Math.max_len_seq__sine_time`.
+at these frequencies. Changes of sign that are closer to each other than `1e-5 * period / maximum(harmonics)` may be missed. TRANSFORM: `Blocks.Noise.MFBS`, `Math.max_len_seq__sine_time`.
 """
 function cosine_sequence(; period, weights = ones(7), harmonics = 2 .^ (0:6), amplitude = 1, bias = 0, options...)
     f(x) = sum(w * cospi(2 * k * x) for (w, k) in zip(weights, harmonics))
