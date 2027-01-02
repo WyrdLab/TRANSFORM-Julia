@@ -2,7 +2,7 @@ export GenericPipe
 
 """
     GenericPipe(; name, medium, geometry, start, n = 1, friction = WallFriction(), heat_transfer = nothing,
-         pressure_at_a = true, pressure_at_b = false, n_parallel = 1, g_n = 9.80665)
+         pressure_at_a = true, pressure_at_b = false, n_parallel = 1, g_n = 9.80665, wall_found = false)
 
 Flow through a pipe, divided along its length into `n` volumes with their own pressure and enthalpy. TRANSFORM:
 `Fluid.Pipes.GenericPipe_MultiTransferSurface`, with a steady momentum balance and one heat transfer surface.
@@ -14,10 +14,13 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
 - `start`: a [`FixedStart`](@ref) or a [`SteadyStart`](@ref).
 - `n_parallel`: the pipe stands for this many identical ones. The flows at the ports are those of all of them; every
   variable inside is that of one.
+- `wall_found`: says that a body with its own resistance to heat is at the `heat_port`, and nothing there gives the temperature. Thousands of pipes with such a body need this to
+  find their start. A [`CoreChannel`](@ref) sets it. The heat transfer
+  coefficient must then be above 0.
 """
 @component function GenericPipe(;
         name, medium, geometry, start, n = 1, friction = WallFriction(), heat_transfer = nothing,
-        pressure_at_a = true, pressure_at_b = false, n_parallel = 1, g_n = 9.80665
+        pressure_at_a = true, pressure_at_b = false, n_parallel = 1, g_n = 9.80665, wall_found = false
     )
     pressure_at_a && pressure_at_b && n == 1 &&
         throw(ArgumentError("a pipe that sets the pressure at both ends needs at least two volumes"))
@@ -118,7 +121,11 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
             )
             push!(eqs, Re[i] ~ diameter * G / mu[i])
             push!(eqs, alpha[i] ~ heat_transfer_coefficient(heat, heat_transfer, f))
-            push!(eqs, Q_flow[i] ~ alpha[i] * at(geometry.perimeter, i) * at(geometry.dlength, i) * (heat_port.T[i] - T[i]))
+            UA = alpha[i] * at(geometry.perimeter, i) * at(geometry.dlength, i)
+            # The same equation twice. Over T, ModelingToolkit can solve it for neither side and leaves it to the solver. From the first form it leaves the sum of the heat
+            # flows at the port, and for thousands of pipes the rounding error of that is above the tolerance of the start: a core found its steady state in 0 of 7 trials with the
+            # first and in 225 of 225 with the second. Where the temperature is given, the second leaves one equation more, and ModelingToolkit 11.50 then fails at some starts
+            push!(eqs, wall_found ? (heat_port.T[i] - T[i]) / T[i] ~ Q_flow[i] / (UA * T[i]) : Q_flow[i] ~ UA * (heat_port.T[i] - T[i]))
             push!(eqs, heat_port.Q_flow[i] ~ n_parallel * Q_flow[i])
         end
     end

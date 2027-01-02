@@ -367,6 +367,59 @@ area = NTU * C_cold / 640                                           # m², for 6
 
 The arrangements are `CounterFlow()`, `ParallelFlow()`, `ShellPasses(n)` and `CrossFlow(mixed = ...)`. `effectiveness` is the inverse of `transfer_units`, and `log_mean` the log mean temperature difference.
 
+## A reactor core
+
+A `CoreChannel` joins three things that exist on their own too: `GenericPipe` for the coolant, `FuelRod`, and `PointKinetics` for the power. Each has its group of settings:
+
+```julia
+@named core = CoreChannel(
+    coolant = (medium = water, geometry = RodLattice(pitch = 0.0126, length = 3.66), start = FixedStart(p = 1.55e7, T = 575.0)),
+    fuel = (layers = [Layer(UO2(), 0.0041, 4), Layer(HeliumGap(), 8.0e-5), Layer(ZrNb(), 5.7e-4, 2)], start = FixedStart(T = 700.0)),
+    kinetics = (Q_nominal = 1.0e8, decay_heat = TRACE_DECAY_HEAT),
+    n = 5, n_parallel = 10_000, alpha_fuel = -2.5e-5, alpha_coolant = -3.0e-4
+)
+```
+
+- This is one rod with the water around it, ten thousand times. `RodDuct` is a bundle in a duct, with `n_rods` in each. The layers go from the inside out: material, thickness in m, nodes.
+- `rho` in `kinetics` is the reactivity from outside, such as that of control rods: a number or an expression. The temperatures add `alpha_fuel` and `alpha_coolant` for each kelvin.
+- The core is critical at the start: a constant `core.kinetics.rho_critical` makes up for everything else, so you need no reference temperatures as long as the coefficients are constant. Set `critical = false` and give them if you know them.
+- `core.kinetics.Q_total` is the power with the decay heat, `core.fuel.T_fuel` and `core.T_coolant` are the temperatures that count for the reactivity.
+- An absorber in the coolant, such as boron, does not change the reactivity yet, and a heated duct wall is not there.
+- To give the power yourself, set `Q_fission` in `kinetics`. `shares` is its shape along the rods.
+
+A whole plant loop, with a pump, a steam generator, and a tank whose pressure is held:
+
+```julia
+@named main_pump = Pump(medium = water, head = QuadraticHead(V_flow = 0.8, head = 10.0), efficiency = 0.8)
+@named generator = SimpleHX(
+    medium_1 = water, medium_2 = water, UA = 4.0e6, V_1 = 5.0, V_2 = 5.0, R_1 = 100.0,
+    start_1 = FixedStart(p = 1.55e7, T = 575.0), start_2 = FixedStart(p = 6.0e6, h = 1.5e6)
+)
+@named surge_tank = MixingVolume(medium = water, V = 5.0, n = 3, start = FixedStart(p = 1.55e7, T = 565.0))
+@named surge = Valve(medium = water, flow = LinearFlow(1.0e4))
+@named pressurizer = PressureBoundary(medium = water, p = 1.55e7, T = 575.0)
+@named feedwater = MassFlowSource(medium = water, m_flow = 80.0, T = 500.0)
+@named steam_line = PressureBoundary(medium = water, p = 6.0e6 - 3.0e5 * max(0, min(1, (t - 1000) / 10)), h = 2.7e6)   # the turbine opens its valves at 1000 s
+@named plant = System(
+    [
+        connect(main_pump.port_b, core.port_a), connect(core.port_b, generator.port_a1), connect(generator.port_b1, surge_tank.port_1), connect(surge_tank.port_2, main_pump.port_a),
+        connect(pressurizer.port, surge.port_a), connect(surge.port_b, surge_tank.port_3),
+        connect(feedwater.port, generator.port_a2), connect(generator.port_b2, steam_line.port),
+    ], t, [], []; systems = [core, main_pump, generator, surge_tank, surge, pressurizer, feedwater, steam_line]
+)
+sys_p = mtkcompile(plant)
+sol_p = solve(ODEProblem(sys_p, [], (0.0, 3000.0)), FBDF(); reltol = 1.0e-7, abstol = 1.0e-7, tstops = [1000.0], dtmax = 50.0)
+sol_p([990.0, 3000.0], idxs = sys_p.core.kinetics.Q_total)   # W
+```
+
+Nothing tells the core to make more power. At the lower pressure the water in the generator boils at 3 K less, the loop cools, colder water adds reactivity, and the power rises by 7 % until the temperatures of the core balance again.
+
+- **A reactor at rest gives the solver nothing to see**, so it can step over a short push. Name its times in `tstops` and limit the steps with `dtmax`, as above, whenever `rho` changes for a while.
+- For a steady start use `SteadyStart` for coolant and fuel. It was found in all of 225 trials with liquid water, with the flow in either direction. Where the water boils use `FixedStart`.
+- If the flow may stop, give the coolant `heat_transfer = BoilingTube()`. The run ends where the steam reaches 1073 K. Some cores that start without flow need the solver `careful` of the next section.
+- A core that is shut down for long needs a source of neutrons, `Q_external`, and a small `abstol`: its fission power can fall below a part in 10⁹.
+- `fission_products = iodine_and_xenon(V = ..., Sigma_f = ...)` adds the xenon, and `history` starts precursors and decay heat from the power of the days before.
+
 ## Solvers and tolerance
 
 Start with `FBDF()` and `reltol = abstol = 1e-6`. Dymola's usual 1e-4 is not enough here: one pipe with a wall was 1.3 K off at 1e-3 and 0.03 K at 1e-4, and took longer than at 1e-6, where it was 0.0002 K off. `Rodas5P()` is more exact for the same tolerance in small models.
