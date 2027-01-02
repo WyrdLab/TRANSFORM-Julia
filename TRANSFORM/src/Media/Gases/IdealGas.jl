@@ -25,6 +25,7 @@ function fluid_state(m::IdealGas, p::PlainReal, h::PlainReal)
     return FluidState(promote(T, rho, rho / p, -rho / (m.cp * T), m.cp, at_temperature(m.mu, T), at_temperature(m.lambda, T))...)
 end
 at_temperature(f, T) = f isa Real ? oftype(T, f) : f(T)
+entropy(m::IdealGas, p::PlainReal, h::PlainReal) = m.cp * log(1 + h / (m.cp * m.T_ref)) - gas_constant(m) * log(p / 101325) # 0 at T_ref and 1 atm
 function isentropic_enthalpy(m::IdealGas, p::PlainReal, h::PlainReal, p_out::PlainReal)
     T = m.T_ref + h / m.cp
     (plain(T) > 0 && plain(p) > 0 && plain(p_out) > 0) || return oftype(float(p * h * p_out), NaN)

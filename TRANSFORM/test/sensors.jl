@@ -54,3 +54,20 @@ water = Water()
 @named m = System([connect(a.port, probe.port_a), connect(probe.port_b, valve.port_a), connect(valve.port_b, b.port)], t, [], []; systems = [a, b, probe, valve])
 sys, sol = simulate(m, 1.0)
 @test sol(0.0; idxs = sys.valve.m_flow) ≈ 0.2 && sol(1.0; idxs = sys.valve.m_flow) ≈ 0.6
+
+@testset "entropy, for both directions" begin
+    # Against the values of IAPWS-IF97 for 3 MPa: 300 K (region 1, table 5) 0.392294792; 3.5 kPa and 700 K (region 2, table 15) 10.1749996 kJ/(kg K)
+    @test entropy(Water(), 3.0e6, enthalpy(Water(), 3.0e6, 300.0)) ≈ 392.294792 rtol = 1.0e-8
+    @test entropy(Water(), 3.5e3, enthalpy(Water(), 3.5e3, 700.0)) ≈ 10174.9996 rtol = 1.0e-8
+    # Half steam: the heat of evaporation over the temperature
+    line = saturation_state(Water(), 1.0e6)
+    @test entropy(Water(), 1.0e6, (line.h_l + line.h_v) / 2) - entropy(Water(), 1.0e6, line.h_l) ≈ (line.h_v - line.h_l) / 2 / line.T rtol = 1.0e-4
+    gas = IdealGas()
+    @test entropy(gas, 2.0e5, enthalpy(gas, 2.0e5, 600.0)) - entropy(gas, 1.0e5, enthalpy(gas, 1.0e5, 300.0)) ≈ gas.cp * log(2) - 8.31446261815324 / gas.M * log(2)
+    @named source = MassFlowSource(; medium = Water(), m_flow = 1 - 2t, T = 300.0)
+    @named sensor = FluidSensor(; medium = Water(), with_entropy = true)
+    @named sink = PressureBoundary(; medium = Water(), p = 3.0e6, T = 400.0)
+    @named m = System([connect(source.port, sensor.port_a), connect(sensor.port_b, sink.port)], t, [], []; systems = [source, sensor, sink])
+    sys, sol = simulate(m, 1.0)
+    @test sol([0.0, 1.0]; idxs = sys.sensor.s).u ≈ [392.294792, entropy(Water(), 3.0e6, enthalpy(Water(), 3.0e6, 400.0))] rtol = 1.0e-8
+end

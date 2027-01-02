@@ -79,3 +79,25 @@ end
     @test heat ≈ final(sol, sys.core.kinetics.Q_total) rtol = 0.01
     @test final(sol, sys.core.coolant.h[3]) ≈ enthalpy(Water(), 155.0e5, 565.0) + heat / 170 rtol = 2.0e-3
 end
+
+@testset "absorbers in the coolant" begin # CoolantAbsorber_Channels: 100 channels of 2 m with four pins and 0.1 m³ of water, 1 MW. The first comes with the water, the second from 20 s on
+    cold = LinearLiquid(rho_ref = 995.586, cp = 4184.0, mu = 1.0e-3, lambda = 0.598)
+    absorbers = Nuclides(B1 = (sigma = 3840barn,), B2 = (sigma = 760barn,))
+    medium = WithTraces(cold, absorbers; size = 1.0e22)
+    V = 400 * π * 0.0045^2 * 2
+    core = CoreChannel(;
+        name = :core, n = 2, n_rods = 4, n_parallel = 100, absorbers,
+        coolant = (; medium, geometry = Shell(area = 5.0e-4, hydraulic_diameter = 4 * 5.0e-4 / 0.12, length = 2.0), start = FixedStart(p = 2.0e5, T = 300.0)),
+        fuel = (; layers = [Layer(ConstantSolid(rho = 7990.0, cp = 500.0, lambda = 10.0), 0.0045, 2)], start = FixedStart(T = 300.0)), kinetics = (; Q_nominal = 1.0e6, Q_fission = 1.0e6, fissile = (; V, Sigma_f = 40.0))
+    )
+    @named inlet = MassFlowSource(; medium, m_flow = 50, T = 300.0, C = [2.0e21, ifelse(t < 20, 0.0, 4.0e21)])
+    @named outlet = PressureBoundary(; medium, p = 1.9e5, T = 300.0)
+    sys = mtkcompile(System([connect(inlet.port, core.port_a), connect(core.port_b, outlet.port)], t, [], []; name = :m, systems = [core, inlet, outlet]))
+    sol = solve(ODEProblem(sys, [], (0.0, 60.0)), FBDF(); reltol = 1.0e-7, abstol = 1.0e-7, tstops = [20.0])
+    mass = sum(sol(60.0; idxs = [sys.core.coolant.rho[i] for i in 1:2])) * 0.05
+    @test sol(19.0; idxs = sys.core.rho_absorbers) ≈ -0.0156496223 rtol = 1.0e-4
+    @test sol(19.0; idxs = sys.core.rho_absorbers) ≈ -3840barn * 2.0e21 * mass / (2.4 * 40 * V) rtol = 1.0e-4
+    @test final(sol, sys.core.rho_absorbers) ≈ -0.0156496223 - 0.00619464228 rtol = 1.0e-4
+    @test final(sol, sys.core.kinetics.rho_total) ≈ final(sol, sys.core.rho_absorbers)
+    @test 100 * final(sol, sum(sys.core.coolant.trace_gen[i, 2] for i in 1:2)) ≈ -463960252000000.0 rtol = 1.0e-4
+end

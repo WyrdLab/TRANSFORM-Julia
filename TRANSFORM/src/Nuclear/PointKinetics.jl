@@ -51,11 +51,15 @@ absolute tolerance of the solver is one of the power, and a reactor far below it
     append!(pars, heat === nothing ? [] : @parameters lambdas_decay[1:length(heat.lambdas)] = heat.lambdas fractions_decay[1:length(heat.lambdas)] = heat.fractions)
     l_decay, f_decay = heat === nothing ? ([], []) : (collect(lambdas_decay), collect(fractions_decay))
 
-    if nuclides !== nothing
+    knows_flux = nuclides !== nothing || !isempty(fissile)
+    if knows_flux
         fissile = (; V = 0, Sigma_f = 0, nu = 2.4, w_f = 200MeV, fissile...)
         fuel = [only(@parameters $name = value) for (name, value) in pairs(fissile)]
         V, Sigma_f, nu, w_f = fuel
         append!(pars, fuel)
+        append!(vars, @variables flux(t) [description = "Neutron flux in 1/(m²·s)"] neutrons(t) [description = "Neutrons from fission per second over the flux, in m²"])
+    end
+    if nuclides !== nothing
         N = only(@variables (N(t))[1:length(nuclides)] [description = "Atoms of each nuclide in the fuel"])
         push!(vars, N)
         start_of = StartOf(nuclides, [get(atoms, name, NaN) for name in nuclides.names])
@@ -111,9 +115,10 @@ absolute tolerance of the solver is one of the power, and a reactor far below it
 
     if nuclides === nothing
         push!(eqs, rho_products ~ 0)
+        knows_flux && push!(eqs, flux ~ Q_fission / (w_f * Sigma_f * V), neutrons ~ nu * Sigma_f * V)
     else
         nP = length(nuclides)
-        append!(vars, @variables (x(t))[1:nP] [description = "The same over the fissions in 1000 s at nominal power"] flux(t) [description = "Neutron flux in 1/(m²·s)"] rho_before(t) [description = "Reactivity that the nuclides took at the start"])
+        append!(vars, @variables (x(t))[1:nP] [description = "The same over the fissions in 1000 s at nominal power"] rho_before(t) [description = "Reactivity that the nuclides took at the start"])
         # Number of atoms at the start, and the unit in which the solver sees them
         before = [start_atom(start_of, j, Q_nominal * power_start, fuel) for j in 1:nP]
         unit = 1000 * Q_nominal / 200MeV
@@ -121,7 +126,7 @@ absolute tolerance of the solver is one of the power, and a reactor far below it
         made = balances(nuclides, N; fissions = now.fissions * flux, flux)
         append!(eqs, [N[j] ~ unit * x[j] for j in 1:nP])
         append!(eqs, [D(x[j]) ~ (nuclides.names[j] in held ? 0 : made[j] / unit) for j in 1:nP])
-        push!(eqs, flux ~ Q_fission / now.energy, rho_products ~ rho_before - now.caught / now.neutrons, D(rho_before) ~ 0)
+        push!(eqs, flux ~ Q_fission / now.energy, neutrons ~ now.neutrons, rho_products ~ rho_before - now.caught / now.neutrons, D(rho_before) ~ 0)
         push!(starts, x => before / unit, rho_before => then.caught / then.neutrons)
     end
     return System([q.equations; eqs], t, [q.variables; vars], [q.parameters; pars]; name, initial_conditions = starts)

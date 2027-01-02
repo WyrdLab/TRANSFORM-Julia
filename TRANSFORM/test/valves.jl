@@ -167,3 +167,39 @@ end
     @test equal_percentage(0.1; range = 30, linear = 0.1) ≈ 0.186934844 / 3.9911623 rtol = 1.0e-6
     @test equal_percentage(0.05; range = 30, linear = 0.1) ≈ 0.186934844 / 3.9911623 / 2 rtol = 1.0e-6
 end
+
+@testset "hot water that boils in a valve, as in Dymola" begin
+    # TRANSFORMTest.Fluid.Valves.ValveVaporizing_Choking: water of 20 bar and 450 K, behind the valve 15 to 2 bar. Dymola takes the temperature from the
+    # backward equations of IF97, which here is 0.02 K off and so 0.05 % in the boiling pressure
+    for (flow, first, choked) in ((VaporizingFlow(1.2e-4), 1.89964545, 2.60241652), (VaporizingFlow(flow_area_Kv(5); F_L = 0.8), 2.19250751, 2.66988659))
+        valve(check) = Valve(; name = :valve, medium = Water(), flow, opening = 0.75, check)
+        sys, sol = simulate(between(valve(false), Water(), 2.0e6, 1.5e6 - 1.3e6t; T_a = 450.0, T_b = 300.0), 1.0)
+        @test sol(0.0; idxs = sys.valve.m_flow) ≈ first rtol = 3.0e-4
+        @test sol(0.5; idxs = sys.valve.m_flow) ≈ choked rtol = 3.0e-4
+        @test sol(1.0; idxs = sys.valve.m_flow) ≈ choked rtol = 3.0e-4
+        # The same backward, and nothing with a check
+        sys, sol = simulate(between(valve(false), Water(), 1.5e6 - 1.3e6t, 2.0e6; T_a = 300.0, T_b = 450.0), 1.0)
+        @test sol([0.0, 1.0]; idxs = sys.valve.m_flow).u ≈ [-first, -choked] rtol = 3.0e-4
+        sys, sol = simulate(between(valve(true), Water(), 1.5e6, 2.0e6; T_a = 300.0, T_b = 450.0), 1.0)
+        @test sol(1.0; idxs = sys.valve.m_flow) == 0
+    end
+end
+
+@testset "flows from molecules and from a difference of temperature" begin
+    # By hand: steam of 300 K, 18.015 g/mol, over 0.1 m² from 3000 to 2000 Pa
+    R_gas = 8.31446261815324 / 0.0180153
+    steam = IdealGas(M = 0.0180153, cp = 1900.0)
+    for (check, back) in ((false, -1), (true, 0))
+        valve = Valve(; name = :valve, medium = steam, flow = KineticFlow(0.1; R_gas, share = 0.5), check)
+        sys, sol = simulate(between(valve, steam, 3.0e3 - 2.0e3t, 2.0e3; T_a = 300.0, T_b = 400.0), 1.0)
+        @test sol(0.0; idxs = sys.valve.m_flow) ≈ 0.05 * 1.0e3 / sqrt(2π * R_gas * 300) rtol = (check ? 0.01 : 1.0e-8)
+        @test sol(1.0; idxs = sys.valve.m_flow) ≈ back * 0.05 * 1.0e3 / sqrt(2π * R_gas * 400)
+    end
+    # TRANSFORMTest.Fluid.FittingsAndResistances.MassTransportCoefficient_Directions: against the pressure, and heat with it
+    water = LinearLiquid(rho_ref = 995.586, cp = 4184.0, T_ref = 273.15)
+    valve = Valve(; name = :valve, medium = water, flow = TemperatureDrivenFlow(0.002 * 1.5))
+    sys, sol = simulate(between(valve, water, 2.0e5, 1.0e5; T_a = 340.0, T_b = 300 + 80t), 1.0)
+    @test sol([0.0, 0.5, 1.0]; idxs = sys.valve.m_flow).u ≈ [0.12, 0, -0.12] atol = 1.0e-9
+    heat = sys.valve.port_a.m_flow * ifelse(sys.valve.m_flow > 0, sys.valve.port_b.h_outflow, sys.valve.port_a.h_outflow)
+    @test sol([0.0, 1.0]; idxs = heat).u ≈ [33564.0469, -53647.2461] rtol = 1.0e-3
+end

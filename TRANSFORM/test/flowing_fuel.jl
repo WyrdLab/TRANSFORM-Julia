@@ -152,3 +152,80 @@ end
     @test_throws ArgumentError merge(TRITIUM, TRITIUM)
     @test_throws ArgumentError Nuclides(x = (half_life = 1,))
 end
+
+@testset "a loop of fuel salt" begin
+    # A core, a cooler, a tank that sets the pressure, and a pump
+    n, n_loop = 4, 6
+    function salt_loop(nuclides; C = (0, 0, 0), T = (900.0, 900.0, 900.0), level = 0.5, m_flow = 50.0, kinetics...)
+        salt = WithTraces(FLiBe(), nuclides)
+        start(k; p = 2.0e5 + 0.5 * 9.80665 * density(FLiBe(), 2.0e5, enthalpy(FLiBe(), 2.0e5, 900.0))) = FixedStart(; p, T = T[k], C = C[k]) # as at the bottom of the tank; 0.1 bar less, and the salt rushes in within nanoseconds
+        outside = (; trace_gen = decaying(nuclides), Q_gen = decay_heating(nuclides))
+        @named core = FuelSaltChannel(;
+            salt = (; medium = salt, geometry = StraightPipe(diameter = 0.05, length = 2.0), start = start(1)), nuclides, n, n_parallel = 10, shares = [1, 2, 2, 1],
+            kinetics = (; Q_nominal = 1.0e6, fissile = (; Sigma_f = 2.0), Lambda = 1.0e-4, kinetics...)
+        )
+        @named cooler = GenericPipe(; medium = salt, geometry = StraightPipe(diameter = 0.1, length = 6.0), start = start(2), n = n_loop, pressure_at_a = false, pressure_at_b = false, heat_transfer = ConstantCoefficient(1.0e4), outside...)
+        @named bowl = Tank(; medium = salt, shape = UprightCylinder(diameter = 0.5, height = 1.0), level_start = level, start = start(3; p = 2.0e5), outside...)
+        @named pump = Pump(; medium = salt, head = QuadraticHead(V_flow = 0.03, head = 20.0), efficiency = 0.8, speed = Input())
+        @named cold = FixedTemperature(; T = 900.0, n = n_loop)
+        eqs = [connect(core.port_b, cooler.port_a), connect(cooler.port_b, bowl.port_a), connect(bowl.port_b, pump.port_a), connect(pump.port_b, core.port_a), connect(cold.port, cooler.heat_port), pump.m_flow ~ m_flow * (1 - exp(-100t))]
+        return mtkcompile(System(eqs, t, [], []; name = :m, systems = [core, cooler, bowl, pump, cold]))
+    end
+    function run(sys, t_end)
+        sol = solve(ODEProblem(sys, [], (0.0, t_end)), FBDF(); reltol = 1.0e-7, abstol = 1.0e-7)
+        @test SciMLBase.successful_retcode(sol)
+        return sol
+    end
+    masses(sys, sol) = [
+        [final(sol, 10 * sys.core.salt.rho[i]) * π * 0.05^2 / 4 * 2 / n for i in 1:n]; [final(sol, sys.cooler.rho[i]) * π * 0.1^2 / 4 * 6 / n_loop for i in 1:n_loop]; final(sol, sys.bowl.rho * sys.bowl.V)
+    ]
+    everywhere(sys, k) = [[sys.core.salt.C[i, k] for i in 1:n]; [sys.cooler.C[i, k] for i in 1:n_loop]; sys.bowl.C[k]]
+
+    # Given power: precursors settle, and the iodine grows as in one closed volume
+    nuclides = merge(Nuclides(FLIBE_PRECURSORS), iodine_and_xenon())
+    sys = salt_loop(nuclides; Q_fission = 1.0e6)
+    sol = run(sys, 3000.0)
+    fissions = 1.0e6 / (200 * 1.6022e-13)
+    M = masses(sys, sol)
+    amount(k) = sum(M .* final.(Ref(sol), everywhere(sys, k)))
+    Te, I = log(2) / 19, log(2) / 23760
+    @test amount(7) ≈ 0.061 * fissions / Te rtol = 1.0e-6
+    @test amount(8) ≈ 0.061 * fissions * ((1 - exp(-I * 3000)) / I - (exp(-I * 3000) - exp(-Te * 3000)) / (Te - I)) rtol = 1.0e-6
+    # By hand: what each volume gets from the one before it, and its decays
+    shares = [1, 2, 2, 1] / 6
+    (; lambdas, betas) = FLIBE_PRECURSORS
+    settled = [
+        let A = zeros(length(M), length(M)), b = zeros(length(M))
+            for i in eachindex(M)
+                A[i, i] = λ + 50 / M[i]
+                A[i, mod1(i - 1, length(M))] = -50 / M[mod1(i - 1, length(M))]
+                i <= n && (b[i] = β * 2.4 * fissions * shares[i])
+            end
+            A \ b
+        end for (λ, β) in zip(lambdas, betas)
+    ]
+    for (k, N) in enumerate(settled)
+        @test M .* final.(Ref(sol), everywhere(sys, k)) ≈ N rtol = 1.0e-6
+    end
+    # All heat leaves through the cooler: fissions, decays and the work of the pump
+    decays = sum((e.w_near + e.w_far) * e.lambda * amount(k) for (k, e) in enumerate(nuclides.data))
+    @test -sum(final(sol, sys.cooler.heat_port.Q_flow[i]) for i in 1:n_loop) ≈ 1.0e6 + decays + final(sol, sys.pump.W) rtol = 1.0e-4
+
+    # The neutrons that come too late because the salt has left: that much reactivity holds the power
+    lost = sum(betas) - sum(λ * sum(N[1:n]) for (λ, N) in zip(lambdas, settled)) / (2.4 * fissions)
+    @test 0.1 * sum(betas) < lost < 0.9 * sum(betas)
+    C = reduce(hcat, [N ./ M for N in settled])
+    T = ([final(sol, sys.core.salt.T[i]) for i in 1:n], [final(sol, sys.cooler.T[i]) for i in 1:n_loop], final(sol, sys.bowl.T))
+    sys = salt_loop(Nuclides(FLIBE_PRECURSORS); C = (C[1:n, :], C[(n + 1):(n + n_loop), :], C[end, :]), T, level = final(sol, sys.bowl.level), critical = true)
+    sol = run(sys, 100.0)
+    @test final(sol, sys.core.kinetics.rho_critical) ≈ lost rtol = 1.0e-3
+    @test final(sol, sys.core.kinetics.Q_fission) ≈ 1.0e6 rtol = 5.0e-3
+end
+
+@testset "dose, as in Dymola" begin # Dose_ParticleBeam and Dose_TissueAndGamma
+    eV = 1.602176634e-19
+    dose(rate, t_end) = (@variables D(t) = 0.0; sys = mtkcompile(System([ModelingToolkit.D_nounits(D) ~ rate], t; name = :m)); final(solve(ODEProblem(sys, [], (0.0, t_end)), FBDF(); reltol = 1.0e-9, abstol = 1.0e-12), sys.D))
+    @test dose(beam_dose_rate(2.0e12 * exp(-t / 30), 7.4e-10, 1040), 60.0) ≈ 41.9145317 - 5 rtol = 1.0e-6
+    @test dose(tissue_dose_rate(4.0e8 * exp(-t / 2000), 49.4e3 * eV), 3600.0) ≈ 5.28516197e-3 rtol = 1.0e-6
+    @test dose(gamma_dose_rate(3.7e11, 661.7e3 * 0.851 * eV, 1.5 + 0.002 * t; mu_rho = 0.00326), 3600.0) ≈ 2.3889039e-3 rtol = 1.0e-5
+end

@@ -14,6 +14,7 @@ include("FlowingFuel.jl")
 include("FuelRod.jl")
 include("CoreChannel.jl")
 include("FuelSaltChannel.jl")
+include("AdsorberBed.jl")
 include("dose.jl")
 
 end

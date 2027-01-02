@@ -1,4 +1,4 @@
-export AbstractMedium, PlainReal, FluidState, fluid_state, temperature, density, enthalpy, saturation_state, saturation_pressure, highest_boiling_pressure, isentropic_enthalpy
+export AbstractMedium, PlainReal, FluidState, fluid_state, temperature, density, enthalpy, saturation_state, saturation_pressure, entropy, highest_boiling_pressure, isentropic_enthalpy
 
 """
     AbstractMedium
@@ -81,6 +81,13 @@ function saturation_pressure end
 highest_boiling_pressure(::AbstractMedium) = Inf
 
 """
+    entropy(m, p, h)
+
+The specific entropy in J/(kg·K) of `Water`, `IdealGas` and `CoolPropFluid`. Only differences mean something: each medium has its own zero.
+"""
+function entropy end
+
+"""
     isentropic_enthalpy(m, p, h, p_out)
 
 The specific enthalpy after an ideal expansion or compression from `p` and `h` to the pressure `p_out`, for turbines and compressors.
@@ -125,3 +132,4 @@ function saturation_state(m::AbstractMedium, p)
     return NamedTuple{SATURATION}(Tuple(s[i] for i in 1:length(SATURATION)))
 end
 @register_symbolic saturation_pressure(m::AbstractMedium, T)
+@register_symbolic entropy(m::AbstractMedium, p, h)
