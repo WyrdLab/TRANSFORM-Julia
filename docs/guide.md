@@ -352,6 +352,32 @@ sol_t = solve(ODEProblem(sys_t, [], (0.0, 60.0)), FBDF(); reltol = 1.0e-6, absto
 
 `n_parallel = 100`: the ports carry the flow of all hundred, everything inside is one pipe.
 
+## Heat in solids
+
+`Conduction` is a wall, a rod or a ball, divided in one, two or three directions. Give it a shape, `Box`, `Cylinder` or `Sphere`, and the number of cells along each direction. Its ports are the faces that you name: `a1` is where direction 1 begins and `b1` where it ends. Here fuel makes heat along its height, and its surface is cooled:
+
+```julia
+power(z) = 3.0e8 * sin(pi * z)
+@named rod = Conduction(
+    material = UO2(), geometry = Cylinder(r_outer = 0.004, length = 2.0), n = (5, 1, 10), ports = (:b1,),
+    q = [power((k - 0.5) / 10) for i in 1:5, j in 1:1, k in 1:10], start = FixedStart(T = 600.0)
+)
+@named film = HeatConductance(UA = 3.0e4 * 2pi * 0.004 * 2.0, n = 10)
+@named coolant = FixedTemperature(T = 580.0, n = 10)
+@named cooled = System([connect(rod.port_b1, film.port_a), connect(film.port_b, coolant.port)], t, [], []; systems = [rod, film, coolant])
+sys_r = mtkcompile(cooled)
+sol_r = solve(ODEProblem(sys_r, [], (0.0, 100.0)), FBDF())
+sol_r[sys_r.rod.T[1, 1, 5]][end]   # near the axis, at half height
+```
+
+- `q` may be a number, an expression in time, a function of the temperature or an array of these.
+- A full circle, as in `n = (5, 12, 1)`, is closed.
+- `diffusing = (hydrogen = DIFFUSION[:H2_SS316],)` lets a substance move through the same cells. It has ports of its own, `hydrogen_a1` and so on; `FixedConcentration`, `MassConductance` and `SolubilityInterface` connect to them.
+- For a steady wall with heat flow in one direction, a constant conductivity and the same heat source everywhere one cell is exact. The default scheme of TRANSFORM needs more cells.
+- After a sudden change at a surface, a coarse cell next to it can at first move a little the wrong way. Make the cells at that surface thin, and each next one at most about three times as thick.
+
+A wall that stores no heat is a `HeatConductance(UA = conductance(Cylinder(r_inner = 0.01, r_outer = 0.012, length = 2.0), 15.0))`. Surfaces far apart in temperature exchange heat by `Radiation`, and `fin_efficiency(StraightFin(L = 0.02, th = 0.001), alpha, lambda)` tells how much a fin helps. `SharedArea` lays zones of changing size, such as water and steam in a tank, along a wall.
+
 ## Heat exchangers
 
 `SimpleHX` is for an exchanger of which you know the conductance `UA`, not the construction:
