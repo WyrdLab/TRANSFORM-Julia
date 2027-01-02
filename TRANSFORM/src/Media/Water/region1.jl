@@ -99,6 +99,12 @@ function region1_pT(p, T)
     return (; v, h, cp, v_p, v_T)
 end
 
+"Specific entropy of region 1: (h - g) / T"
+function region1_entropy(p, T)
+    a, b = 7.1 - p / 16.53e6, 1386.0 / T - 1.222
+    return region1_pT(p, T).h / T - R_WATER * sum(n * a^i * b^j for (n, i, j) in REGION1_GIBBS)
+end
+
 """
 Temperature from pressure and enthalpy. The backward equation of the release is off by up to 25 mK, which would make
 `T`, `h` and the density disagree; two Newton steps remove that.

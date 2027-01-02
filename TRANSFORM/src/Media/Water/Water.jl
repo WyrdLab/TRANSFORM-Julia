@@ -110,3 +110,36 @@ function saturation_state(::Water, p::PlainReal)
 end
 highest_boiling_pressure(::Water) = P_BOIL_MAX
 saturation_pressure(::Water, T::PlainReal) = plain(T) > 647.096 ? oftype(float(T), P_CRITICAL) : saturation_pressure(T)
+
+function isentropic_enthalpy(m::Water, p::PlainReal, h::PlainReal, p_out::PlainReal)
+    p, h, p_out = promote(float(p), float(h), float(p_out))
+    outside = oftype(h, NaN)
+    T, P = fluid_state(m, p, h).T, plain(p_out)
+    (isfinite(plain(T)) && 0 < P <= 100.0e6) || return outside
+    s = if P_TRIPLE <= plain(p) <= P_BOIL_MAX && region1_pT(plain(p), region4_T(plain(p))).h <= plain(h) <= region2_pT(plain(p), region4_T(plain(p))).h
+        region1_entropy(p, T) + (h - region1_pT(p, T).h) / T
+    elseif plain(T) <= 623.15 + T_ROUNDING && plain(h) < 1.68e6 && P_TRIPLE <= plain(p)
+        region1_entropy(p, T)
+    else
+        region2_entropy(p, T)
+    end
+    steam_from = P < P_TRIPLE ? oftype(p_out, 273.15) : P > P_BOIL_MAX ? boundary23_temperature(p_out) : region4_T(p_out)
+    plain(s) >= plain(region2_entropy(p_out, steam_from)) && return region2_pT(p_out, isentropic_temperature(region2_entropy, region2_pT, p_out, s, plain(steam_from))).h
+    P < P_TRIPLE && return outside
+    liquid_to = P > P_BOIL_MAX ? oftype(p_out, 623.15) : steam_from
+    s_l = region1_entropy(p_out, liquid_to)
+    plain(s) <= plain(s_l) && return region1_pT(p_out, isentropic_temperature(region1_entropy, region1_pT, p_out, s, plain(liquid_to))).h
+    return P > P_BOIL_MAX ? outside : region1_pT(p_out, liquid_to).h + liquid_to * (s - s_l)
+end
+# Newton steps in log(T), of which the entropy is almost a straight line. The last one carries the derivatives
+function isentropic_temperature(entropy, state, p, s, T)
+    step(p, s, T) = T * exp((s - entropy(p, T)) / state(p, T).cp)
+    for _ in 1:50
+        T_next = clamp(step(plain(p), plain(s), T), T / 1.5, 1.5T)
+        done = abs(T_next - T) < 1.0e-9T
+        T = T_next
+        done && break
+    end
+    T = step(p, s, T)
+    return 273.15 - 1.0e-6 <= plain(T) <= 1073.15 + 1.0e-6 ? T : oftype(T, NaN)
+end

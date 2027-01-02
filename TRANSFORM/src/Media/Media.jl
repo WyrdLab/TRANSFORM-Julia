@@ -12,6 +12,7 @@ using ForwardDiff: ForwardDiff
 
 include("interface.jl")
 include("Liquids/LinearLiquid.jl")
+include("Gases/IdealGas.jl")
 include("Water/region1.jl")
 include("Water/region2.jl")
 include("Water/transport.jl")

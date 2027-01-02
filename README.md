@@ -1,6 +1,6 @@
 # TRANSFORM-Julia
 
-A prototype of [TRANSFORM](https://github.com/WyrdLab/TRANSFORM-Library), the Modelica library for thermal-hydraulic systems, in Julia with [ModelingToolkit](https://docs.sciml.ai/ModelingToolkit/stable/). So far: pipes with a wall, volumes, valves, fittings, pumps with a shaft, heat exchangers, and a reactor core with fuel rods and point kinetics, for water, boiling water and steam, with trace substances. Anything may still change.
+A prototype of [TRANSFORM](https://github.com/WyrdLab/TRANSFORM-Library), the Modelica library for thermal-hydraulic systems, in Julia with [ModelingToolkit](https://docs.sciml.ai/ModelingToolkit/stable/). So far: pipes with a wall, volumes, valves, fittings, pumps with a shaft, heat exchangers, a reactor core with fuel rods and point kinetics, and turbines with a generator and a grid, for water, boiling water and steam, with trace substances. Anything may still change.
 
 - [docs/guide.md](docs/guide.md): how to use it, for someone who knows TRANSFORM. Start here.
 - [docs/port-map.md](docs/port-map.md): which TRANSFORM classes are here.

@@ -2,7 +2,7 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 134 ported, 81 replaced, 92 left out, 980 not yet.
+1287 classes: 147 ported, 90 replaced, 100 left out, 950 not yet.
 
 Materials ported: `Media.Solids.SS316` as `SS316`, `UO2` as `UO2`, `ZrNb_E125` as `ZrNb`, `Helium` as `HeliumGap`; trace substances as `WithTraces`; water of the Modelica Standard Library as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
@@ -319,7 +319,7 @@ To be recorded when a license is free:
 | `Interfaces.Records.Medium_fluid` | not yet |
 | `Interfaces.Records.Medium_fluidInternal` | not yet |
 | `Interfaces.Records.Visualization_showName` | not yet |
-| `Machines.MultiStageTurbine` | not yet |
+| `Machines.MultiStageTurbine` | ported as `MultiStageTurbine`; the design temperature of each stage follows from the stage before |
 | `Machines.Pump` | ported as `Pump`, for a given speed and impeller, with the density at the inlet; with a `MixingVolume` behind it for its volume |
 | `Machines.Pump_Controlled` | ported as `Pump`, for a given speed and impeller; for a given flow partly as `MassFlowPump`, which does not find the speed |
 | `Machines.Pump_FourQuadrant` | not yet |
@@ -328,10 +328,10 @@ To be recorded when a license is free:
 | `Machines.Pump_SimpleMassFlow` | ported as `MassFlowPump` |
 | `Machines.Pump_wShaft` | ported as `Pump` with `speed = Shaft(...)` |
 | `Machines.ReverseVapourEnthalpy` | not yet |
-| `Machines.SteamTurbine` | not yet |
-| `Machines.Turbine_SinglePhase` | not yet |
-| `Machines.Turbine_SinglePhase_Mechanical` | not yet |
-| `Machines.Turbine_SinglePhase_Stodola` | not yet |
+| `Machines.SteamTurbine` | ported as `Turbine` |
+| `Machines.Turbine_SinglePhase` | left out: deprecated in TRANSFORM, in `Obsolete` |
+| `Machines.Turbine_SinglePhase_Mechanical` | left out: deprecated in TRANSFORM, in `Obsolete` |
+| `Machines.Turbine_SinglePhase_Stodola` | ported as `Turbine` |
 | `Machines.TurboPump` | not yet |
 | `Machines.TurboPump_homologouscurves` | not yet |
 | `Machines.BaseClasses.PartialCompressor` | not yet |
@@ -339,10 +339,10 @@ To be recorded when a license is free:
 | `Machines.BaseClasses.PartialPumpVolume` | not yet |
 | `Machines.BaseClasses.PartialPump_Simple` | replaced by the options of `Pump` |
 | `Machines.BaseClasses.PartialPump_nom` | replaced by the options of `Pump` |
-| `Machines.BaseClasses.PartialTurbine` | not yet |
+| `Machines.BaseClasses.PartialTurbine` | replaced by the options of `Turbine` |
 | `Machines.BaseClasses.PartialTurboPump` | not yet |
-| `Machines.BaseClasses.SteamTurbineBase` | not yet |
-| `Machines.BaseClasses.SteamTurbineBaseold` | not yet |
+| `Machines.BaseClasses.SteamTurbineBase` | replaced by the options of `Turbine` |
+| `Machines.BaseClasses.SteamTurbineBaseold` | left out: an old version |
 | `Machines.BaseClasses.PumpCharacteristics.PumpTripCoastdown` | replaced by an equation, `m_flow / (1 + t / t_half)` |
 | `Machines.BaseClasses.PumpCharacteristics.Efficiency.Constant` | ported as the number `efficiency` |
 | `Machines.BaseClasses.PumpCharacteristics.Efficiency.PartialEfficiencyChar` | not yet |
@@ -375,14 +375,14 @@ To be recorded when a license is free:
 | `Machines.BaseClasses.PumpCharacteristics.Power.Constant` | not yet |
 | `Machines.BaseClasses.PumpCharacteristics.Power.PartialPowerChar` | not yet |
 | `Machines.BaseClasses.PumpCharacteristics.Power.PerformanceCurve` | ported as `PowerCurve` |
-| `Machines.BaseClasses.TurbineCharacteristics.Efficiency.Constant` | not yet |
-| `Machines.BaseClasses.TurbineCharacteristics.Efficiency.PartialEfficiencyChar` | not yet |
-| `Machines.BaseClasses.TurbineCharacteristics.Efficiency.QuadraticCurve` | not yet |
-| `Machines.BaseClasses.TurbineCharacteristics.Efficiency.QuadraticCurve_table` | not yet |
-| `Machines.BaseClasses.WetSteamEfficiency.Partial_eta` | not yet |
-| `Machines.BaseClasses.WetSteamEfficiency.eta_Baumann` | not yet |
-| `Machines.BaseClasses.WetSteamEfficiency.eta_Constant` | not yet |
-| `Machines.BaseClasses.WetSteamEfficiency.eta_Variable` | not yet |
+| `Machines.BaseClasses.TurbineCharacteristics.Efficiency.Constant` | left out: only the deprecated turbines use it |
+| `Machines.BaseClasses.TurbineCharacteristics.Efficiency.PartialEfficiencyChar` | left out: only the deprecated turbines use it |
+| `Machines.BaseClasses.TurbineCharacteristics.Efficiency.QuadraticCurve` | left out: only the deprecated turbines use it |
+| `Machines.BaseClasses.TurbineCharacteristics.Efficiency.QuadraticCurve_table` | left out: only the deprecated turbines use it |
+| `Machines.BaseClasses.WetSteamEfficiency.Partial_eta` | replaced by the options of `Turbine` |
+| `Machines.BaseClasses.WetSteamEfficiency.eta_Baumann` | ported as `moisture` of `Turbine` |
+| `Machines.BaseClasses.WetSteamEfficiency.eta_Constant` | ported as the number `efficiency` |
+| `Machines.BaseClasses.WetSteamEfficiency.eta_Variable` | ported as an expression for `efficiency` |
 | `Pipes.GenericPipe` | ported as `GenericPipe` |
 | `Pipes.GenericPipe_MultiTransferSurface` | ported as `GenericPipe`, with one heat transfer surface; no dynamic momentum or axial conduction in the fluid |
 | `Pipes.GenericPipe_wWall_wTraceMass` | not yet |
@@ -1275,25 +1275,25 @@ To be recorded when a license is free:
 
 | Class | Here |
 |:--|:--|
-| `Grid` | not yet |
-| `parallelElecPower` | not yet |
-| `Batteries.SimpleBattery` | not yet |
-| `Interfaces.ElectricalPowerPort` | not yet |
-| `Interfaces.ElectricalPowerPort_Flow` | not yet |
-| `Interfaces.ElectricalPowerPort_State` | not yet |
-| `PowerConverters.Generator` | not yet |
-| `PowerConverters.Generator_Basic` | not yet |
-| `Sensors.FrequencySensor` | not yet |
-| `Sensors.PowerSensor` | not yet |
-| `Sensors.BaseClasses.PartialRotationIcon_withValueIndicator` | not yet |
-| `Sources.FrequencySource` | not yet |
-| `Sources.PowerSource` | not yet |
+| `Grid` | ported as `Grid` |
+| `parallelElecPower` | ported as `n_parallel` of `Generator` |
+| `Batteries.SimpleBattery` | ported as `Battery`; the least powers below which it does nothing are left to the expression for `W` |
+| `Interfaces.ElectricalPowerPort` | ported as `ElectricalPort` |
+| `Interfaces.ElectricalPowerPort_Flow` | replaced by `ElectricalPort` |
+| `Interfaces.ElectricalPowerPort_State` | replaced by `ElectricalPort` |
+| `PowerConverters.Generator` | ported as `Generator`, with an `Inertia` of ModelingToolkitStandardLibrary for `J` |
+| `PowerConverters.Generator_Basic` | replaced by `Generator` at a `Grid` |
+| `Sensors.FrequencySensor` | replaced by reading `port.f` and `port.W` |
+| `Sensors.PowerSensor` | replaced by reading `port.f` and `port.W` |
+| `Sensors.BaseClasses.PartialRotationIcon_withValueIndicator` | left out: an icon |
+| `Sources.FrequencySource` | ported as `Grid` |
+| `Sources.PowerSource` | ported as `PowerSource` |
 
 ## Mechanics
 
 | Class | Here |
 |:--|:--|
-| `SimpleMotor` | not yet |
+| `SimpleMotor` | replaced by `Voltage`, `Resistor`, `Inductor`, `EMF`, `Inertia` and `Damper` of ModelingToolkitStandardLibrary |
 | `Rotational.Sources.VariableSpeed` | replaced by the `speed` of a `Pump`, or `Speed` of ModelingToolkitStandardLibrary |
 
 ## Utilities

@@ -1,4 +1,4 @@
-export AbstractMedium, PlainReal, FluidState, fluid_state, temperature, density, enthalpy, saturation_state, saturation_pressure, highest_boiling_pressure
+export AbstractMedium, PlainReal, FluidState, fluid_state, temperature, density, enthalpy, saturation_state, saturation_pressure, highest_boiling_pressure, isentropic_enthalpy
 
 """
     AbstractMedium
@@ -79,6 +79,27 @@ function saturation_pressure end
 
 "    highest_boiling_pressure(m)\n\nUp to this pressure [`saturation_state`](@ref) has values."
 highest_boiling_pressure(::AbstractMedium) = Inf
+
+"""
+    isentropic_enthalpy(m, p, h, p_out)
+
+The specific enthalpy after an ideal expansion or compression from `p` and `h` to the pressure `p_out`, for turbines and compressors.
+This method adds up `dh = dp / rho` and so fits any medium; `Water` and `IdealGas` have exact ones.
+"""
+function isentropic_enthalpy(m::AbstractMedium, p::PlainReal, h::PlainReal, p_out::PlainReal)
+    p, h, p_out = promote(float(p), float(h), float(p_out))
+    n = 20
+    dx = log(p_out / p) / n
+    slope(x, h) = exp(x) / fluid_state(m, exp(x), h).rho # dh / dlog(p)
+    for i in 1:n # Runge and Kutta
+        x = log(p) + (i - 1) * dx
+        a = slope(x, h)
+        b = slope(x + dx / 2, h + a * dx / 2)
+        c = slope(x + dx / 2, h + b * dx / 2)
+        h += (a + 2b + 2c + slope(x + dx, h + c * dx)) * dx / 6
+    end
+    return h
+end
 
 # In the equations of a model the state is a symbolic array of seven elements
 # (`@noinline`: a model calls it once per volume, and a copy of its code in each place would take minutes to compile.)
