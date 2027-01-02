@@ -6,7 +6,7 @@ export HeatConductance, MassConductance, Radiation, SolubilityInterface, conduct
 
 Heat flows from `port_a` to `port_b` in proportion to the difference of their temperatures. `UA` in W/K is that of all `n` elements together: a
 number, an expression in time, or a vector with one value for each element, for that element alone; with `Inf` both sides are equally warm. Or a function of the two temperatures, as in
-`UA = (T_a, T_b) -> A * free_convection(Air(), 1.0e5, T_a, T_b, 0.5)`. Or give `R = 1 / UA` in K/W, which may fall to 0 during a run; with `Inf` nothing passes. With `counter_flow`, element 1 of `port_a` faces element
+`UA = (T_a, T_b) -> A * free_convection(air, 1.0e5, T_a, T_b, 0.5)`. Or give `R = 1 / UA` in K/W, which may fall to 0 during a run; with `Inf` nothing passes. With `counter_flow`, element 1 of `port_a` faces element
 `n` of `port_b`. TRANSFORM: `Resistances.Heat.Specified_Resistance`, with `BoundaryConditions.Heat.CounterFlow`.
 
 `UA` is `alpha * A` at a surface, [`conductance`](@ref)`(geometry, lambda)` through a wall that stores no heat, `alpha *`
@@ -36,7 +36,7 @@ function in_proportion(name, Port, level, flow, symbol, UA, R, n, counter_flow)
         k = counter_flow ? n + 1 - i : i
         through, a, b = getproperty(port_a, flow)[i], getproperty(port_a, level)[i], getproperty(port_b, level)[k]
         push!(eqs, getproperty(port_b, flow)[k] ~ -through)
-        law isa Function && push!(eqs, given[i] ~ law(a, b) / n)
+        law isa Function && push!(eqs, given[i] ~ (R === nothing ? law(a, b) / n : law(a, b) * n))
         push!(eqs, limit[i] ? (R === nothing ? a ~ b : through ~ 0) : R !== nothing ? (each ? given[i] : n * given) * through ~ a - b : through ~ (each ? given[i] : given / n) * (a - b))
     end
     return System([q.equations; eqs], t, q.variables, q.parameters; name, systems = [port_a, port_b])

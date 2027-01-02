@@ -28,7 +28,7 @@ Errors found in TRANSFORM (commit `ebe12139`) while porting, each shown with an 
 
 **Height of a fitting.** A `Fitting` with a height counts the work of lifting the fluid, as a pipe does in both libraries. TRANSFORM's `ElevationChange` leaves it out: 9.8 J/kg for each metre.
 
-**Fittings at low flow.** Below 1 Pa the root of the pressure loss is rounded here (`dp_small`), and the coefficients of bends and cones are taken at a Reynolds number of 10 at least. A sudden change of diameter has the coefficients of turbulent flow at any flow; TRANSFORM has Idelchik's tables below a Reynolds number of 10,000.
+**Fittings at low flow.** Below 1 Pa the root of the pressure loss is rounded here (`dp_small`), and the coefficients of bends and cones are taken at a Reynolds number of 10 at least. A `FixedLoss(sudden_change(...))` has the coefficients of turbulent flow at any flow; `SuddenChange` has Idelchik's tables below a Reynolds number of 10,000, as TRANSFORM.
 
 **Conduction along a pipe's wall.** TRANSFORM puts the first node of the wall at the end of the pipe when the fluid's first node is there, so that heat crosses 1.5 cells to the second. Here the nodes are in the middle of their cells. In a wall of two cells this gives 1.5 times TRANSFORM's axial heat flow with the default ends, twice with the pressure set at both, and the same with it set at neither; with more cells the difference fades. An insulated wall with a cosine temperature agrees with the exact rate of its grid.
 
@@ -55,3 +55,7 @@ This explains the differences between `CoreChannel` and TRANSFORM's examples `Re
 ## Doubts, not proven
 
 **Density of HT9.** TRANSFORM has 7,470 kg/m³. Ferritic steels with 12 % chromium have about 7,700 to 7,800, so two digits may have changed places (7,740). The source it names was not at hand. The number is kept.
+
+**A pipe whose width changes.** Between the middles of two volumes TRANSFORM takes the mean diameter and the mean area. The narrow part then hardly counts: 1 m of 40 mm pipe followed by 1 m of 10 mm pipe, with 0.01 kg/s of water (laminar), loses 21.5 Pa, and the other way round 1.2 Pa, where the law of Hagen and Poiseuille gives 40.9 Pa for both. Here the segment has the diameter and the area that lose as much as its parts in a row; this is exact in laminar flow and where the friction factor does not depend on the flow.
+
+**The critical heat flux of a horizontal tube.** Groeneveld's factor K7 uses the void fraction of Premoli. TRANSFORM takes the one of steam as fast as the water, and says so; so does this package. For a quality of 0.2, 500 kg/(m² s) and a 12 mm tube at 7 MPa this gives 0.57 in place of 0.42, so a third more than the source allows.

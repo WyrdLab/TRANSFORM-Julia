@@ -82,7 +82,12 @@ Variables: `level`, `V`, `T`, `p` of the gas. Two zones of a thermocline are two
         if haskey(openings, place)
             diameter = only(@parameters $(Symbol(:diameter_, place)) = openings[place] [description = "Diameter of the opening in m"])
             push!(pars, diameter)
-            push!(eqs, port.p ~ head - opening_loss(-port.m_flow, level - heights[i], diameter, rho))
+            # The unknown is the speed in the covered share, which hardly changes while the opening runs dry. With the flow as the unknown, its last
+            # digits decide over the pressure behind the opening, and runs with a pipe there stopped (7 of 9)
+            v = only(@variables $(Symbol(:v_, place))(t) [description = "Speed of the liquid that leaves through the covered share of the opening", guess = 0.0, irreducible = true])
+            push!(vars, v)
+            covered = covered_fraction(level - heights[i], diameter)
+            append!(eqs, [port.p ~ head - rho / 2 * max(v, 0)^2 * (1 - covered^2), port.m_flow ~ -rho * π / 4 * diameter^2 * v * ifelse(v > 0, max(covered, 1.0e-6), 1)])
         else
             push!(eqs, port.p ~ head)
         end
@@ -115,10 +120,4 @@ function covered_fraction(depth, diameter)
     z >= 1 && return one(z)
     return 0.5 + (asin(z) + z * sqrt(1 - z^2)) / π
 end
-# What liquid that leaves through an opening covered in part loses: it speeds up to the flow through the covered share
-function opening_loss(m_out, depth, diameter, rho)
-    m_out > 0 || return zero(m_out * depth * rho)
-    covered = covered_fraction(depth, diameter)
-    return (m_out / (π / 4 * diameter^2))^2 / 2rho * (1 - covered^2) / max(covered, 1.0e-6)^2
-end
-@register_symbolic opening_loss(m_out, depth, diameter, rho)
+@register_symbolic covered_fraction(depth, diameter)
