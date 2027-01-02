@@ -7,7 +7,7 @@ A long pipe of `V` m³ in which nothing mixes: what enters comes out as it was a
 ends. It holds the same mass at all times, so unlike a [`GenericPipe`](@ref) it does not set a pressure, and it needs no fine division to carry a front. It has no friction: put a [`Fitting`](@ref) with a [`PipeLoss`](@ref)
 in a row with it. TRANSFORM: `TransportDelayPipe`.
 
-Variables: `m_flow` from a to b and `x`, the fillings that have passed. A front that arrives jumps within one step of the solver; with `dtmax` its time is exact.
+Variables: `m_flow` from a to b and `x`, the fillings that have passed. A jump that comes in is taken as a straight line over the step of the solver before it, and leaves as it came in: `dtmax` says how sharp it is.
 """
 @component function PlugFlowPipe(; name, medium, V)
     @named port_a = FluidPort(; medium)
@@ -43,10 +43,8 @@ Variables: `m_flow` from a to b and `x`, the fillings that have passed. A front 
         derivative_discontinuity!(integrator, false)
         return modified
     end
-    first = ImperativeAffect(; observed = (; now = now, past)) do modified, observed, ctx, integrator
-        empty!(observed.past.points)
-        push_point!(observed.past, observed.now)
-        return modified
+    first = ImperativeAffect(; modified = (; past), observed = (; now = now)) do modified, observed, ctx, integrator
+        return (; past = PlugPath([collect(Float64, observed.now)])) # a new one: a solution of an earlier run keeps its own
     end
     each_step = SymbolicDiscreteCallback(t > -Inf, record; initialize = first, reinitializealg = NoInit())
     return System(eqs, t, vars, pars; name, systems = [port_a, port_b], initial_conditions = [x => 0.0], discrete_events = [each_step])
@@ -67,19 +65,23 @@ function leaving(path::PlugPath, k::Real, at_b::Bool, now::AbstractVector)
     points, x = path.points, now[2]
     i = searchsortedlast(points, now; by = first, lt = (u, v) -> plain(u) < plain(v))
     isempty(points) && return now[here]
-    later = now
+    later, moved = now, false
     while i >= 1
         earlier = points[i]
         i -= 1
-        plain(earlier[2]) == plain(later[2]) && continue
-        # It flows in at this end
-        later === now && (plain(x) > plain(earlier[2])) != at_b && return now[here]
+        # At rest what stands outside does not matter. The same place, up to the rounding of a solution that is asked for a time it has stored
+        if abs(plain(earlier[2]) - plain(later[2])) <= 1.0e-12 * (1 + abs(plain(x)))
+            later = earlier
+            continue
+        end
+        # It flows in at this end, or did so before it stopped
+        !moved && (plain(x) > plain(earlier[2])) != at_b && return later[here]
         passed(target) = (plain(earlier[2]) - plain(target)) * (plain(later[2]) - plain(target)) <= 0
         between(target, j) = earlier[j] + (later[j] - earlier[j]) * (target - earlier[2]) / (later[2] - earlier[2])
         # One filling away: it entered at the other end. Or it came in here and has turned round on its way
         passed(x + filling) && return between(x + filling, there)
-        later !== now && passed(x) && return between(x, here)
-        later = earlier
+        moved && passed(x) && return between(x, here)
+        later, moved = earlier, true
     end
     # It was in the pipe at the start
     z, start = (at_b ? 1 : 0) - x, points[1]

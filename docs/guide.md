@@ -91,6 +91,7 @@ The price is that a number can be changed after compiling and an expression cann
 
 - `FixedStart(p = ..., T = ...)`: the run starts there.
 - `SteadyStart(p = ..., T = ...)`: the run starts where nothing changes. The values only say where to search, except the concentrations `C` of traces, which start at the given values.
+  Give `solve` the option `initializealg = newton_start()`: the usual search begins with rougher methods, and may stop with a `SingularException`.
 
 Each value is a number or a vector with one for each volume. Inside, this is the difference between `initial_conditions` (fixed) and `guesses`; a user can override either in the `ODEProblem`.
 
@@ -449,6 +450,9 @@ V_flow, lift = 0.05, 30.0                                      # m³/s and m at 
 specific_speed(150.0, V_flow, lift)                            # 25: nearest to the set :radial, which has 35
 map = PumpMap(:radial; V_flow, head = lift, efficiency = 0.8, rho = 996.0)
 @named backwards = Pump(medium = water, head = map, speed = Shaft(150.0))
+
+# with the maker's curve: the head at three flows, and the efficiency there
+map = PumpMap(:radial; V_flow, head = lift, rho = 996.0, curve = HeadCurve([0.0, 0.05, 0.075], [36.0, 30.0, 20.0]), efficiency = [0.5, 0.8, 0.7])
 ```
 
 It has the head and the torque, so the pump takes neither `efficiency` nor `power`. Friction in the bearings is a part of its own on the shaft. The other sets are `:mixed`, `:axial`, `:bingham`, `:loft`, `:semiscale` and `:westinghouse`.
@@ -468,7 +472,7 @@ wanted = regulated.port_b.p ~ 6.0e5                            # among the equat
 
 ## More that a pipe can do
 
-Steam runs ahead of the water it is mixed with. `slip` says by how much, as a number, an expression, or a function of both densities. The pipe then holds more water than the flow through it would suggest; at the same flow and heat what leaves is the same. `Q_gen` is heat made in the fluid itself, in W, one value or one for each volume.
+Steam runs ahead of the water it is mixed with. `slip` says by how much, as a number, an expression, or a function of both densities. The pipe then holds more water than the flow through it would suggest; once nothing changes any more, what leaves at the same flow and heat is the same. `Q_gen` is heat made in the fluid itself, in W, one value or one for each volume.
 
 ```julia
 @named riser = GenericPipe(medium = water, geometry = StraightPipe(diameter = 0.05, length = 4.0), n = 4, slip = (rho_l, rho_v) -> cbrt(rho_l / rho_v), Q_gen = 4.0e4, start = FixedStart(p = 7.0e6, h = 1.27e6))

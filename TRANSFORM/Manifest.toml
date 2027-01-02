@@ -2,7 +2,7 @@
 
 julia_version = "1.13.6"
 manifest_format = "2.1"
-project_hash = "ebe234401f8998e73172d3f7d4f7214d5dfe51be"
+project_hash = "86cd4de4f7966ba70437a9907c987af640f6c8e7"
 
 [[deps.ADTypes]]
 git-tree-sha1 = "00374eeeb7065e0d08fbc44a813d41ed109a4ffa"
@@ -1997,7 +1997,7 @@ uuid = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
 version = "1.0.3"
 
 [[deps.TRANSFORM]]
-deps = ["ForwardDiff", "ModelingToolkit", "ModelingToolkitStandardLibrary", "Reexport", "SpecialFunctions", "StaticArrays", "Symbolics"]
+deps = ["ForwardDiff", "ModelingToolkit", "ModelingToolkitStandardLibrary", "NonlinearSolve", "Reexport", "SciMLBase", "SpecialFunctions", "StaticArrays", "Symbolics"]
 path = "."
 uuid = "0c7180ff-9ab5-45a6-a83d-f6dc1c30f3f0"
 version = "0.1.0"

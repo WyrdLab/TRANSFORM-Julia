@@ -59,7 +59,7 @@ To be recorded when a license is free:
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wall.PartialPipeWithWall` | left out: the layers of `PipeWithWall` are not part of the geometry |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wall.StandardPipe` | ported as `PipeWithWall` with one value or a tuple for `material` and `thickness` |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wall.StraightPipe` | ported as `StraightPipe`; the wall thickness is a keyword of `PipeWithWall` |
-| `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wallx2.GenericPipe` | ported as `PipeWithWall` with one value or a tuple for `material` and `thickness` |
+| `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wallx2.GenericPipe` | ported as `PipeWithWall` with one value or a tuple for `material` and `thickness`; sections that differ are a pipe each, and for a contact resistance join `GenericPipe`, `CylinderWall` and `HeatConductance` |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wallx2.PartialPipeWithWall` | left out: the layers of `PipeWithWall` are not part of the geometry |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wallx2.StraightPipe` | ported as `PipeWithWall` with one value or a tuple for `material` and `thickness` |
 | `ClosureRelations.Geometry.Models.LumpedVolume.Annulus` | replaced by the number `V` of `MixingVolume` |
@@ -147,23 +147,23 @@ To be recorded when a license is free:
 | `ClosureRelations.InternalVolumeHeatGeneration.Models.DistributedVolume_1D.VolumetricHeatGeneration` | ported as `GenericPipe(; Q_gen)`, in W for each volume |
 | `ClosureRelations.MassTransfer.Functions.v_Stokes` | ported as `stokes_velocity` |
 | `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.AlphasM` | ported as `MassTransfer(; alpha)` |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.Ideal` | replaced by `MassTransfer(alpha = ...)` with a large number, such as 1 m/s |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.Ideal` | replaced by `MassTransfer(alpha = ...)` with a very large number, such as 1.0e4 m/s |
 | `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.PartialIdeal` | left out: a law is a value, see ADR 3 |
 | `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.PartialMassTransfer_setC` | left out: a law is a value, see ADR 3 |
 | `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.PartialMassTransfer_setn_flows` | left out: a law is a value, see ADR 3 |
 | `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.PartialSinglePhase` | left out: a law is a value, see ADR 3 |
 | `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.PartialTwoPhase` | left out: a law is a value, see ADR 3 |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.Shs` | ported as `MassTransfer(; sherwood, diffusion)`; for several surfaces with a pipe each |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.Shs_SinglePhase_Overall` | ported as `MassTransfer(; sherwood, diffusion)`; for several surfaces with a pipe each |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.Shs` | ported as `MassTransfer(; sherwood, diffusion)`; one surface. For a second one give its flow as `trace_gen` |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.Shs_SinglePhase_Overall` | ported as `MassTransfer(; sherwood, diffusion)`; one surface. For a second one give its flow as `trace_gen` |
 | `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.AlphasM` | ported as `MassTransfer(; alpha)` |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.Ideal` | replaced by `MassTransfer(alpha = ...)` with a large number, such as 1 m/s |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.Ideal` | replaced by `MassTransfer(alpha = ...)` with a very large number, such as 1.0e4 m/s |
 | `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.PartialIdeal` | left out: a law is a value, see ADR 3 |
 | `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.PartialMassTransfer_setC` | left out: a law is a value, see ADR 3 |
 | `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.PartialMassTransfer_setn_flows` | left out: a law is a value, see ADR 3 |
 | `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.PartialSinglePhase` | left out: a law is a value, see ADR 3 |
 | `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.PartialTwoPhase` | left out: a law is a value, see ADR 3 |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.Shs` | ported as `MassTransfer(; sherwood, diffusion)`; for several surfaces with a pipe each |
-| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.Shs_SinglePhase_2Region` | ported as `MassTransfer(; sherwood, diffusion)`; for several surfaces with a pipe each |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.Shs` | ported as `MassTransfer(; sherwood, diffusion)`; one surface. For a second one give its flow as `trace_gen` |
+| `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D_MultiTransferSurface.Shs_SinglePhase_2Region` | ported as `MassTransfer(; sherwood, diffusion)`; one surface. For a second one give its flow as `trace_gen` |
 | `ClosureRelations.MassTransfer.Models.Lumped.Condensation_PhaseSeparation_TerminalVelocity` | ported as `FallingDrops` |
 | `ClosureRelations.MassTransfer.Models.Lumped.ConstantTimeDelay` | ported: a number for `evaporation` or `condensation` of a `TwoRegionVessel` is the delay |
 | `ClosureRelations.MassTransfer.Models.Lumped.Evaporation_PhaseSeparation_Hypothesis` | ported as `RisingBubbles` |
@@ -322,7 +322,7 @@ To be recorded when a license is free:
 | `Machines.MultiStageTurbine` | ported as `MultiStageTurbine`; the design temperature of each stage follows from the stage before |
 | `Machines.Pump` | ported as `Pump`, for a given speed and impeller, with the density at the inlet; with a `MixingVolume` behind it for its volume |
 | `Machines.Pump_Controlled` | ported as `Pump`, for a given speed and impeller; for a given flow as `MassFlowPump`, or as `Pump` with `speed = Input()` and an equation for the flow or a pressure, which finds the speed |
-| `Machines.Pump_FourQuadrant` | ported as `Pump` with a `PumpMap`; a set point is an equation with `speed = Input()`, the friction of the shaft a part of its own on it |
+| `Machines.Pump_FourQuadrant` | ported as `Pump` with a `PumpMap`; a set point is an equation with `speed = Input()`, the friction of the shaft a part of its own on it, `eta_curve` a vector as `efficiency`. The density is that before the pump, as in `TurboPump` (0.9 % less pressure rise for a feed pump of 10 MPa); the slot for two-phase degradation, in which TRANSFORM has no model, is left out |
 | `Machines.Pump_Mechanical` | ported as `Pump` with `speed = Shaft(...)` |
 | `Machines.Pump_PressureBooster` | ported as `PressurePump` |
 | `Machines.Pump_SimpleMassFlow` | ported as `MassFlowPump` |
@@ -334,7 +334,7 @@ To be recorded when a license is free:
 | `Machines.Turbine_SinglePhase_Stodola` | ported as `Turbine` |
 | `Machines.TurboPump` | ported as `Pump` with a `PumpMap` |
 | `Machines.TurboPump_homologouscurves` | ported as `Pump` with a `PumpMap` |
-| `Machines.BaseClasses.PartialCompressor` | ported as `Compressor` |
+| `Machines.BaseClasses.PartialCompressor` | ported as `Compressor`; gas that flows back takes no power |
 | `Machines.BaseClasses.PartialPump` | replaced by the options of `Pump` |
 | `Machines.BaseClasses.PartialPumpVolume` | replaced by the options of `Pump`, with a `MixingVolume` behind it |
 | `Machines.BaseClasses.PartialPump_Simple` | replaced by the options of `Pump` |
@@ -384,11 +384,11 @@ To be recorded when a license is free:
 | `Machines.BaseClasses.WetSteamEfficiency.eta_Constant` | ported as the number `efficiency` |
 | `Machines.BaseClasses.WetSteamEfficiency.eta_Variable` | ported as an expression for `efficiency` |
 | `Pipes.GenericPipe` | ported as `GenericPipe` |
-| `Pipes.GenericPipe_MultiTransferSurface` | ported as `GenericPipe`, with one heat transfer surface; no dynamic momentum or axial conduction in the fluid |
-| `Pipes.GenericPipe_wWall_wTraceMass` | ported as `PipeWithWall(; mass_transfer)`; what passes into the wall goes to a `Conduction` with `diffusing` |
+| `Pipes.GenericPipe_MultiTransferSurface` | ported as `GenericPipe`, with one surface for heat and one for each substance; no dynamic momentum. `Q_gen` and `trace_gen` are of one pipe, in TRANSFORM of all parallel ones |
+| `Pipes.GenericPipe_wWall_wTraceMass` | ported as `GenericPipe(; mass_transfer)` joined to a `Conduction` with `diffusing`, which holds heat and substances and may make both |
 | `Pipes.GenericPipe_withWall` | ported as `PipeWithWall` |
 | `Pipes.GenericPipe_withWallAndInsulation` | ported as `PipeWithWall` with a tuple for `material` and `thickness` |
-| `Pipes.GenericPipe_withWallx2` | ported as `PipeWithWall` with a tuple for `material` and `thickness` |
+| `Pipes.GenericPipe_withWallx2` | ported as `PipeWithWall` with a tuple for `material` and `thickness`; sections that differ are a pipe each, and for a contact resistance join `GenericPipe`, `CylinderWall` and `HeatConductance` |
 | `Pipes.TransportDelayPipe` | ported as `PlugFlowPipe`; its friction is a fitting next to it |
 | `Pipes.parallelFlow` | ported as `FlowDivider` |
 | `Pipes.BaseClasses.GenericPipe_Record` | left out: records, pictures and parts that `GenericPipe` has as options |
@@ -710,13 +710,13 @@ To be recorded when a license is free:
 | `ClosureRelations.MassTransfer.Functions.SinglePhase.InternalFlow.Sh_Transition_Local_Developed_Circular_Whitaker` | ported as `sherwood_whitaker` |
 | `ClosureRelations.MassTransfer.Functions.SinglePhase.InternalFlow.Sh_Turbulent_Local_Developed_Circular_DittusBoelter` | replaced by `nusselt_dittus_boelter` with the Schmidt number |
 | `ClosureRelations.MassTransfer.Models.AlphasM` | ported as `MassTransfer(; alpha)` |
-| `ClosureRelations.MassTransfer.Models.Ideal` | replaced by `MassTransfer(alpha = ...)` with a large number, such as 1 m/s |
+| `ClosureRelations.MassTransfer.Models.Ideal` | replaced by `MassTransfer(alpha = ...)` with a very large number, such as 1.0e4 m/s |
 | `ClosureRelations.MassTransfer.Models.PartialIdeal` | left out: a law is a value, see ADR 3 |
 | `ClosureRelations.MassTransfer.Models.PartialMassTransfer` | left out: a law is a value, see ADR 3 |
 | `ClosureRelations.MassTransfer.Models.PartialSinglePhase` | left out: a law is a value, see ADR 3 |
 | `ClosureRelations.MassTransfer.Models.PartialTwoPhase` | left out: a law is a value, see ADR 3 |
-| `ClosureRelations.MassTransfer.Models.Shs` | ported as `MassTransfer(; sherwood, diffusion)`; for several surfaces with a pipe each |
-| `ClosureRelations.MassTransfer.Models.Shs_SinglePhase_Overall` | ported as `MassTransfer(; sherwood, diffusion)`; for several surfaces with a pipe each |
+| `ClosureRelations.MassTransfer.Models.Shs` | ported as `MassTransfer(; sherwood, diffusion)`; one surface. For a second one give its flow as `trace_gen` |
+| `ClosureRelations.MassTransfer.Models.Shs_SinglePhase_Overall` | ported as `MassTransfer(; sherwood, diffusion)`; one surface. For a second one give its flow as `trace_gen` |
 | `DiscretizedModels.Conduction_1D` | ported as `Conduction` |
 | `DiscretizedModels.Conduction_2D` | ported as `Conduction`, for pipe walls also as `CylinderWall` |
 | `DiscretizedModels.Conduction_3D` | ported as `Conduction` |

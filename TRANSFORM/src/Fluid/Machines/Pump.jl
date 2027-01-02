@@ -24,10 +24,17 @@ end
 flow_size(curve::QuadraticHead) = curve.V_flow
 head_size(curve::QuadraticHead) = curve.head_shutoff
 function pump_head(curve::QuadraticHead, V_flow::PlainReal, speed::PlainReal)
-    square(x) = x * sqrt(x^2 + 1.0e-4) # not flat at 0, where nothing else may resist the flow
-    fall = (curve.head_shutoff - curve.head) / square(1.0)
-    return curve.head_shutoff * speed * abs(speed) - fall * square(V_flow / curve.V_flow)
+    square(x, speed) = x * abs(x) + rounding(x, speed)
+    fall = (curve.head_shutoff - curve.head) / square(1.0, 1.0)
+    return curve.head_shutoff * speed * abs(speed) - fall * square(V_flow / curve.V_flow, speed)
 end
+# What `flow * |flow|` gets so that it is not flat at 0, where nothing else may resist the flow: it bends in a range of a hundredth of the speed, both over their usual size. With
+# a fixed range it was larger than all the head of a pump that turns with a thousandth of its speed
+function rounding(flow, speed)
+    range = 1.0e-4 * (speed^2 + 1.0e-6)
+    return flow * range / (sqrt(flow^2 + range) + abs(flow))
+end
+rounding_at_rest(flow, speed) = rounding(flow, speed) * max(0, 1 - (speed / 0.05)^2)^2 # for curves that are not flat in a pump that runs
 
 """
     HeadCurve(V_flows, heads)
@@ -51,9 +58,6 @@ function pump_head(curve::HeadCurve, V_flow::PlainReal, speed::PlainReal)
     ends, range = abs(heads[1] - heads[end]), maximum(heads) - minimum(heads)
     fall = max(1.0e-30, ends / max(1.0e-30, abs(V_flows[end] * abs(V_flows[end]) - V_flows[1] * abs(V_flows[1]))), range > ends ? range / flow_size(curve)^2 : 0.0)
     bend(x) = plain(x) < 0 ? zero(x) : fall * x^2
-    # Not flat at 0 in a pump at rest, where nothing else may resist the flow; gone from 5 % speed on
-    small = 0.01 * flow_size(curve)
-    rounding = fall * (V_flow * sqrt(V_flow^2 + small^2) - V_flow * abs(V_flow)) * max(0, 1 - (speed / 0.05)^2)^2
     # No division by the speed, except between the ends, where it is not 0. `plain`: a derivative must not choose the branch
     below, above = speed * V_flows[1] - V_flow, V_flow - speed * V_flows[end]
     head = if plain(above) >= 0
@@ -64,7 +68,7 @@ function pump_head(curve::HeadCurve, V_flow::PlainReal, speed::PlainReal)
     else
         speed^2 * along(V_flows, heads, slopes, V_flow / speed)
     end
-    return head - rounding
+    return head - fall * flow_size(curve)^2 * rounding_at_rest(V_flow / flow_size(curve), speed)
 end
 function along(xs, ys, slopes, x)
     i = clamp(searchsortedlast(xs, plain(x)), 1, length(xs) - 1)
@@ -110,7 +114,7 @@ TRANSFORM: `Fluid.Machines.Pump` and `Pump_Controlled` with `controlType = "RPM"
 
 - `head`: a [`QuadraticHead`](@ref) or a [`HeadCurve`](@ref), for one pump. Or a [`PumpMap`](@ref), for a pump that may also be driven backwards; it holds the power too.
 - `speed`: over the nominal one; a number or an expression in time. `Input()`: the speed that one more equation of yours asks for, such as `pump.m_flow ~ 5` or `pump.port_b.p ~ 3.0e5`. Or [`Shaft`](@ref): then the pump has a port `shaft`, a `Flange` of ModelingToolkitStandardLibrary, for a motor and an inertia.
-  It takes the torque `W / w`, which goes to 0 with the speed. The shaft drives one pump, also with `n_parallel`: for a common shaft join several pumps to it. TRANSFORM: `Pump_wShaft`, `Pump_Mechanical`.
+  It takes the torque `W / w`, which goes to 0 with the speed; of a `PumpMap` that of the map, also at rest. The shaft drives one pump, also with `n_parallel`: for a common shaft join several pumps to it. TRANSFORM: `Pump_wShaft`, `Pump_Mechanical`.
 - `efficiency`, for a pump that pushes forward: the shaft power is the flow times the pressure rise over `rho * efficiency`. Where the flow
   turns back or the pressure falls it is 0, as in a pump at rest; for a running pump it is not right there.
 - `power`: in its place a [`PowerCurve`](@ref), for any flow. All the power heats the fluid. Below a hundredth of the `V_flow` of the parabola or of the largest

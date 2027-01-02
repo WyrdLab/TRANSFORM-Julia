@@ -8,7 +8,7 @@ A [`GenericPipe`](@ref) in a cylindrical wall with `n_r` radial nodes. `heat_por
 keywords are those of `GenericPipe`. Only for a round pipe of one diameter, a [`StraightPipe`](@ref). TRANSFORM: `Fluid.Pipes.GenericPipe_withWall`.
 
 For a wall of several layers, such as a pipe with insulation, give `material`, `thickness` and if they differ also `n_r` and `start_wall` as tuples, from the inside out:
-`material = (SS316(), FiberGlass), thickness = (0.003, 0.05), n_r = (1, 5)`. The layers are `wall`, `wall_2`, and so on. TRANSFORM: `GenericPipe_withWallAndInsulation`, `GenericPipe_withWallx2`.
+`material = (SS316(), FiberGlass()), thickness = (0.003, 0.05), n_r = (1, 5)`. The layers are `wall`, `wall_2`, and so on. They touch without a gap, and `Q_gen` is made in the fluid, not in them: for a contact resistance, heat made in the wall or substances in it join a `GenericPipe` to a `Conduction`. TRANSFORM: `GenericPipe_withWallAndInsulation`, `GenericPipe_withWallx2`.
 """
 @component function PipeWithWall(;
         name, medium, geometry::StraightPipe, material, thickness, start, heat_transfer = TwoRegionNusselt(), start_wall = FixedStart(T = 298.15),

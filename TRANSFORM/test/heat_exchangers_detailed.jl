@@ -65,7 +65,7 @@ end
 @testset "wider tubes without compiling again, and a stream that turns around" begin
     sys = mtkcompile(exchange_detailed(steel_exchanger(; n_r = 8), media, (1.0, 370.0), (1.5 * max(-1, 1 - t / 20), 300.0)))
     wider = ODEProblem(sys, [sys.hx.tube.pipe.geometry.diameter => 0.025], (0.0, 500.0))
-    sol = solve(wider, FBDF(); reltol = 1.0e-7, abstol = 1.0e-7)
+    sol = solve(wider, FBDF(); initializealg = newton_start(), reltol = 1.0e-7, abstol = 1.0e-7)
     @test SciMLBase.successful_retcode(sol)
     @test final(sol, sys.hx.Q_flow_shell) ≈ by_hand(; diameter = 0.025, counter_flow = false) rtol = 1.0e-3
 end
@@ -76,7 +76,7 @@ end
     for start in (FixedStart(p = 2.0e5, T = [350.0, 330.0]), FixedStart(p = 2.0e5, h = enthalpy.(Ref(like_dymola), 2.0e5, [350.0, 330.0])), SteadyStart(p = 2.0e5, T = [350.0, 330.0]))
         hx = HeatExchanger(; name = :hx, n = 2, n_tubes = 4, fouling = 1.0e-4, tube = (; given..., start), shell)
         sys = mtkcompile(exchange_detailed(hx, media, (1.0, 370.0), (1.5, 300.0)))
-        first_of(problem) = (s = solve(problem, FBDF(); reltol = 1.0e-6, abstol = 1.0e-6); @test SciMLBase.successful_retcode(s); s)
+        first_of(problem) = (s = solve(problem, FBDF(); initializealg = newton_start(), reltol = 1.0e-6, abstol = 1.0e-6); @test SciMLBase.successful_retcode(s); s)
         sol = first_of(ODEProblem(sys, [], (0.0, 200.0)))
         start isa SteadyStart && (@test sol[sys.hx.Q_flow_tube][1] ≈ -sol[sys.hx.Q_flow_shell][1] rtol = 1.0e-4; continue)
         @test sol[sys.hx.tube.wall.T][1] ≈ [350.0 330.0; 350.0 330.0]

@@ -18,7 +18,7 @@ function pwr(; layers = fuel_gap_clad, n = 4, rho = 0.001 * (t >= 100) * (t < 25
 end
 function run_pwr(core, t_end = 1000.0; m_flow = 4712.0, changes = [])
     sys = mtkcompile(between(core, Water(); m_flow, T = 520.0, p = 156.491e5))
-    sol = solve(ODEProblem(sys, changes, (0.0, t_end)), FBDF(); reltol = 1.0e-7, abstol = 1.0e-7, tstops = [100.0, 250.0], dtmax = 20.0) # at rest the solver would step over the whole push
+    sol = solve(ODEProblem(sys, changes, (0.0, t_end)), FBDF(); initializealg = newton_start(), reltol = 1.0e-7, abstol = 1.0e-7, tstops = [100.0, 250.0], dtmax = 20.0) # at rest the solver would step over the whole push
     @test SciMLBase.successful_retcode(sol)
     return sys.core, sol
 end
@@ -70,7 +70,7 @@ end
     fuel = (; layers = fuel_gap_clad, start = FixedStart(T = 700.0))
     core = CoreChannel(; name = :core, coolant, fuel, kinetics = (; Q_nominal = 3.0e9, rho = -0.05 * (t >= 12), decay_heat = TRACE_DECAY_HEAT), n = 3, n_parallel = 50000, alpha_fuel = -2.5e-5)
     sys = mtkcompile(between(core, Water(); m_flow = 17000.0 * gone, T = 565.0, p = 155.0e5))
-    sol = solve(ODEProblem(sys, [], (0.0, 2000.0)), FBDF(); reltol = 1.0e-7, abstol = 1.0e-7, tstops = [10.0, 12.0, 20.0])
+    sol = solve(ODEProblem(sys, [], (0.0, 2000.0)), FBDF(); initializealg = newton_start(), reltol = 1.0e-7, abstol = 1.0e-7, tstops = [10.0, 12.0, 20.0])
     @test SciMLBase.successful_retcode(sol)
     @test 1.64e6 < maximum(sol[sys.core.coolant.h[3]]) < 2.6e6 # boiling
     after = final(sol, sys.core.kinetics.Q_decay)

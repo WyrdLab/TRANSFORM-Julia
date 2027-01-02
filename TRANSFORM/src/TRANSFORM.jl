@@ -17,9 +17,9 @@ include("Controls/Controls.jl")
 include("Signals/Signals.jl")
 
 using .Math: Math, ease, ease_sine, ease_power, ease_circle, ease_back, ease_expo, ease_elastic, ease_elastic_slow, smooth_max, smooth_min, Table
-using .Utilities: Utilities, FixedStart, SteadyStart, Input
+using .Utilities: Utilities, FixedStart, SteadyStart, newton_start, Input
 @reexport using .Media, .HeatAndMassTransfer, .Fluid, .HeatExchangers, .Nuclear, .Electrical, .Controls, .Signals
-export FixedStart, SteadyStart, Input
+export FixedStart, SteadyStart, newton_start, Input
 export smooth_max, smooth_min, Table, ease, ease_sine, ease_power, ease_circle, ease_back, ease_expo, ease_elastic, ease_elastic_slow
 
 end
