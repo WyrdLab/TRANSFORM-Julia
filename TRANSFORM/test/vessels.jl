@@ -52,6 +52,11 @@ end
     @test final(sol, sys.level) ≈ 0 atol = 1.0e-9
     @test final(sol, sys.port_drain.h_outflow) ≈ final(sol, sys.h)
     @test final(sol, sys.h) > boiling(final(sol, sys.p)).h_v
+    # So is one that is only 5 mm high
+    @named vessel = EquilibriumVessel(medium = water, shape = UprightCylinder(diameter = 0.1, height = 0.005), level_start = 1.0e-4, p_start = 1.0e5, heat_port = true)
+    sys, sol = filled_by(vessel, 100.0; heat = (heat_port = 20.0,))
+    @test final(sol, sys.x) == 1
+    @test final(sol, sys.port_drain.h_outflow) ≈ final(sol, sys.h)
 end
 
 @testset "a pressurizer" begin
@@ -196,14 +201,16 @@ end
     eqs = [connect(a.port, separator.port_1), connect(b.port, separator.port_2), connect(c.port, separator.port_3), connect(separator.port_liquid, drain.port)]
     sys, sol = simulate(System(eqs, t, [], []; systems = [separator, a, b, c, drain], name = :m), 1.0)
     @test sol([0.0, 1.0]; idxs = sys.separator.port_liquid.m_flow).u ≈ [-0.9 * 0.3 * 3.5, -0.540010095] rtol = 1.0e-4
-    # Above the critical pressure nothing separates
-    @named separator = MixingVolume(medium = water, V = 1.0, separator = 0.95, start = FixedStart(p = 250.0e5, h = 1.0e6))
-    @named a = MassFlowSource(medium = water, m_flow = 1, h = 1.0e6)
-    @named b = PressureBoundary(medium = water, p = 250.0e5, h = 1.0e6)
-    @named line = Valve(medium = water, flow = LinearFlow(1.0e4))
-    eqs = [connect(a.port, separator.port_1), connect(separator.port_2, line.port_a), connect(line.port_b, b.port), connect(separator.port_liquid, drain.port)]
-    sys, sol = simulate(System(eqs, t, [], []; systems = [separator, a, b, line, drain], name = :m), 10.0)
-    @test final(sol, sys.separator.port_liquid.m_flow) == 0
+    # Above the critical pressure nothing separates, and just below it liquid still does
+    for (p, drained) in ((250.0e5, 0), (180.0e5, -0.95))
+        @named separator = MixingVolume(medium = water, V = 1.0, separator = 0.95, start = FixedStart(; p, h = 1.0e6))
+        @named a = MassFlowSource(medium = water, m_flow = 1, h = 1.0e6)
+        @named b = PressureBoundary(; medium = water, p, h = 1.0e6)
+        @named line = Valve(medium = water, flow = LinearFlow(1.0e4))
+        eqs = [connect(a.port, separator.port_1), connect(separator.port_2, line.port_a), connect(line.port_b, b.port), connect(separator.port_liquid, drain.port)]
+        sys, sol = simulate(System(eqs, t, [], []; systems = [separator, a, b, line, drain], name = :m), 10.0)
+        @test final(sol, sys.separator.port_liquid.m_flow) ≈ drained atol = 1.0e-9
+    end
 end
 
 @testset "an ideal condenser" begin
@@ -247,7 +254,7 @@ end
     steps = range(0, 999, 1000)
     flow = sol(steps; idxs = tank.port_lower.m_flow).u
     @test lower(999.0) - lower(0.0) ≈ sum(flow) - (flow[1] + flow[end]) / 2 rtol = 1.0e-3
-    # A closed tank whose pressure rises: no mass comes or goes, and the gas does work on the water
+    # Nothing flows above while the pressure rises: the mass of the upper zone stays, and the gas does work on it
     simple = LinearLiquid(rho_ref = 1000.0, beta_T = 3.0e-4)
     @named tank = Thermocline(medium = simple, area = 2, length = 10, start_upper = FixedStart(p = 1.0e5, T = 340.0), start_lower = FixedStart(p = 1.0e5, T = 300.0), p_gas = 1.0e5 + 1.0e5 * t)
     @named top = MassFlowSource(medium = simple, m_flow = 0, T = 340.0)
@@ -257,6 +264,14 @@ end
     upper = sys.tank.rho_upper * sys.tank.share * 20
     @test final(sol, upper) ≈ sol(0.0; idxs = upper) rtol = 1.0e-7
     @test final(sol, sys.tank.h_upper) - sol(0.0; idxs = sys.tank.h_upper) ≈ 1.0e7 / final(sol, sys.tank.rho_upper) rtol = 1.0e-2
+end
+
+@testset "cold water into a zone that is close to boiling" begin # shrinks it by more than comes in: no flow fits, and the run must not go on with a wrong one
+    @named tank = Thermocline(medium = water, area = 2, length = 10, start_upper = FixedStart(p = 160.0e5, T = 615.0), start_lower = FixedStart(p = 160.0e5, T = 610.0), p_gas = 160.0e5 + 1.0e4 * t)
+    @named top = MassFlowSource(medium = water, m_flow = 0, T = 615.0)
+    @named bottom = PressureBoundary(medium = water, p = 160.0e5, T = 300.0)
+    sys = mtkcompile(System([connect(top.port, tank.port_upper), connect(tank.port_lower, bottom.port)], t, [], []; systems = [tank, top, bottom], name = :m))
+    @test !SciMLBase.successful_retcode(solve(ODEProblem(sys, [], (0.0, 10.0)), FBDF(); reltol = 1.0e-8, abstol = 1.0e-8))
 end
 
 @testset "a condenser with its tubes" begin
