@@ -1,7 +1,7 @@
 export Fitting, FluidInertia
 
 """
-    Fitting(; name, medium, loss, dheight = 0, dp_small = 1.0, g_n = 9.80665)
+    Fitting(; name, medium, loss, dheight = 0, buoyant = false, dp_small = 1.0, g_n = 9.80665)
 
 A bend, a change of diameter, an orifice or another short part with a pressure loss. Without volume and without heat loss. It sets the flow at both
 ends: join them to something that sets the pressure. TRANSFORM: the models in `Fluid.FittingsAndResistances`.
@@ -9,11 +9,13 @@ ends: join them to something that sets the pressure. TRANSFORM: the models in `F
 - `loss`: a [`FixedLoss`](@ref), [`Bend`](@ref), [`Cone`](@ref), [`SuddenChange`](@ref), [`SpacerGrid`](@ref) or [`PipeLoss`](@ref), with its numbers at `fitting.loss`. The velocities are not part of the pressure: where
   the diameter changes, `port_a.p - port_b.p` is the loss only, as everywhere in TRANSFORM.
 - `dheight`: how much higher `port_b` is than `port_a` in m. The fluid on the way is that which would enter at `port_a`, also when the flow turns back. TRANSFORM: `ElevationChange`.
+- `buoyant = true`: only the difference of the densities on both sides drives the flow, over the height `dheight`, whatever the pressures. Light fluid rises from `port_a` to a `port_b` above it while heavier fluid is there; otherwise
+  nothing flows. It stands for a whole loop, so the fluid keeps its enthalpy. TRANSFORM: `Buoyancy_withFriction` and `Buoyancy_specifyFriction`.
 - `dp_small`: below this loss in Pa less flows, see `signed_root`.
 
 Below a Reynolds number of 10 the coefficients stay as they are at 10, except in a `PipeLoss`. A coefficient K below 1e-6, as of a cone that does not change the diameter, counts as 1e-6.
 """
-@component function Fitting(; name, medium, loss, dheight = 0, dp_small = 1.0, g_n = 9.80665)
+@component function Fitting(; name, medium, loss, dheight = 0, buoyant = false, dp_small = 1.0, g_n = 9.80665)
     option = loss
     @named port_a = FluidPort(; medium)
     @named port_b = FluidPort(; medium)
@@ -25,11 +27,12 @@ Below a Reynolds number of 10 the coefficients stay as they are at 10, except in
     end
     a = fluid_state(medium, port_a.p, instream(port_a.h_outflow))
     b = fluid_state(medium, port_b.p, instream(port_b.h_outflow))
+    lift = buoyant ? 0 : g_n * dheight
     eqs = [
-        dp ~ port_a.p - port_b.p - a.rho * g_n * dheight
+        dp ~ (buoyant ? max(0, g_n * dheight * (b.rho - a.rho)) : port_a.p - port_b.p - a.rho * g_n * dheight)
         m_flow ~ fitting_m_flow(option, loss, dp, a, b, m_flow, dp_small)
         port_a.m_flow ~ m_flow
-        passes_through(port_a, port_b, medium; dh_a = g_n * dheight, dh_b = -g_n * dheight)
+        passes_through(port_a, port_b, medium; dh_a = lift, dh_b = -lift)
     ]
     return System(eqs, t, vars, pars; name, systems = [port_a, port_b, loss])
 end

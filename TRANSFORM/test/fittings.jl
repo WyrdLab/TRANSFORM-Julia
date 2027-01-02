@@ -162,3 +162,23 @@ end
         @test sol(time; idxs = sys.inertia.m_flow) ≈ 40 / (1 + time / t_half) rtol = 1.0e-5
     end
 end
+
+@testset "flow by the difference of density alone, as in Dymola" begin
+    # TRANSFORMTest.Fluid.FittingsAndResistances.Buoyancy_Reversal: 1 m up or down, 325 K at a and 300 to 350 K at b
+    T_b = 325 + 25 * sinpi(t)
+    round = (; diameter = 0.05)
+    cases = (
+        (1, PipeLoss(; length = 1.0, diameter = 0.05, roughness = 2.5e-5, K = 1.0), (0.0, 0.594842374, 0.685127378)),
+        (-1, FixedLoss(0.02 * 1 / 0.05 + 1; round...), (0.846967936, 0.0, 0.0)),
+    )
+    for (dheight, loss, record) in cases
+        @named a = PressureBoundary(; medium = water, p = 1.0e5, T = 325.0)
+        @named b = PressureBoundary(; medium = water, p = 1.0e5, T = T_b)
+        @named fitting = Fitting(; medium = water, loss, dheight, buoyant = true)
+        @named m = System([connect(a.port, fitting.port_a), connect(fitting.port_b, b.port)], t, [], []; systems = [a, b, fitting])
+        sys, sol = simulate(m, 2.0; tstops = [0.5, 1.0, 1.25, 1.5])
+        for (time, expected) in zip((0.5, 1.25, 1.5), record)
+            @test sol(time; idxs = sys.fitting.m_flow) ≈ expected rtol = 2.0e-3
+        end
+    end
+end

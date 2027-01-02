@@ -2,7 +2,7 @@ export PointKinetics
 
 """
     PointKinetics(; name, Q_nominal, rho = 0, feedback = false, critical = false, Q_start = Q_nominal, precursors = TRACE_PRECURSORS, Lambda = 1.0e-5,
-                  decay_heat = nothing, fission_products = nothing, Q_external = 0, Q_fission = nothing, history = nothing)
+                  decay_heat = nothing, nuclides = nothing, fissile = (;), atoms = (;), held = (), Q_external = 0, Q_fission = nothing, history = nothing)
 
 The power of a reactor whose fuel stays in place. TRANSFORM: `Nuclear.ReactorKinetics.PointKinetics_L1_powerBased`.
 
@@ -11,20 +11,23 @@ The power of a reactor whose fuel stays in place. TRANSFORM: `Nuclear.ReactorKin
 - `feedback = true`: adds a variable `rho_feedback`, for which the model around gives an equation, for example with the temperature of the fuel. A [`CoreChannel`](@ref) does this.
 - `critical = true`: adds the reactivity `rho_critical`, which stays as it is and makes the fission power steady at the start, if it is above 0 and not given by `Q_fission`. The decay heat after a `history` still changes. `rho` and the feedback then count from there.
 - `precursors`: [`PrecursorGroups`](@ref). `Lambda`: the generation time of the prompt neutrons in s.
-- `decay_heat`: a [`DecayHeat`](@ref), or none. `fission_products`: [`FissionProducts`](@ref), or none; they count with the change since the start. With `ans_decay_heat` give them its energy of a fission, `w_f`.
+- `decay_heat`: a [`DecayHeat`](@ref), or none: then that of the `nuclides`.
+- `nuclides`: the [`Nuclides`](@ref) in the fuel, such as [`iodine_and_xenon`](@ref). Their reactivity counts with the change since the start. `fissile = (; V, Sigma_f, nu = 2.4, w_f)` is the fuel: its volume in m³, its
+  macroscopic fission cross-section in 1/m, and the neutrons and the energy in J of a fission, 200 MeV unless you say so; with `ans_decay_heat` take that of the standard. Leave it out where the fuel is in the list, as in
+  [`URANIUM_XENON`](@ref). `atoms = (; U235 = 2.0e25, ...)`: how many there are at the start; all others start as after long operation with these. Those in `held = (:U235,)` stay as they are.
 - `Q_external`: the power from a source of neutrons, as `Lambda` times the rate at which it alone would raise the power. A reactor that is shut down for long needs one.
-- `Q_fission`: gives the fission power, a number or an expression in time, and leaves out the balance of the neutrons.
-- `history`: rows of `[time power]` up to the start, with the decay heat. Precursors and decay heat then start as this left them, and the power starts with the last one. Without it all
-  start as after long operation at `Q_start`. To change the history or the groups, build the model again.
+- `Q_fission`: gives the fission power, a number or an expression in time, and leaves out the balance of the neutrons. Without `Q_start`, all begins as after long operation at its first value.
+- `history`: rows of `[time power]` up to the start, with the decay heat. Precursors, decay heat and nuclides then start as this left them, all from none but those in `atoms`, and the power starts with the last one. Without it all
+  start as after long operation at `Q_start`. To change the history, the groups or, with nuclides, the fuel, build the model again.
 
 `Q_total` is the sum of `Q_fission` and `Q_decay`; `rho_total` the reactivity. Inside, all is counted in parts of `Q_nominal`, and each group over its amount at steady nominal power: so the
 absolute tolerance of the solver is one of the power, and a reactor far below its power needs a small one.
 """
 @component function PointKinetics(;
         name, Q_nominal, rho = 0, feedback = false, critical = false, Q_start = nothing, precursors = TRACE_PRECURSORS, Lambda = 1.0e-5,
-        decay_heat = nothing, fission_products = nothing, Q_external = 0, Q_fission = nothing, history = nothing
+        decay_heat = nothing, nuclides = nothing, fissile = (;), atoms = (;), held = (), Q_external = 0, Q_fission = nothing, history = nothing
     )
-    groups, heat, products, given = precursors, decay_heat, fission_products, Q_fission
+    groups, heat, given = precursors, decay_heat, Q_fission
     q = Quantities()
     rho, Q_external = quantity!(q, :rho, rho), quantity!(q, :Q_external, Q_external)
     nC = length(groups.lambdas)
@@ -48,14 +51,37 @@ absolute tolerance of the solver is one of the power, and a reactor far below it
     append!(pars, heat === nothing ? [] : @parameters lambdas_decay[1:length(heat.lambdas)] = heat.lambdas fractions_decay[1:length(heat.lambdas)] = heat.fractions)
     l_decay, f_decay = heat === nothing ? ([], []) : (collect(lambdas_decay), collect(fractions_decay))
 
+    knows_flux = nuclides !== nothing || !isempty(fissile)
+    if knows_flux
+        fissile = (; V = 0, Sigma_f = 0, nu = 2.4, w_f = 200MeV, fissile...)
+        fuel = [only(@parameters $name = value) for (name, value) in pairs(fissile)]
+        V, Sigma_f, nu, w_f = fuel
+        append!(pars, fuel)
+        append!(vars, @variables flux(t) [description = "Neutron flux in 1/(m²·s)"] neutrons(t) [description = "Neutrons from fission per second over the flux, in m²"])
+    end
+    if nuclides !== nothing
+        N = only(@variables (N(t))[1:length(nuclides)] [description = "Atoms of each nuclide in the fuel"])
+        push!(vars, N)
+        start_of = StartOf(nuclides, [get(atoms, name, NaN) for name in nuclides.names])
+    end
+
     # Start
     fission_share = 1 / (1 + sum(f_decay; init = 0))
-    if history === nothing
+    if history === nothing && given !== nothing && Q_start === nothing
+        power_start = power
+        c_start, e_start = fill(power_start, nC), fill(power_start, length(l_decay))
+    elseif history === nothing
         append!(pars, @parameters Q_start = Q_start === nothing ? Q_nominal : Q_start [description = "Power at the start in W, with the decay heat"])
-        power_start = Q_start * fission_share / Q_nominal
+        power_start = (heat === nothing && nuclides !== nothing ? start_power(start_of, Q_start, fuel) : Q_start * fission_share) / Q_nominal
         c_start, e_start = fill(power_start, nC), fill(power_start, length(l_decay))
     else
-        last_power, amounts = after_history(history, [groups.lambdas; heat === nothing ? [] : heat.lambdas], [zeros(nC); heat === nothing ? [] : heat.fractions])
+        l, f = [groups.lambdas; heat === nothing ? [] : heat.lambdas], [zeros(nC); heat === nothing ? [] : heat.fractions]
+        last_power, amounts = after_history(history, l, f)
+        if nuclides !== nothing
+            fissions = heat === nothing ? nothing : [after_history(history[1:i, :], l, f)[1] for i in axes(history, 1)]
+            fissions, N_start = atoms_after(start_of, history, fissions, held, collect(Float64, values(fissile)))
+            last_power, amounts = after_history([history[:, 1] fissions], l, zero(f))
+        end
         append!(pars, @parameters Q_fission_start = last_power [description = "Fission power at the end of the history in W"] amounts_start[1:length(amounts)] = amounts [description = "Steady fission power in W that would hold each group where the history left it"])
         power_start = Q_fission_start / Q_nominal
         c_start, e_start = [amounts_start[j] / Q_nominal for j in 1:nC], [amounts_start[j] / Q_nominal for j in (nC + 1):length(amounts)]
@@ -85,7 +111,7 @@ absolute tolerance of the solver is one of the power, and a reactor far below it
     end
 
     if heat === nothing
-        push!(eqs, Q_decay ~ 0)
+        push!(eqs, Q_decay ~ (nuclides === nothing ? 0 : sum((property(nuclides, :w_near) .+ property(nuclides, :w_far)) .* decay_rates(nuclides, N))))
     else
         append!(vars, @variables (e(t))[1:length(l_decay)] [description = "Decay heat of each group over that at steady nominal power"])
         append!(eqs, [D(e[j]) ~ l_decay[j] * (power - e[j]) for j in eachindex(l_decay)])
@@ -93,26 +119,26 @@ absolute tolerance of the solver is one of the power, and a reactor far below it
         push!(starts, e => collect(e_start))
     end
 
-    if products === nothing
+    if nuclides === nothing
         push!(eqs, rho_products ~ 0)
+        knows_flux && push!(eqs, flux ~ Q_fission / (w_f * Sigma_f * V), neutrons ~ nu * Sigma_f * V)
     else
-        nP = length(products.names)
-        append!(pars, @parameters V = products.V Sigma_f = products.Sigma_f nu = products.nu w_f = products.w_f sigmas[1:nP] = products.sigmas lambdas_products[1:nP] = products.lambdas yields[1:nP] = products.yields)
-        append!(vars, @variables (N(t))[1:nP] [description = "Atoms of each fission product in the fuel"] (x(t))[1:nP] [description = "The same over the fissions in 1000 s at nominal power"] flux(t) [description = "Neutron flux in 1/(m²·s)"])
-        fissions(part) = Q_nominal * part / w_f
-        flux_at(part) = fissions(part) / (Sigma_f * V)
-        unit = 1000 * fissions(1)
-        source(j, part, amount) = yields[j] * fissions(part) + (products.parents[j] == 0 ? 0 : lambdas_products[products.parents[j]] * amount[products.parents[j]])
-        steady = []
-        for j in 1:nP
-            products.parents[j] < j || throw(ArgumentError("a fission product comes after its parent"))
-            loss = lambdas_products[j] + sigmas[j] * flux_at(power_start)
-            push!(steady, ifelse(loss > 0, source(j, power_start, steady) / loss, 0)) # one that stays for ever starts with none
-            push!(eqs, N[j] ~ unit * x[j], D(x[j]) ~ (source(j, power, N) - (lambdas_products[j] + sigmas[j] * flux) * N[j]) / unit)
+        nP = length(nuclides)
+        append!(vars, @variables (x(t))[1:nP] [description = "The same over the fissions in 1000 s at nominal power"] rho_before(t) [description = "Reactivity that the nuclides took at the start"])
+        # Number of atoms at the start, and the unit in which the solver sees them
+        if history === nothing
+            before = [start_atom(start_of, j, Q_nominal * power_start, fuel) for j in 1:nP]
+        else
+            append!(pars, @parameters N_start[1:nP] = N_start [description = "Atoms of each nuclide that the history left"])
+            before = collect(N_start)
         end
-        worth(amount) = -sum(sigmas[j] * amount[j] for j in 1:nP) / (nu * Sigma_f * V)
-        push!(eqs, flux ~ flux_at(power), rho_products ~ worth(N) - worth(steady))
-        push!(starts, x => [s / unit for s in steady])
+        unit = 1000 * Q_nominal / 200MeV
+        now, then = (per_flux(nuclides, n, V * Sigma_f, nu, w_f) for n in (N, before))
+        made = balances(nuclides, N; fissions = now.fissions * flux, flux, neutrons = now.neutrons * flux)
+        append!(eqs, [N[j] ~ unit * x[j] for j in 1:nP])
+        append!(eqs, [D(x[j]) ~ (nuclides.names[j] in held ? 0 : made[j] / unit) for j in 1:nP])
+        push!(eqs, flux ~ Q_fission / now.energy, neutrons ~ now.neutrons, rho_products ~ rho_before - now.caught / now.neutrons, D(rho_before) ~ 0)
+        push!(starts, x => before / unit, rho_before => then.caught / then.neutrons)
     end
     return System([q.equations; eqs], t, [q.variables; vars], [q.parameters; pars]; name, initial_conditions = starts)
 end

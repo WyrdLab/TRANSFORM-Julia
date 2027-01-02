@@ -1,7 +1,7 @@
 export Tank
 
 """
-    Tank(; name, medium, shape, level_start, start, p_gas = start.p, n_gas = nothing, ports = (a = 0.0, b = 0.0), openings = (;), heat_port = false, Q_gen = 0, g_n = 9.80665)
+    Tank(; name, medium, shape, level_start, start, p_gas = start.p, n_gas = nothing, ports = (a = 0.0, b = 0.0), openings = (;), heat_port = false, Q_gen = 0, trace_gen = nothing, g_n = 9.80665)
 
 Liquid with a free surface and gas above it, well mixed. TRANSFORM: `Volumes.Tank`, `ExpansionTank`, `ExpansionTank_1Port` and `DumpTank`.
 
@@ -12,12 +12,12 @@ Liquid with a free surface and gas above it, well mixed. TRANSFORM: `Volumes.Tan
   a millionth, so that the pressure behind it has a value.
 - `p_gas`: pressure of the gas, a number or an expression. Or `n_gas`, for gas that is closed in and keeps `p * V^n_gas`: 1 if its temperature stays, 1.4 for air in a fast change. Its pressure is at first that of `start`.
 - `start`: a [`FixedStart`](@ref) with the pressure of the gas.
-- `heat_port`: a heat port at the temperature of the liquid. `Q_gen`: heat made in it, in W.
+- `heat_port`: a heat port at the temperature of the liquid. `Q_gen`: heat made in it, in W. `trace_gen`: what is made of the trace substances. Both may be functions, see [`GenericPipe`](@ref).
 
 Variables: `level`, `V`, `T`, `p` of the gas. Two zones of a thermocline are two tanks with one port each, see the guide.
 """
 @component function Tank(;
-        name, medium, shape, level_start, start::FixedStart, p_gas = start.p, n_gas = nothing, ports = (a = 0.0, b = 0.0), openings = (;), heat_port = false, Q_gen = 0, g_n = 9.80665
+        name, medium, shape, level_start, start::FixedStart, p_gas = start.p, n_gas = nothing, ports = (a = 0.0, b = 0.0), openings = (;), heat_port = false, Q_gen = 0, trace_gen = nothing, g_n = 9.80665
     )
     q = Quantities()
     given_p, closed = p_gas, n_gas !== nothing
@@ -34,7 +34,7 @@ Variables: `level`, `V`, `T`, `p` of the gas. Two zones of a thermocline are two
     else
         given = @parameters h_start = start.h [description = "Start specific enthalpy in J/kg"]
     end
-    Q_gen = quantity!(q, :Q_gen, Q_gen)
+    Q_gen isa Function || (Q_gen = quantity!(q, :Q_gen, Q_gen))
     vars = @variables begin
         p(t), [description = "Pressure of the gas above the liquid"]
         h(t), [description = "Specific enthalpy"]
@@ -65,6 +65,12 @@ Variables: `level`, `V`, `T`, `p` of the gas. Two zones of a thermocline are two
         dp = D(p)
         dV = swells - yields * dp
     end
+    contents(C) = (; i = 1, C, T, p, V, mass = rho * V)
+    traces = lumped_traces(
+        :C, medium, start.C, rho * V, m_b, k -> sum(semi_linear(port.m_flow, instream(outflow_traces(port, medium)[k]), outflow_traces(port, medium)[k]) for port in fluid_ports; init = Num(0));
+        (trace_gen === nothing ? (;) : (; gen = C -> trace_gen(contents(C))))...
+    )
+    Q_gen isa Function && (Q_gen = Q_gen(contents(collect(traces.C))))
     eqs = [
         q.equations
         p ~ pressure
@@ -100,7 +106,6 @@ Variables: `level`, `V`, `T`, `p` of the gas. Two zones of a thermocline are two
     else
         push!(eqs, Q_flow ~ 0)
     end
-    traces = lumped_traces(:C, medium, start.C, rho * V, m_b, k -> sum(semi_linear(port.m_flow, instream(outflow_traces(port, medium)[k]), outflow_traces(port, medium)[k]) for port in fluid_ports; init = Num(0)))
     append!(eqs, traces.eqs)
     append!(eqs, [C_out ~ C for port in fluid_ports for (C_out, C) in zip(outflow_traces(port, medium), collect(traces.C))])
     return System(eqs, t, [vars; q.variables; traces.vars], [pars; given; q.parameters; traces.pars]; name, systems, initial_conditions = [V => V_first; h => h_start; traces.values])

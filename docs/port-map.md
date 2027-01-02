@@ -2,7 +2,7 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 586 ported, 446 replaced, 186 left out, 69 not yet.
+1287 classes: 616 ported, 462 replaced, 209 left out, 0 not yet.
 
 Materials ported, by the name of their package in `Media`. Solids: all with the same name, except `UO2`, `ZrNb_E125` as `ZrNb`, `Helium` as `HeliumGap`, `Hastelloy_N_Haynes` as `HastelloyN`, `Copper.OFHC_RRR200` as `Copper`, `FiberGlassGeneric` as `FiberGlass`, `Graphite_0` to `Graphite_4` as `Graphite(fluence = ...)`, `Sodium` as `SodiumSolid`, `Lambda_fT_d_7763_cp_fT` as `GenericSolid`; those with constant values as `ConstantSolid`. Fluids: see `Liquid` and the liquids below it in `Liquids/Liquid.jl`, each with the TRANSFORM name in its description; carbon dioxide, helium, hydrogen, nitrogen and R134a as `CoolPropFluid`; `HeXe` as `HeliumXenon`; trace substances as `WithTraces`; water, also `LinearWaterHot` and `Water_ph`, as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
@@ -18,18 +18,18 @@ To be recorded when a license is free:
 
 | Class | Here |
 |:--|:--|
-| `System` | not yet |
-| `SystemTF` | not yet |
-| `TemporaryBlock_Fluid` | not yet |
+| `System` | left out: gravity is `g_n` of each component, and starts are given where they belong |
+| `SystemTF` | left out: gravity is `g_n` of each component, and starts are given where they belong |
+| `TemporaryBlock_Fluid` | left out: connect the two ports directly until you choose |
 | `BoundaryConditions.Boundary_pT` | ported as `PressureBoundary` |
 | `BoundaryConditions.Boundary_ph` | ported as `PressureBoundary` |
-| `BoundaryConditions.Boundary_px` | not yet |
-| `BoundaryConditions.FixedBoundary` | not yet |
+| `BoundaryConditions.Boundary_px` | replaced by `PressureBoundary(; p, h)` with `h` from `saturation_state(medium, p)` |
+| `BoundaryConditions.FixedBoundary` | replaced by `PressureBoundary` |
 | `BoundaryConditions.MassFlowSource_T` | ported as `MassFlowSource` |
 | `BoundaryConditions.MassFlowSource_h` | ported as `MassFlowSource` |
-| `BoundaryConditions.MassFlowSource_x` | not yet |
-| `BoundaryConditions.BaseClasses.PartialFlowSource` | not yet |
-| `BoundaryConditions.BaseClasses.PartialSource` | not yet |
+| `BoundaryConditions.MassFlowSource_x` | replaced by `MassFlowSource(; m_flow, h)` with `h` from `saturation_state(medium, p)` |
+| `BoundaryConditions.BaseClasses.PartialFlowSource` | left out: `PressureBoundary` and `MassFlowSource` share functions, not a base class |
+| `BoundaryConditions.BaseClasses.PartialSource` | left out: `PressureBoundary` and `MassFlowSource` share functions, not a base class |
 | `ClosureRelations.FluidConduction.Models.DistributedVolume_1D.Conduction` | ported as `GenericPipe(; axial_conduction)` |
 | `ClosureRelations.FluidConduction.Models.DistributedVolume_1D.None` | left out: `axial_conduction` of `GenericPipe` is off unless set |
 | `ClosureRelations.FluidConduction.Models.DistributedVolume_1D.PartialFluidConduction` | left out: `axial_conduction` of `GenericPipe` is off unless set |
@@ -284,14 +284,14 @@ To be recorded when a license is free:
 | `ClosureRelations.VoidFraction.Functions.alphaV_Homogeneous_wSlipRatio` | ported as `void_fraction` |
 | `ClosureRelations.VoidFraction.Functions.x_SubcooledBoiling` | ported as `subcooled_boiling_quality` |
 | `ClosureRelations.VoidFraction.Functions.SlipRatio.S_simpleVelocity` | replaced by the quotient of both speeds |
-| `FittingsAndResistances.Buoyancy_specifyFriction` | not yet |
-| `FittingsAndResistances.Buoyancy_withFriction` | not yet |
+| `FittingsAndResistances.Buoyancy_specifyFriction` | ported as `Fitting(; buoyant = true)` |
+| `FittingsAndResistances.Buoyancy_withFriction` | ported as `Fitting(; buoyant = true)` |
 | `FittingsAndResistances.Elbow` | ported as `Fitting` with `Bend` |
 | `FittingsAndResistances.ElevationChange` | ported as `Fitting` with `dheight`, which needs a loss above 0 too |
 | `FittingsAndResistances.Entrance` | ported as `Fitting` with `FixedLoss` |
 | `FittingsAndResistances.Exit` | ported as `Fitting` with `FixedLoss` |
-| `FittingsAndResistances.GasKineticTheory` | not yet |
-| `FittingsAndResistances.MassTranportCoefficient` | not yet |
+| `FittingsAndResistances.GasKineticTheory` | ported as `KineticFlow` of `Valve` |
+| `FittingsAndResistances.MassTranportCoefficient` | ported as `TemperatureDrivenFlow` of `Valve` |
 | `FittingsAndResistances.MinorLossEstimate` | replaced by an equation |
 | `FittingsAndResistances.MiterBend` | ported as `Fitting` with `FixedLoss` and `miter_bend_loss` |
 | `FittingsAndResistances.MultiPort` | replaced by `connect`, which joins any number of ports |
@@ -309,7 +309,7 @@ To be recorded when a license is free:
 | `FittingsAndResistances.TeeJunctionVolume_withResistances` | replaced by a `MixingVolume` with a `Fitting` at each port |
 | `FittingsAndResistances.BaseClasses.PartialResistance` | replaced by the options of `Fitting` |
 | `FittingsAndResistances.BaseClasses.PartialResistanceInterface` | replaced by the options of `Fitting` |
-| `FittingsAndResistances.BaseClasses.PartialResistance_wHeat` | not yet |
+| `FittingsAndResistances.BaseClasses.PartialResistance_wHeat` | left out: no class uses it |
 | `FittingsAndResistances.BaseClasses.PartialResistancenew` | replaced by the options of `Fitting` |
 | `Interfaces.FluidPort` | ported as `FluidPort` |
 | `Interfaces.FluidPort_Flow` | ported as `FluidPort` |
@@ -487,9 +487,9 @@ To be recorded when a license is free:
 | `Sensors.Density` | replaced by reading the variable, see the guide |
 | `Sensors.DensityTwoPort` | ported as `FluidSensor` |
 | `Sensors.MassFlowRate` | ported as `FluidSensor` |
-| `Sensors.MassFractions` | not yet |
-| `Sensors.MassFractionsTwoPort` | not yet |
-| `Sensors.MassFractionsTwoPort_multi` | not yet |
+| `Sensors.MassFractions` | left out: no medium here is a mixture of variable composition; for small amounts see `WithTraces` |
+| `Sensors.MassFractionsTwoPort` | left out: no medium here is a mixture of variable composition; for small amounts see `WithTraces` |
+| `Sensors.MassFractionsTwoPort_multi` | left out: no medium here is a mixture of variable composition; for small amounts see `WithTraces` |
 | `Sensors.Pressure` | replaced by reading the variable, see the guide |
 | `Sensors.PressureTemperature` | replaced by reading the variable, see the guide |
 | `Sensors.PressureTemperatureTwoPort` | ported as `FluidSensor` |
@@ -497,8 +497,8 @@ To be recorded when a license is free:
 | `Sensors.RelativeTemperature` | replaced by reading the variable, see the guide |
 | `Sensors.SpecificEnthalpy` | replaced by reading the variable, see the guide |
 | `Sensors.SpecificEnthalpyTwoPort` | ported as `FluidSensor` |
-| `Sensors.SpecificEntropy` | not yet |
-| `Sensors.SpecificEntropyTwoPort` | not yet |
+| `Sensors.SpecificEntropy` | replaced by `entropy(medium, p, h)` in an equation |
+| `Sensors.SpecificEntropyTwoPort` | ported as `FluidSensor(; with_entropy = true)` |
 | `Sensors.Temperature` | replaced by reading the variable, see the guide |
 | `Sensors.TemperatureTwoPort` | ported as `FluidSensor` |
 | `Sensors.TraceSubstances` | replaced by reading the variable, see the guide |
@@ -506,17 +506,17 @@ To be recorded when a license is free:
 | `Sensors.TraceSubstancesTwoPort_multi` | ported as `FluidSensor` |
 | `Sensors.VolumeFlowRate` | ported as `FluidSensor` |
 | `Sensors.BaseClasses.PartialAbsoluteSensor` | replaced by reading the variable, see the guide |
-| `Sensors.BaseClasses.PartialMultiSensor_1values` | not yet |
-| `Sensors.BaseClasses.PartialMultiSensor_2values` | not yet |
-| `Sensors.BaseClasses.PartialRelativeIcon_withValueIndicator` | not yet |
+| `Sensors.BaseClasses.PartialMultiSensor_1values` | left out: base class of an icon |
+| `Sensors.BaseClasses.PartialMultiSensor_2values` | left out: base class of an icon |
+| `Sensors.BaseClasses.PartialRelativeIcon_withValueIndicator` | left out: base class of an icon |
 | `Sensors.BaseClasses.PartialRelativeSensor` | replaced by reading the variable, see the guide |
-| `Sensors.BaseClasses.PartialRotationIcon_withValueIndicator` | not yet |
+| `Sensors.BaseClasses.PartialRotationIcon_withValueIndicator` | left out: base class of an icon |
 | `Sensors.BaseClasses.PartialTwoPortSensor` | replaced by reading the variable, see the guide |
-| `TraceComponents.DecayBed_Simple` | not yet |
-| `TraceComponents.SimpleSeparator` | not yet |
-| `TraceComponents.TraceDecayAdsorberBed` | not yet |
-| `TraceComponents.TraceDecayAdsorberBed_sparseMatrix` | not yet |
-| `TraceComponents.TraceSeparator` | not yet |
+| `TraceComponents.DecayBed_Simple` | left out: TRANSFORM has moved it to `Obsolete`; see `AdsorberBed` |
+| `TraceComponents.SimpleSeparator` | ported as `TraceSeparator` |
+| `TraceComponents.TraceDecayAdsorberBed` | ported as `AdsorberBed` |
+| `TraceComponents.TraceDecayAdsorberBed_sparseMatrix` | ported as `AdsorberBed` |
+| `TraceComponents.TraceSeparator` | ported as `TraceSeparator(; carrier)` |
 | `Types.CvTypes` | left out: options are values, see ADR 3 |
 | `Types.Dynamics` | left out: options are values, see ADR 3 |
 | `Types.ImpellerScaling` | ported as `resized`, with or without `trimmed` |
@@ -528,7 +528,7 @@ To be recorded when a license is free:
 | `Valves.ValveDiscrete` | ported as `Valve` with `LinearFlow` and `opening = ifelse(open, 1, leak)` |
 | `Valves.ValveIncompressible` | ported as `Valve` with `LiquidFlow`; no filter for the opening and no least opening |
 | `Valves.ValveLinear` | ported as `Valve` with `LinearFlow` |
-| `Valves.ValveVaporizing` | not yet |
+| `Valves.ValveVaporizing` | ported as `VaporizingFlow` of `Valve` |
 | `Valves.BaseClasses.PartialTwoPort` | replaced by `passes_through` |
 | `Valves.BaseClasses.PartialTwoPortTransport` | replaced by `passes_through` |
 | `Valves.BaseClasses.PartialValve` | replaced by the options of `Valve` |
@@ -850,7 +850,7 @@ To be recorded when a license is free:
 | `Resistances.Heat.Sphere` | replaced by `HeatConductance(UA = conductance(geometry, lambda))` |
 | `Resistances.Heat.BaseClasses.PartialResistance` | replaced by the two ports of each resistance |
 | `Resistances.Mass.Convection` | replaced by `MassConductance(KA = alpha * A)` |
-| `Resistances.Mass.ConvectionMedia` | not yet |
+| `Resistances.Mass.ConvectionMedia` | replaced by `MassConductance` with one of the `sherwood_...` functions |
 | `Resistances.Mass.Cylinder` | replaced by `MassConductance(KA = conductance(geometry, D))` |
 | `Resistances.Mass.Plane` | replaced by `MassConductance(KA = conductance(geometry, D))` |
 | `Resistances.Mass.SolubilityInterface` | ported as `SolubilityInterface` |
@@ -1053,60 +1053,60 @@ To be recorded when a license is free:
 | `CoreSubchannels.Regions_1` | ported as `CoreChannel`, without the heat through a duct wall and the reactivity of absorbers in the coolant |
 | `CoreSubchannels.Regions_2` | ported as `CoreChannel` |
 | `CoreSubchannels.Regions_3` | ported as `CoreChannel` |
-| `DoseCalculations.Dose_AlphaBetaTissue` | not yet |
-| `DoseCalculations.Dose_ChargedParticleBeam` | not yet |
-| `DoseCalculations.Dose_GammaPointSource` | not yet |
+| `DoseCalculations.Dose_AlphaBetaTissue` | ported as `tissue_dose_rate` |
+| `DoseCalculations.Dose_ChargedParticleBeam` | ported as `beam_dose_rate` |
+| `DoseCalculations.Dose_GammaPointSource` | ported as `gamma_dose_rate` |
 | `FuelModels.Regions_1_FD2DCyl` | ported as `FuelRod` |
 | `FuelModels.Regions_2_FD2DCyl` | ported as `FuelRod` |
 | `FuelModels.Regions_3_FD2DCyl` | ported as `FuelRod` |
 | `PowerProfiles.GenericPowerProfile` | replaced by `shares` of `CoreChannel` |
-| `ReactorKinetics.PointKinetics_L1_atomBased_external` | not yet |
+| `ReactorKinetics.PointKinetics_L1_atomBased_external` | ported as `FlowingFuel` |
 | `ReactorKinetics.PointKinetics_L1_powerBased` | ported as `PointKinetics` |
-| `ReactorKinetics.Data.summary_traceSubstances` | not yet |
-| `ReactorKinetics.Data.CorrosionProducts.PartialCorrosionProduct` | not yet |
-| `ReactorKinetics.Data.CorrosionProducts.corrosionProduct_0` | not yet |
-| `ReactorKinetics.Data.CorrosionProducts.corrosionProduct_1_Cr` | not yet |
+| `ReactorKinetics.Data.summary_traceSubstances` | replaced by `merge` of `Nuclides` |
+| `ReactorKinetics.Data.CorrosionProducts.PartialCorrosionProduct` | left out: an empty list of names |
+| `ReactorKinetics.Data.CorrosionProducts.corrosionProduct_0` | left out: an empty list of names |
+| `ReactorKinetics.Data.CorrosionProducts.corrosionProduct_1_Cr` | replaced by a name in `WithTraces`: the record has no data |
 | `ReactorKinetics.Data.DecayHeat.PartialDecayHeat_powerBased` | replaced by `DecayHeat` |
 | `ReactorKinetics.Data.DecayHeat.decayHeat_0` | replaced by `nothing` |
 | `ReactorKinetics.Data.DecayHeat.decayHeat_11_TRACEdefault` | ported as `TRACE_DECAY_HEAT` |
 | `ReactorKinetics.Data.DecayHeat.decayHeat_94_ANS` | ported as `ans_decay_heat` |
-| `ReactorKinetics.Data.FissionProducts.PartialFissionProduct` | not yet |
+| `ReactorKinetics.Data.FissionProducts.PartialFissionProduct` | replaced by `Nuclides` |
 | `ReactorKinetics.Data.FissionProducts.fissionProducts_0` | replaced by `nothing` |
-| `ReactorKinetics.Data.FissionProducts.fissionProducts_91_U235_Pu239` | not yet |
-| `ReactorKinetics.Data.FissionProducts.fissionProducts_H3TeIXe_U235` | not yet |
+| `ReactorKinetics.Data.FissionProducts.fissionProducts_91_U235_Pu239` | ported as `fission_products_91` |
+| `ReactorKinetics.Data.FissionProducts.fissionProducts_H3TeIXe_U235` | replaced by `merge(TRITIUM, iodine_and_xenon())` |
 | `ReactorKinetics.Data.FissionProducts.fissionProducts_TeIXe_U235` | ported as `iodine_and_xenon` |
-| `ReactorKinetics.Data.FissionProducts.fissionProducts_cut6_U235_Pu239` | not yet |
-| `ReactorKinetics.Data.FissionProducts.fissionProducts_test` | not yet |
+| `ReactorKinetics.Data.FissionProducts.fissionProducts_cut6_U235_Pu239` | ported as `fission_products_lumped` |
+| `ReactorKinetics.Data.FissionProducts.fissionProducts_test` | left out: made-up data for a test |
 | `ReactorKinetics.Data.PrecursorGroups.PartialPrecursorGroup` | replaced by `PrecursorGroups` |
-| `ReactorKinetics.Data.PrecursorGroups.PartialPrecursorGroup_betas` | not yet |
-| `ReactorKinetics.Data.PrecursorGroups.precursorGroups_1_userDefined` | not yet |
+| `ReactorKinetics.Data.PrecursorGroups.PartialPrecursorGroup_betas` | replaced by `PrecursorGroups` |
+| `ReactorKinetics.Data.PrecursorGroups.precursorGroups_1_userDefined` | replaced by `PrecursorGroups` |
 | `ReactorKinetics.Data.PrecursorGroups.precursorGroups_6_FLiBeFueledSalt` | ported as `FLIBE_PRECURSORS` |
 | `ReactorKinetics.Data.PrecursorGroups.precursorGroups_6_TRACEdefault` | ported as `TRACE_PRECURSORS` |
-| `ReactorKinetics.Data.Tritium.FLiBe` | not yet |
-| `ReactorKinetics.Data.Tritium.PartialTritium` | not yet |
-| `ReactorKinetics.Data.Tritium.tritium_0` | not yet |
+| `ReactorKinetics.Data.Tritium.FLiBe` | ported as `FLIBE_ACTIVATION` and `TRITIUM` |
+| `ReactorKinetics.Data.Tritium.PartialTritium` | replaced by `Nuclides` |
+| `ReactorKinetics.Data.Tritium.tritium_0` | left out: an empty list |
 | `ReactorKinetics.Functions.Initial_FissionProducts` | replaced by the start of `PointKinetics` |
 | `ReactorKinetics.Functions.Initial_powerBased_powerHistory` | ported as `after_history` |
 | `ReactorKinetics.Functions.normalizedShares` | replaced by `shares` of `CoreChannel`, `PrecursorGroups` |
-| `ReactorKinetics.Reactivity.FissionProducts` | ported as `FissionProducts` of `PointKinetics` |
-| `ReactorKinetics.Reactivity.FissionProducts_externalBalance_withTritium` | not yet |
-| `ReactorKinetics.Reactivity.FissionProducts_externalBalance_withTritium_withDecayHeat` | not yet |
-| `ReactorKinetics.Reactivity.FissionProducts_withDecayHeat` | not yet |
-| `ReactorKinetics.Reactivity.TraceSubstances` | not yet |
-| `ReactorKinetics.SparseMatrix.PointKinetics_L1_atomBased_external_sparseMatrix` | not yet |
-| `ReactorKinetics.SparseMatrix.PointKinetics_L1_powerBased_sparseMatrix` | not yet: it follows the fissile atoms too |
-| `ReactorKinetics.SparseMatrix.Data.Isotopes.Isotopes_TeIXeU` | not yet |
-| `ReactorKinetics.SparseMatrix.Data.Isotopes.Isotopes_null` | not yet |
-| `ReactorKinetics.SparseMatrix.Data.Isotopes.PartialIsotopes` | not yet |
-| `ReactorKinetics.SparseMatrix.Functions.Initial_FissionProducts` | not yet |
-| `ReactorKinetics.SparseMatrix.Functions.Initial_FissionProducts_Test` | not yet |
-| `ReactorKinetics.SparseMatrix.Functions.fissileAmount` | not yet |
-| `ReactorKinetics.SparseMatrix.Reactivity.Isotopes.Distributed.Isotopes_external_sparseMatrix` | not yet |
-| `ReactorKinetics.SparseMatrix.Reactivity.Isotopes.Distributed.Isotopes_external_withDecayHeat_sparseMatrix` | not yet |
-| `ReactorKinetics.SparseMatrix.Reactivity.Isotopes.Distributed.PartialIsotopesExternal` | not yet |
-| `ReactorKinetics.SparseMatrix.Reactivity.Isotopes.Lumped.Isotopes_sparseMatrix` | not yet |
-| `ReactorKinetics.SparseMatrix.Reactivity.Isotopes.Lumped.Isotopes_withDecayHeat_sparseMatrix` | not yet |
-| `ReactorKinetics.SparseMatrix.Reactivity.Isotopes.Lumped.PartialIsotopes` | not yet |
+| `ReactorKinetics.Reactivity.FissionProducts` | ported as `nuclides` of `PointKinetics` |
+| `ReactorKinetics.Reactivity.FissionProducts_externalBalance_withTritium` | ported as `nuclides` of `FlowingFuel` |
+| `ReactorKinetics.Reactivity.FissionProducts_externalBalance_withTritium_withDecayHeat` | ported as `nuclides` of `FlowingFuel` |
+| `ReactorKinetics.Reactivity.FissionProducts_withDecayHeat` | ported as `nuclides` of `PointKinetics` |
+| `ReactorKinetics.Reactivity.TraceSubstances` | ported as `absorbers` of `CoreChannel`; in `FlowingFuel` they are `nuclides` |
+| `ReactorKinetics.SparseMatrix.PointKinetics_L1_atomBased_external_sparseMatrix` | ported as `FlowingFuel` |
+| `ReactorKinetics.SparseMatrix.PointKinetics_L1_powerBased_sparseMatrix` | replaced by `PointKinetics(; nuclides)` with the fuel in the list; the reactivity of the nuclides counts from the start, there it is absolute, as in `FlowingFuel` here |
+| `ReactorKinetics.SparseMatrix.Data.Isotopes.Isotopes_TeIXeU` | ported as `URANIUM_XENON` |
+| `ReactorKinetics.SparseMatrix.Data.Isotopes.Isotopes_null` | left out: a placeholder with one made-up isotope |
+| `ReactorKinetics.SparseMatrix.Data.Isotopes.PartialIsotopes` | replaced by `Nuclides` |
+| `ReactorKinetics.SparseMatrix.Functions.Initial_FissionProducts` | ported as `equilibrium` |
+| `ReactorKinetics.SparseMatrix.Functions.Initial_FissionProducts_Test` | left out: a test |
+| `ReactorKinetics.SparseMatrix.Functions.fissileAmount` | left out: a message only |
+| `ReactorKinetics.SparseMatrix.Reactivity.Isotopes.Distributed.Isotopes_external_sparseMatrix` | ported as `nuclides` of `FlowingFuel` |
+| `ReactorKinetics.SparseMatrix.Reactivity.Isotopes.Distributed.Isotopes_external_withDecayHeat_sparseMatrix` | ported as `nuclides` of `FlowingFuel` |
+| `ReactorKinetics.SparseMatrix.Reactivity.Isotopes.Distributed.PartialIsotopesExternal` | ported as `nuclides` of `FlowingFuel` |
+| `ReactorKinetics.SparseMatrix.Reactivity.Isotopes.Lumped.Isotopes_sparseMatrix` | ported as `nuclides` of `PointKinetics` |
+| `ReactorKinetics.SparseMatrix.Reactivity.Isotopes.Lumped.Isotopes_withDecayHeat_sparseMatrix` | ported as `nuclides` of `PointKinetics` |
+| `ReactorKinetics.SparseMatrix.Reactivity.Isotopes.Lumped.PartialIsotopes` | ported as `nuclides` of `PointKinetics` |
 
 ## Math
 
@@ -1160,16 +1160,16 @@ To be recorded when a license is free:
 | `max_len_seq_sine` | ported in `cosine_sequence`, to be sampled; where the sum only touches 0 it stays high |
 | `max_len_seq_ternary` | ported in `ternary_sequence` |
 | `mean` | replaced by `mean` of Statistics |
-| `meanFactor` | not yet |
+| `meanFactor` | replaced by `SharedArea`, which uses the shares of the variable areas |
 | `pochhammer` | replaced by `prod(x + i for i in 0:(n - 1))` |
 | `psi` | replaced by the package SpecialFunctions.jl: `digamma` |
 | `quadraticCoefficients` | replaced by `\\` on a matrix of powers |
 | `quadraticCurve` | replaced by `evalpoly`, without TRANSFORM's tangents outside and its lower limit of 0 |
 | `quadraticCurveMaximum` | replaced by `c - b^2 / 4a`, where `a` is below 0 and that place lies between the points |
 | `radialspace` | replaced by `sqrt.(range(r_inner^2, r_outer^2; length = n))` |
-| `regExponent_cinterp` | not yet |
+| `regExponent_cinterp` | replaced by the root that `SolubilityInterface` solves for |
 | `regExponent_cinterp_der` | replaced by automatic differentiation |
-| `regFun3` | not yet |
+| `regFun3` | left out: it smooths a pressure loss over the static head, which is apart from the loss here |
 | `regRoot_cinterp` | ported as `signed_root`, with another curve near 0 |
 | `regRoot_cinterp_der` | replaced by automatic differentiation |
 | `regStep` | replaced by `cubic_hermite(clamp(x, -w, w), -w, w, below, above, 0, 0)[1]` with `w` above 0, or `ease` |
@@ -1191,7 +1191,7 @@ To be recorded when a license is free:
 | `spliceTanh` | ported as `splice_tanh` |
 | `spliceTanh_der` | replaced by automatic differentiation |
 | `splineDerivatives` | ported as `smooth_slopes` |
-| `variableFactor` | not yet |
+| `variableFactor` | left out: the shares of the fixed areas, which `SharedArea` does without |
 | `xor` | replaced by `xor` |
 | `ComplexMath.ccubicRoots` | replaced by the package Polynomials.jl: `roots` |
 | `ComplexMath.csqrt` | replaced by `sqrt(complex(x))` |

@@ -30,6 +30,7 @@ trace_names(m::WithTraces) = keys(m.sizes)
 
 fluid_state(m::WithTraces, p::PlainReal, h::PlainReal) = fluid_state(m.medium, p, h)
 enthalpy(m::WithTraces, p::PlainReal, T::PlainReal) = enthalpy(m.medium, p, T)
+entropy(m::WithTraces, p::PlainReal, h::PlainReal) = entropy(m.medium, p, h)
 isentropic_enthalpy(m::WithTraces, p::PlainReal, h::PlainReal, p_out::PlainReal) = isentropic_enthalpy(m.medium, p, h, p_out)
 saturation_state(m::WithTraces, p::PlainReal) = saturation_state(m.medium, p)
 saturation_pressure(m::WithTraces, T::PlainReal) = saturation_pressure(m.medium, T)

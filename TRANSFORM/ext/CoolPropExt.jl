@@ -194,6 +194,10 @@ Media.enthalpy(m::CoolPropFluid, p::PlainReal, T::PlainReal) = single(p, T) do p
     end
     return (out(s, "H"), (1 - T * out(s, "isobaric_expansion_coefficient")) / out(s, "D"), out(s, "C"))
 end
+Media.entropy(m::CoolPropFluid, p::PlainReal, h::PlainReal) = single(p, h) do p, h
+    s = at_pressure!(m, state(m, :one), p, "H", h)
+    return (out(s, "S"), -1 / (out(s, "T") * out(s, "D")), 1 / out(s, "T")) # from T ds = dh - v dp
+end
 Media.isentropic_enthalpy(m::CoolPropFluid, p::PlainReal, h::PlainReal, p_out::PlainReal) = single(p, h, p_out) do p, h, p_out
     s = at_pressure!(m, state(m, :one), p, "H", h)
     T, v, entropy = out(s, "T"), 1 / out(s, "D"), out(s, "S")

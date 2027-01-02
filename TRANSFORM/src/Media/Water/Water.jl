@@ -111,19 +111,26 @@ end
 highest_boiling_pressure(::Water) = P_BOIL_MAX
 saturation_pressure(::Water, T::PlainReal) = plain(T) > 647.096 ? oftype(float(T), P_CRITICAL) : saturation_pressure(T)
 
-function isentropic_enthalpy(m::Water, p::PlainReal, h::PlainReal, p_out::PlainReal)
-    p, h, p_out = promote(float(p), float(h), float(p_out))
-    outside = oftype(h, NaN)
-    T, P = fluid_state(m, p, h).T, plain(p_out)
-    (isfinite(plain(T)) && 0 < P <= 100.0e6) || return outside
+function entropy(m::Water, p::PlainReal, h::PlainReal)
+    p, h = promote(float(p), float(h))
+    T = fluid_state(m, p, h).T
+    isfinite(plain(T)) || return oftype(h, NaN)
     line = P_TRIPLE <= plain(p) <= P_BOIL_MAX ? boiling_line(p) : nothing
-    s = if line !== nothing && plain(line.h_l) <= plain(h) <= plain(line.h_v)
+    return if line !== nothing && plain(line.h_l) <= plain(h) <= plain(line.h_v)
         line.s_l + (h - line.h_l) / (line.h_v - line.h_l) * (line.s_v - line.s_l)
     elseif plain(T) <= 623.15 + T_ROUNDING && plain(h) < 1.68e6 && P_TRIPLE <= plain(p)
         region1_entropy(p, T)
     else
         region2_entropy(p, T)
     end
+end
+
+function isentropic_enthalpy(m::Water, p::PlainReal, h::PlainReal, p_out::PlainReal)
+    p, h, p_out = promote(float(p), float(h), float(p_out))
+    outside = oftype(h, NaN)
+    T, P = fluid_state(m, p, h).T, plain(p_out)
+    (isfinite(plain(T)) && 0 < P <= 100.0e6) || return outside
+    s = entropy(m, p, h)
     steam(T) = region2_pT(p_out, isentropic_temperature(region2_entropy, region2_pT, p_out, s, plain(T))).h
     liquid(T) = region1_pT(p_out, isentropic_temperature(region1_entropy, region1_pT, p_out, s, plain(T))).h
     above(s_limit) = plain(s) >= plain(s_limit) * (1 - 1.0e-9) # both within the rounding of T

@@ -98,3 +98,12 @@ s, r = simulate(System([connect(below.port, riser.port_a), connect(riser.port_b,
 @named clean = FixedConcentration(C = 0, n = 5)
 s, r = simulate(System([connect(inlet.port, loop_pipe.port_a), connect(loop_pipe.port_b, outlet.port), connect(clean.port, loop_pipe.mole_tritium)], t, [], []; systems = [loop_pipe, inlet, outlet, clean], name = :m), 60.0)
 @test 0.9 < final(r, s.loop_pipe.C[5, 1]) / 1.0e-6 < 0.999
+
+# The salt takes up the power, and the precursors reach the end of the line after they have decayed on the way
+salt = FLiBe()
+heated = sol_f(100.0; idxs = sys_f.salt_line.h[1]) - enthalpy(salt, 2.0e5, 900.0)
+@test heated ≈ 1.0e6 / 50 rtol = 0.03 # the decays later on give the rest
+@test 0 < final(sol_f, sys_f.salt_line.C[6, 1]) < final(sol_f, sys_f.salt_line.C[1, 1])
+# Half of the xenon goes to the filter, and the rest decays for K m / V
+V_off = 1.0e-3 * (8.31446261815324 / 4.002602e-3) * 300 / (1.0e5 + 100)
+@test final(sol_g, sys_g.charcoal.C[6, 1]) ≈ 0.5e16 * exp(-log(2) / 32760 * 0.5 * 2000 / V_off) rtol = 1.0e-5

@@ -1,7 +1,7 @@
 export MixingVolume
 
 """
-    MixingVolume(; name, medium, V, start, n = 2, heights = 0, losses = nothing, separator = nothing, heat_port = false, g_n = 9.80665)
+    MixingVolume(; name, medium, V, start, n = 2, heights = 0, losses = nothing, separator = nothing, heat_port = false, Q_gen = 0, trace_gen = nothing, g_n = 9.80665)
 
 A well-mixed volume of `V` m³ with the ports `port_1` to `port_n`, which all set the pressure: join them to something that sets
 the flow. A port that is not connected is closed. TRANSFORM: `Fluid.Volumes.MixingVolume`, `SimpleVolume` and `TeeJunctionVolume`.
@@ -11,9 +11,10 @@ the flow. A port that is not connected is closed. TRANSFORM: `Fluid.Volumes.Mixi
 - `separator`: the share of the liquid in what flows in, such as `0.95`, that is taken out at once and leaves at one more port, `port_liquid`. That port sets the flow: join it to something that sets
   the pressure. TRANSFORM: `Separator`, `Separator_2phaseOnly` and `MoistureSeparator`, which takes the quality of the volume instead of that of the inflow.
 - `heat_port`: whether there is a `heat_port` at the temperature of the fluid.
+- `Q_gen`: heat in W that is made in it. `trace_gen`: what is made of the trace substances. Both may be functions, see [`GenericPipe`](@ref).
 - `start`: a [`FixedStart`](@ref) or a [`SteadyStart`](@ref).
 """
-@component function MixingVolume(; name, medium, V, start, n = 2, heights = 0, losses = nothing, separator = nothing, heat_port = false, g_n = 9.80665)
+@component function MixingVolume(; name, medium, V, start, n = 2, heights = 0, losses = nothing, separator = nothing, heat_port = false, Q_gen = 0, trace_gen = nothing, g_n = 9.80665)
     one(x) = x isa AbstractVector ? only(x) : x # a start for a single volume may be a vector, as in a pipe
     ports = [FluidPort(; name = Symbol(:port_, i), medium) for i in 1:n]
     pars = @parameters begin
@@ -55,13 +56,21 @@ the flow. A port that is not connected is closed. TRANSFORM: `Fluid.Volumes.Mixi
         drained = (port_liquid.m_flow, port_liquid.m_flow * (port_liquid.h_outflow - h))
     end
     all_ports = copy(systems)
+    q = Quantities()
+    contents(C) = (; i = 1, C, T, p, V, mass = rho * V)
+    traces = lumped_traces(
+        :C, medium, start.C, rho * V, m_b, k -> sum(semi_linear(port.m_flow, instream(outflow_traces(port, medium)[k]), outflow_traces(port, medium)[k]) for port in all_ports);
+        (trace_gen === nothing ? (;) : (; gen = C -> trace_gen(contents(C))))...
+    )
+    Q_gen = Q_gen isa Function ? Q_gen(contents(collect(traces.C))) : quantity!(q, :Q_gen, Q_gen)
     eqs = [
+        q.equations
         rho ~ fluid.rho
         T ~ fluid.T
         liquid_eqs
         m_b ~ sum(port.m_flow for port in ports) + drained[1]
         # What flows out takes the enthalpy of the volume with it
-        E_b ~ sum(semi_linear(port.m_flow, instream(port.h_outflow) - h, 0) + port.m_flow * g_n * heights[i] for (i, port) in enumerate(ports)) + drained[2] + Q_flow
+        E_b ~ sum(semi_linear(port.m_flow, instream(port.h_outflow) - h, 0) + port.m_flow * g_n * heights[i] for (i, port) in enumerate(ports)) + drained[2] + Q_flow + Q_gen
         mass_and_energy(fluid, p, h, rho, V, m_b, E_b)
     ]
     for (i, port) in enumerate(ports)
@@ -76,7 +85,6 @@ the flow. A port that is not connected is closed. TRANSFORM: `Fluid.Volumes.Mixi
     end
     # In units of 10 g/s and 10 kW, see ADR 5
     conditions = starting(start, [p => p_start, h => h_start], [100 * m_b, E_b / 1.0e4])
-    traces = lumped_traces(:C, medium, start.C, rho * V, m_b, k -> sum(semi_linear(port.m_flow, instream(outflow_traces(port, medium)[k]), outflow_traces(port, medium)[k]) for port in all_ports))
     append!(eqs, [C_out ~ C for port in all_ports for (C_out, C) in zip(outflow_traces(port, medium), collect(traces.C))])
-    return System([eqs; traces.eqs], t, [vars; traces.vars], [pars; given; traces.pars]; name, systems, with_traces(conditions, traces.values)...)
+    return System([eqs; traces.eqs], t, [vars; q.variables; traces.vars], [pars; given; q.parameters; traces.pars]; name, systems, with_traces(conditions, traces.values)...)
 end

@@ -55,7 +55,7 @@ end
 
 @testset "xenon after a change of the power and a shutdown, as in Dymola" begin # Xenon_PowerChange
     Q = ifelse(t < 4000, 1.0, ifelse(t < 260000, 0.5, 0.0)) * 8.0e8
-    @named core = PointKinetics(; Q_nominal = 8.0e8, Q_fission = Q, fission_products = iodine_and_xenon(V = 3.12, Sigma_f = 10.0))
+    @named core = PointKinetics(; Q_nominal = 8.0e8, Q_fission = Q, nuclides = iodine_and_xenon(), fissile = (V = 3.12, Sigma_f = 10.0))
     sys = mtkcompile(core)
     sol = solve(ODEProblem(sys, [], (0.0, 460000.0)), FBDF(); reltol = 1.0e-9, abstol = 1.0e-9, tstops = [4000.0, 260000.0])
     times = [0.0, 20000.0, 260000.0, 300000.0, 460000.0]
@@ -65,8 +65,55 @@ end
 end
 
 @testset "a fission product that stays for ever starts with none, as in TRANSFORM" begin # FissionProducts_DefaultStart
-    stable = FissionProducts(names = [:x], lambdas = [0.0], sigmas = [0.0], yields = [0.05], parents = [0], V = 1.0, Sigma_f = 1.0)
-    @named core = PointKinetics(; Q_nominal = 4.0e8, fission_products = stable)
+    @named core = PointKinetics(; Q_nominal = 4.0e8, nuclides = Nuclides(x = (yield = 0.05,)), fissile = (V = 1.0, Sigma_f = 1.0))
     sys, sol = simulate(core, 1000.0)
     @test sol[sys.N[1]][[1, end]] ≈ [0, 6.2414e20] rtol = 1.0e-4
+end
+
+@testset "nuclides at the start" begin
+    fissile = (V = 1.0, Sigma_f = 1.0)
+    at_start(; options...) = simulate(PointKinetics(; name = :core, Q_nominal = 1.0e6, nuclides = iodine_and_xenon(), fissile, options...), 1.0)
+    none = (Te135 = 0.0, I135 = 0.0, Xe135 = 0.0)
+    # A core that was switched on just now has none, and makes no decay heat
+    sys, sol = at_start(history = [0.0 0.0; 10.0 0.0; 10.0 1.0e6])
+    @test sol(0.0; idxs = sys.N) ≈ [0, 0, 0] atol = 1.0
+    @test sol(0.0; idxs = sys.Q_total) ≈ 1.0e6
+    # Full power, a ramp down, a shutdown and some hours: as the same run with the power given from its begin
+    fission(s) = s <= 2.0e5 ? 1.0e6 : s <= 2.2e5 ? 1.0e6 - 25 * (s - 2.0e5) : 0.0
+    @named long = PointKinetics(; Q_nominal = 1.0e6, nuclides = iodine_and_xenon(), fissile, atoms = none, Q_fission = ifelse(t <= 2.0e5, 1.0e6, ifelse(t <= 2.2e5, 1.0e6 - 25 * (t - 2.0e5), 0.0)))
+    sys = mtkcompile(long)
+    sol = solve(ODEProblem(sys, [], (0.0, 2.4e5)), FBDF(); reltol = 1.0e-10, abstol = 1.0e-10, tstops = [2.0e5, 2.2e5])
+    times = [0.0, 2.0e5, 2.2e5, 2.2e5, 2.4e5]
+    history = [times sol(times; idxs = sys.Q_decay).u .+ [1.0e6, 1.0e6, 5.0e5, 0, 0]]
+    N = sol(2.4e5; idxs = sys.N)
+    sys, sol = at_start(; history, rho = -0.1)
+    @test sol(0.0; idxs = sys.N)[2:3] ≈ N[2:3] rtol = 1.0e-5
+    @test sol(0.0; idxs = sys.Q_fission) ≈ 0 atol = 1.0
+    # A ramp of an hour and one of a day with the fuel in the list: Te-135 against its exact solution, xenon against the run
+    for L in (3600.0, 86400.0)
+        empty, lambda = (; none..., U235 = 2.0e25), log(2) / 19
+        @named ramp = PointKinetics(; Q_nominal = 5.0e7, nuclides = URANIUM_XENON, atoms = empty, held = (:U235,), Q_fission = 5.0e7 * (1 - t / L))
+        sys = mtkcompile(ramp)
+        sol = solve(ODEProblem(sys, [], (0.0, L)), FBDF(); reltol = 1.0e-11, abstol = 1.0e-11)
+        N = sol(L; idxs = sys.N)
+        sys, sol = simulate(PointKinetics(; name = :core, Q_nominal = 5.0e7, nuclides = URANIUM_XENON, atoms = (; U235 = 2.0e25), held = (:U235,), rho = -0.1, history = [0 5.0e7; L final(sol, sys.Q_decay)]), 1.0)
+        @test sol(0.0; idxs = sys.N[1]) ≈ 0.061 * 5.0e7 / (200 * 1.6022e-13 * L * lambda^2) * (1 - (1 + lambda * L) * exp(-lambda * L)) rtol = 1.0e-4
+        @test sol(0.0; idxs = sys.N)[2:3] ≈ N[2:3] rtol = 1.0e-4
+        @test sol(0.0; idxs = sys.Q_fission) ≈ 0 atol = 1.0
+    end
+    # The same where the heat comes from groups of its own. All of it is then in the power of the history
+    f = TRACE_DECAY_HEAT.fractions
+    sys, sol = at_start(; history = [0 1.0e6; 1.0e12 1.0e6], decay_heat = TRACE_DECAY_HEAT, Q_fission = 1.0e6)
+    @test sol(0.0; idxs = sys.N) ≈ equilibrium(iodine_and_xenon(); fissions = 1.0e6 / (1 + sum(f)) / (200 * 1.6022e-13), flux = 1.0e6 / (1 + sum(f)) / (200 * 1.6022e-13)) rtol = 1.0e-6
+    # Fission and decay heat together are what was asked for: cold, and where most is decay heat
+    sys, sol = at_start(Q_start = 0.0, Q_external = 1.0)
+    @test sol(0.0; idxs = [sys.Q_total, sys.N[3]]) ≈ [0, 0] atol = 1.0e-9
+    sys, sol = at_start(Q_start = 1000.0, atoms = (Te135 = 0.0, I135 = 0.0, Xe135 = 4.93374812345902e20))
+    @test sol(0.0; idxs = [sys.Q_fission, sys.Q_total]) ≈ [50, 1000] rtol = 1.0e-6
+    # Captures give energy too, and the start is steady all the same
+    (; names, data) = URANIUM_XENON
+    nuclides = Nuclides(names, [name == :Xe135 ? (; entry..., w_capture = 6 * 1.6022e-13) : entry for (name, entry) in zip(names, data)])
+    sys, sol = simulate(PointKinetics(; name = :core, Q_nominal = 5.0e7, Q_fission = 5.0e7, nuclides, atoms = (; U235 = 2.0e25), held = (:U235,)), 1000.0)
+    @test sol(0.0; idxs = sys.N[1]) ≈ 2.604332e18 rtol = 1.0e-6
+    @test sol(1000.0; idxs = sys.N) ≈ sol(0.0; idxs = sys.N) rtol = 1.0e-9
 end

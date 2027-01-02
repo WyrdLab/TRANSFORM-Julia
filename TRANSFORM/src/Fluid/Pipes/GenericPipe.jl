@@ -20,8 +20,9 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
   coefficient must then be above 0.
 - `slip`: how many times as fast as the water the steam moves: a number, an expression in time, or a function of the densities of boiling water and dry steam such as `(rho_l, rho_v) -> cbrt(rho_l / rho_v)`. The pipe
   then holds more water than flows through it, and is heavier. `h` and `rho` are those of what the pipe holds, `h_moving` that of what moves. TRANSFORM: `VoidFraction` with `use_slipMass = true`.
-- `Q_gen`: heat in W that is made in each volume of one pipe, or a vector with one value for each.
+- `Q_gen`: heat in W that is made in each volume of one pipe, or a vector with one value for each. Or a function of the fluid there, as for `trace_gen`.
 - `trace_gen`: what is made of each trace substance per second in a volume of one pipe, as a function of the fluid `v` there: `i`, `C` per kg, `T`, `p`, `V` and `mass`. A substance that decays: `v -> -1.0e-3 * v.C * v.mass`.
+  `Input()`: the variable `trace_gen[i, k]` that equations of yours give.
 - `mass_transfer`: [`MassTransfer`](@ref) for the trace substances that pass through the wall, as in `(tritium = MassTransfer(...),)`. Each has a [`MolePort`](@ref), here `mole_tritium`, with one element per volume.
 - `axial_conduction`: lets heat pass from one volume to the next also without flow. The number is a conductivity in W/(m·K) that is added to that of the fluid, for what mixes it: 0 if nothing does. It counts in liquid metals at low flow.
 """
@@ -69,8 +70,22 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
         (E_b(t))[1:n], [description = "Net energy flow rate into each volume, less h times m_b"]
     end
 
+    sizes = trace_sizes(medium)
+    traces = eachindex(sizes)
+    if !isempty(sizes)
+        trace_start = @parameters C_start[1:n, traces] = filled(start_traces(start.C, n, traces), n, length(sizes)) [description = "Start concentrations per kg of fluid"]
+        pars = [pars; trace_start]
+        trace_vars = @variables begin
+            (C(t))[1:n, traces], [description = "Concentration of each trace substance, per kg of fluid"]
+            (C_scaled(t))[1:n, traces], [description = "The same over its usual size"]
+            (C_flow(t))[1:(n + 1), traces], [description = "Flow rate of each trace substance through each face, one pipe"]
+        end
+        vars = [vars; trace_vars]
+    end
+
     q = Quantities()
-    Q_gen = Q_gen === nothing ? 0 : quantity!(q, :Q_gen, Q_gen)
+    contents(i) = (; i, C = [C[i, k] for k in traces], T = T[i], p = p[i], V = at(geometry.area, i) * at(geometry.dlength, i), mass = rho[i] * at(geometry.area, i) * at(geometry.dlength, i))
+    Q_gen = Q_gen === nothing ? 0 : Q_gen isa Function ? [Q_gen(contents(i)) for i in 1:n] : quantity!(q, :Q_gen, Q_gen)
     axial_conduction === nothing || (axial_conduction = quantity!(q, :axial_conduction, axial_conduction))
     slips = !(slip isa Real && !(slip isa Num) && slip == 1)
     slips && !(slip isa Function) && (slip = quantity!(q, :slip, slip))
@@ -178,20 +193,10 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
     end
 
     # Trace substances
-    sizes = trace_sizes(medium)
-    traces = eachindex(sizes)
-    if !isempty(sizes)
-        trace_start = @parameters C_start[1:n, traces] = filled(start_traces(start.C, n, traces), n, length(sizes)) [description = "Start concentrations per kg of fluid"]
-        pars = [pars; trace_start]
-        trace_vars = @variables begin
-            (C(t))[1:n, traces], [description = "Concentration of each trace substance, per kg of fluid"]
-            (C_scaled(t))[1:n, traces], [description = "The same over its usual size"]
-            (C_flow(t))[1:(n + 1), traces], [description = "Flow rate of each trace substance through each face, one pipe"]
-        end
-        vars = [vars; trace_vars]
+    if trace_gen isa Input
+        append!(vars, @variables (trace_gen(t))[1:n, traces] [description = "What is made of each trace substance in each volume, one pipe"])
     end
-    made = trace_gen === nothing ? [zeros(length(sizes)) for i in 1:n] :
-        [filled(trace_gen((; i, C = [C[i, k] for k in traces], T = T[i], p = p[i], V = at(geometry.area, i) * at(geometry.dlength, i), mass = rho[i] * at(geometry.area, i) * at(geometry.dlength, i))), length(sizes)) for i in 1:n]
+    made = trace_gen === nothing ? [zeros(length(sizes)) for i in 1:n] : trace_gen isa Function ? [filled(trace_gen(contents(i)), length(sizes)) for i in 1:n] : [[trace_gen[i, k] for k in traces] for i in 1:n]
     through_wall = Dict{Symbol, Any}()
     for (substance, law) in pairs(mass_transfer)
         k = findfirst(==(substance), trace_names(medium))
