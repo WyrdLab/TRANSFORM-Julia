@@ -2,7 +2,7 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 101 ported, 64 replaced, 84 left out, 1038 not yet.
+1287 classes: 117 ported, 73 replaced, 92 left out, 1005 not yet.
 
 Materials ported: `Media.Solids.SS316` as `SS316`; trace substances as `WithTraces`; water of the Modelica Standard Library as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
@@ -50,11 +50,11 @@ To be recorded when a license is free:
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.StraightDuct` | not yet |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.StraightPipe` | ported as `StraightPipe` |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.CompactPlateHX` | not yet |
-| `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.ConcentricTubeHX` | not yet |
+| `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.ConcentricTubeHX` | ported as `Shell` with one tube |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.GenericHX` | not yet |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.PrintedCircuitHX` | not yet |
-| `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.ShellAndTubeHX` | not yet |
-| `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.StraightPipeHX` | not yet |
+| `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.ShellAndTubeHX` | ported as `Shell` |
+| `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.StraightPipeHX` | ported as `Shell` with an `area`; the tubes are a `StraightPipe` |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wall.GenericPipe` | not yet |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wall.PartialPipeWithWall` | not yet |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.Pipe_Wall.StandardPipe` | not yet |
@@ -89,7 +89,7 @@ To be recorded when a license is free:
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Alphas_TwoPhase_3Region` | ported as `BoilingTube`, which is the one with five regions |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Alphas_TwoPhase_5Region` | ported as `BoilingTube` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.FlowAcrossTubeBundles_Grimison` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Ideal` | not yet |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Ideal` | ported as `IdealHeatTransfer` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Nus` | not yet |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Nus_SinglePhase_2Region` | ported as `TwoRegionNusselt` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.PartialHeatTransfer_setQ_flows` | not yet |
@@ -105,7 +105,7 @@ To be recorded when a license is free:
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaffledShell_BellDelaware` | not yet |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.FlowAcrossFinnedTubeBundles_BriggsYoung` | not yet |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.FlowAcrossTubeBundles_Grimison` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Ideal` | not yet |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Ideal` | ported as `IdealHeatTransfer` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Nus` | not yet |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Nus_DittusBoelter_Simple` | not yet |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Nus_McCartyWolf_Simple` | not yet |
@@ -620,10 +620,10 @@ To be recorded when a license is free:
 | `BoundaryConditions.Heat.Adiabatic_multi` | not yet |
 | `BoundaryConditions.Heat.Collector` | not yet |
 | `BoundaryConditions.Heat.Collector_2D` | not yet |
-| `BoundaryConditions.Heat.CounterFlow` | not yet |
+| `BoundaryConditions.Heat.CounterFlow` | ported as the `counter_flow` of `HeatConductance` |
 | `BoundaryConditions.Heat.HeatFlow` | ported as `FixedHeatFlow` |
 | `BoundaryConditions.Heat.HeatFlow_multi` | ported as `FixedHeatFlow` with `n` |
-| `BoundaryConditions.Heat.ParallelFlow` | not yet |
+| `BoundaryConditions.Heat.ParallelFlow` | ported as the `counter_flow` of `HeatConductance` |
 | `BoundaryConditions.Heat.Temperature` | ported as `FixedTemperature` |
 | `BoundaryConditions.Heat.Temperature_multi` | ported as `FixedTemperature` with `n` |
 | `BoundaryConditions.Mass.AdiabaticMass` | not yet |
@@ -846,7 +846,7 @@ To be recorded when a license is free:
 | `Resistances.Heat.Plane` | not yet |
 | `Resistances.Heat.Radiation` | not yet |
 | `Resistances.Heat.SemiInfinitePlane` | not yet |
-| `Resistances.Heat.Specified_Resistance` | not yet |
+| `Resistances.Heat.Specified_Resistance` | ported as `HeatConductance` |
 | `Resistances.Heat.Sphere` | not yet |
 | `Resistances.Heat.BaseClasses.PartialResistance` | not yet |
 | `Resistances.Mass.Convection` | not yet |
@@ -880,33 +880,33 @@ To be recorded when a license is free:
 
 | Class | Here |
 |:--|:--|
-| `EffectivenessNTU_HX` | not yet |
-| `GenericDistributed_HX` | not yet |
-| `GenericDistributed_HX_Rwall` | not yet |
+| `EffectivenessNTU_HX` | ported as `EffectivenessHX` |
+| `GenericDistributed_HX` | ported as `HeatExchanger`; without a second heated surface in the shell |
+| `GenericDistributed_HX_Rwall` | replaced by `HeatExchanger`; its wall always stores heat |
 | `GenericDistributed_HX_withMass` | not yet |
-| `LMTD_HX_A` | not yet |
-| `LMTD_HX_Q` | not yet |
-| `LMTD_HX_UA` | not yet |
-| `Simple_HX` | not yet |
-| `Simple_HX_A` | not yet |
-| `UAdT_lm` | not yet |
-| `BaseClasses.InitialConditions` | not yet |
-| `BaseClasses.Partial_LMTD_HX` | not yet |
-| `BaseClasses.Summary` | not yet |
-| `ClosureRelations.Models.EffectivenessNTU_Relations.ConcentricTube` | not yet |
-| `ClosureRelations.Models.EffectivenessNTU_Relations.Crossflow` | not yet |
-| `ClosureRelations.Models.EffectivenessNTU_Relations.PartialEffectivenessNTU` | not yet |
-| `ClosureRelations.Models.EffectivenessNTU_Relations.PartialMethod` | not yet |
-| `ClosureRelations.Models.EffectivenessNTU_Relations.ShellAndTube` | not yet |
+| `LMTD_HX_A` | replaced by `log_mean`, or `transfer_units` for the area |
+| `LMTD_HX_Q` | replaced by `EffectivenessHX`, which gives the same heat flow if the heat capacities are constant, apart from the smoothing |
+| `LMTD_HX_UA` | replaced by `log_mean`, or `transfer_units` |
+| `Simple_HX` | ported as `SimpleHX` |
+| `Simple_HX_A` | ported as `SimpleHX`, with `UA` from the area and both coefficients |
+| `UAdT_lm` | replaced by `log_mean` |
+| `BaseClasses.InitialConditions` | replaced by `start` of each side |
+| `BaseClasses.Partial_LMTD_HX` | left out |
+| `BaseClasses.Summary` | replaced by `Q_flow_tube` and `Q_flow_shell` |
+| `ClosureRelations.Models.EffectivenessNTU_Relations.ConcentricTube` | ported as `effectiveness` and `transfer_units` with `CounterFlow` or `ParallelFlow` |
+| `ClosureRelations.Models.EffectivenessNTU_Relations.Crossflow` | ported as `effectiveness` and `transfer_units` with `CrossFlow` |
+| `ClosureRelations.Models.EffectivenessNTU_Relations.PartialEffectivenessNTU` | left out |
+| `ClosureRelations.Models.EffectivenessNTU_Relations.PartialMethod` | left out |
+| `ClosureRelations.Models.EffectivenessNTU_Relations.ShellAndTube` | ported as `effectiveness` and `transfer_units` with `ShellPasses` |
 | `Components.WallAndInsulationHX` | not yet |
-| `Sizing.Sizing_EffectivenessNTU` | not yet |
-| `Sizing.Records.EffectivenessNTU_CalcType.Option1` | not yet |
-| `Sizing.Records.EffectivenessNTU_CalcType.Option2` | not yet |
-| `Sizing.Records.EffectivenessNTU_CalcType.PartialCalcType` | not yet |
-| `Utilities.Functions.LMTD` | not yet |
-| `Utilities.Functions.UA` | not yet |
-| `Utilities.Functions.logMean` | not yet |
-| `Utilities.Functions.logMean_der` | not yet |
+| `Sizing.Sizing_EffectivenessNTU` | replaced by `transfer_units` |
+| `Sizing.Records.EffectivenessNTU_CalcType.Option1` | left out |
+| `Sizing.Records.EffectivenessNTU_CalcType.Option2` | left out |
+| `Sizing.Records.EffectivenessNTU_CalcType.PartialCalcType` | left out |
+| `Utilities.Functions.LMTD` | replaced by `log_mean` |
+| `Utilities.Functions.UA` | left out: `1 / sum(R)` in a row, `sum(1 ./ R)` side by side, without the zeros |
+| `Utilities.Functions.logMean` | ported as `log_mean`, not smoothed |
+| `Utilities.Functions.logMean_der` | left out: derivatives are automatic |
 
 ## Media
 

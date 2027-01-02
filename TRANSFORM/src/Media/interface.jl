@@ -20,6 +20,7 @@ Outside the range of its formulas a medium returns `NaN`. The solver then takes 
 does not help: a stop is better than a plausible number.
 """
 abstract type AbstractMedium end
+Base.isless(a::AbstractMedium, b::AbstractMedium) = isless(repr(a), repr(b)) # ModelingToolkit sorts what stands in one equation
 
 """
 Any real number that is not a symbol: also the dual numbers of automatic differentiation. The methods of a medium take

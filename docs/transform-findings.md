@@ -29,3 +29,15 @@ Errors found in TRANSFORM (commit `ebe12139`) while porting, each shown with an 
 **Fittings at low flow.** Below 1 Pa the root of the pressure loss is rounded here (`dp_small`), and the coefficients of bends and cones are taken at a Reynolds number of 10 at least. A sudden change of diameter has the coefficients of turbulent flow at any flow; TRANSFORM has Idelchik's tables below a Reynolds number of 10,000.
 
 **Conduction along a pipe's wall.** TRANSFORM puts the first node of the wall at the end of the pipe when the fluid's first node is there, so that heat crosses 1.5 cells to the second. Here the nodes are in the middle of their cells. In a wall of two cells this gives 1.5 times TRANSFORM's axial heat flow with the default ends, twice with the pressure set at both, and the same with it set at neither; with more cells the difference fades. An insulated wall with a cosine temperature agrees with the exact rate of its grid.
+
+**Wall of a heat exchanger.** TRANSFORM has the outer nodes of the wall on its faces, here they lie inside. With two nodes across 3 mm of steel around 20 mm, the steady heat flow is 0.06 % above the solution by hand in TRANSFORM and 0.36 % here. Both approach it with more nodes.
+
+**Log mean temperature difference.** TRANSFORM has three exchangers that solve for the outlet temperatures with the log mean, which is smoothed where it has no value. Here `log_mean` is a function for a calculation by hand, and `EffectivenessHX` is the model: in counter and parallel flow with constant heat capacities both are the same equation, and the effectiveness needs no outlet temperature. Where the heat capacity changes much they differ: for water of 570 K and 350 K at 15 MPa the heat flow with the capacity at the inlet was 13 % above the log mean one, and more than is possible. The same is true of TRANSFORM's `EffectivenessNTU_HX`.
+
+**Boiling point.** Water of the Modelica Standard Library boils 1.7 mK higher at 1 bar than the value that IAPWS-IF97 publishes (372.755919 K), judged by the heat flow in a Dymola record. Here it is the published one.
+
+**Several shells with one stream turned around.** TRANSFORM keeps the relation of the design direction and warns. Here both streams then pass the shells in the same order. For two shells, equal rates and `NTU = 5` the effectiveness is 0.49 and not 0.73.
+
+**Where nothing leaves an exchanger.** A port also says with which enthalpy the fluid would leave there. `EffectivenessNTU_HX` adds the heat of the real flow to it. Water that arrives with 370 K and would come back from a tank with 300 K then has -134 kJ/kg there, which is no state of water. Here it is that of fluid which would come back from the tank and be cooled with the same effectiveness.
+
+**Pressure along a `SimpleHX`.** `Simple_HX` has an equal resistance after each volume, here it lies between the middles of the volumes, as in every pipe. The whole loss is the same. With two volumes the last one has a quarter of the loss ahead of it here and half in TRANSFORM, which changes its boiling point. `R_2` is 1,000 Pa/(kg/s) here unless you give it, as `R_1`; 2,000 there.

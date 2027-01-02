@@ -14,6 +14,7 @@ using ..HeatAndMassTransfer: HeatPort, CylinderWall, nusselt_two_region, chen_bo
 include("interfaces.jl")
 include("BoundaryConditions/boundary_conditions.jl")
 include("Geometry/pipes.jl")
+include("Geometry/Shell.jl")
 include("PressureLoss/friction.jl")
 include("PressureLoss/models.jl")
 include("HeatTransfer/models.jl")

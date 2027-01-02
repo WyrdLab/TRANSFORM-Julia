@@ -1,4 +1,4 @@
-export AbstractHeatTransfer, ConstantCoefficient, TwoRegionNusselt, heat_transfer_coefficient
+export AbstractHeatTransfer, IdealHeatTransfer, ConstantCoefficient, TwoRegionNusselt, heat_transfer_coefficient
 
 """
     AbstractHeatTransfer
@@ -9,6 +9,9 @@ the mass flux `G` in kg/(m²·s) without its sign, the `medium`, the `diameter`,
 and `last`, the pressure and enthalpy in the two volumes at the ends of the pipe. `parameters` holds the numbers of the option, as parameters of the model.
 """
 abstract type AbstractHeatTransfer end
+
+"    IdealHeatTransfer()\n\nThe wall is as warm as the fluid. Join the pipe to something that sets the heat flow, not the temperature. TRANSFORM: `Ideal`."
+struct IdealHeatTransfer <: AbstractHeatTransfer end
 
 "    ConstantCoefficient(alpha)\n\nThe same heat transfer coefficient `alpha`, in W/(m²·K), in every volume."
 struct ConstantCoefficient <: AbstractHeatTransfer
