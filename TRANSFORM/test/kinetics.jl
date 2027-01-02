@@ -89,6 +89,18 @@ end
     sys, sol = at_start(; history, rho = -0.1)
     @test sol(0.0; idxs = sys.N)[2:3] ≈ N[2:3] rtol = 1.0e-5
     @test sol(0.0; idxs = sys.Q_fission) ≈ 0 atol = 1.0
+    # A ramp of an hour and one of a day with the fuel in the list: Te-135 against its exact solution, xenon against the run
+    for L in (3600.0, 86400.0)
+        empty, lambda = (; none..., U235 = 2.0e25), log(2) / 19
+        @named ramp = PointKinetics(; Q_nominal = 5.0e7, nuclides = URANIUM_XENON, atoms = empty, held = (:U235,), Q_fission = 5.0e7 * (1 - t / L))
+        sys = mtkcompile(ramp)
+        sol = solve(ODEProblem(sys, [], (0.0, L)), FBDF(); reltol = 1.0e-11, abstol = 1.0e-11)
+        N = sol(L; idxs = sys.N)
+        sys, sol = simulate(PointKinetics(; name = :core, Q_nominal = 5.0e7, nuclides = URANIUM_XENON, atoms = (; U235 = 2.0e25), held = (:U235,), rho = -0.1, history = [0 5.0e7; L final(sol, sys.Q_decay)]), 1.0)
+        @test sol(0.0; idxs = sys.N[1]) ≈ 0.061 * 5.0e7 / (200 * 1.6022e-13 * L * lambda^2) * (1 - (1 + lambda * L) * exp(-lambda * L)) rtol = 1.0e-4
+        @test sol(0.0; idxs = sys.N)[2:3] ≈ N[2:3] rtol = 1.0e-4
+        @test sol(0.0; idxs = sys.Q_fission) ≈ 0 atol = 1.0
+    end
     # The same where the heat comes from groups of its own. All of it is then in the power of the history
     f = TRACE_DECAY_HEAT.fractions
     sys, sol = at_start(; history = [0 1.0e6; 1.0e12 1.0e6], decay_heat = TRACE_DECAY_HEAT, Q_fission = 1.0e6)

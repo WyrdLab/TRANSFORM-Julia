@@ -7,7 +7,7 @@ A reactor core: fuel rods, the coolant that flows along them, and the power, eac
 
 - `coolant = (; medium, geometry, start, ...)`: the keywords of a [`GenericPipe`](@ref) for one channel, with a [`RodLattice`](@ref), a [`RodDuct`](@ref), or a [`Shell`](@ref) with the
   `area` and the `hydraulic_diameter` between the rods. The heat transfer is `TwoRegionNusselt()` unless you give another; for water that may boil, as when the flow is lost, give
-  `BoilingTube()` and a [`FixedStart`](@ref). For rods that lose no heat, a coefficient of 0, add `wall_found = false`.
+  `BoilingTube()` and a [`FixedStart`](@ref). With `absorbers`, `trace_gen` is set here. For rods that lose no heat, a coefficient of 0, add `wall_found = false`.
 - `fuel = (; layers, start, ...)`: the keywords of a [`FuelRod`](@ref). Its length and number come from here.
 - `kinetics = (; Q_nominal, ...)`: the keywords of [`PointKinetics`](@ref), for all channels together. Here `critical = true` unless you change it: the fission power is steady at the start. With
   `Q_fission` you give the power yourself.

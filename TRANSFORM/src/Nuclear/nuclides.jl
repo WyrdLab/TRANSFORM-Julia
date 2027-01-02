@@ -145,20 +145,23 @@ function atoms_after(s::StartOf, history, fissions, held, fuel)
     V, Sigma_f, nu, w_f = fuel
     n, free = length(nuclides), [!(name in held) for name in nuclides.names]
     N = replace(s.given, NaN => 0.0)
-    # Exact for a fuel that is not in the list as long as no neutrons are caught; else the flux is that of the middle of the step
+    alone, m = linear_balances(nuclides, 0.0, nu)
+    per_flux_1 = linear_balances(nuclides, 1.0, nu)[1] - alone
+    # The power goes in a straight line. Exact but for two things: the energy for a neutron is that of the middle of the step, and so are the atoms that the change of the flux around its mean finds
     function step(N, P_a, P_b, dt)
         N_end = N
         for _ in 1:3
             unit = per_flux(nuclides, (N + N_end) / 2, V * Sigma_f, nu, w_f)
-            M, m = linear_balances(nuclides, (P_a + P_b) / 2 / unit.energy, nu)
-            per_watt = m * unit.fissions / unit.energy
+            M = alone + (P_a + P_b) / 2 / unit.energy * per_flux_1
+            caught = per_flux_1 * (N + N_end) / 2 / unit.energy
+            per_watt = m * unit.fissions / unit.energy + caught
             size = max(maximum(abs, per_watt), 1.0e-30) / max(maximum(abs, M), 1.0e-30) # the matrix needs numbers of one size
-            A = [free .* M * dt free .* per_watt * (dt / size) zeros(n); zeros(1, n + 1) 1; zeros(1, n + 2)]
-            N_end = size * (exp(A) * [N / size; P_a; P_b - P_a])[1:n]
+            A = [free .* M * dt free .* per_watt * (dt / size) zeros(n) -free .* caught * (dt / size); zeros(1, n + 1) 1 0; zeros(2, n + 3)]
+            N_end = size * (exp(A) * [N / size; P_a; P_b - P_a; (P_a + P_b) / 2])[1:n]
         end
         return N_end
     end
-    parts = [range(0, 0.98, 50); 1 .- 0.02 * 0.5 .^ (1:15); 1.0] # finer towards the end of each line
+    parts = [range(0, 0.995, 200); 1 .- 0.005 * 0.5 .^ (1:15); 1.0] # finer towards the end of each line
     powers = [fissions === nothing ? history[1, 2] - heat_of_decays(nuclides, N) : fissions[1]]
     for i in 2:size(history, 1)
         dt, P_a = history[i, 1] - history[i - 1, 1], powers[end]
@@ -166,10 +169,13 @@ function atoms_after(s::StartOf, history, fissions, held, fuel)
         P_b = fissions === nothing ? history[i, 2] - heat_of_decays(nuclides, N) : fissions[i]
         N_b = through(P_b)
         if fissions === nothing
-            for _ in 1:20
-                last, P_b = P_b, history[i, 2] - heat_of_decays(nuclides, N_b)
+            # The decay heat at the end goes almost in a straight line with the fission power there, so two secants find it
+            for _ in 1:2
+                P_c = history[i, 2] - heat_of_decays(nuclides, N_b)
+                N_c = through(P_c)
+                slope = P_c == P_b ? 0.0 : (heat_of_decays(nuclides, N_c) - heat_of_decays(nuclides, N_b)) / (P_c - P_b)
+                P_b = P_c + (history[i, 2] - heat_of_decays(nuclides, N_c) - P_c) / (1 + slope)
                 N_b = through(P_b)
-                abs(P_b - last) <= 1.0e-12 * maximum(history[:, 2]) && break
             end
         end
         N = N_b

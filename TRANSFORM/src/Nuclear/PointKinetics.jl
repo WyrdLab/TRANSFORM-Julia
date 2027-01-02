@@ -18,7 +18,7 @@ The power of a reactor whose fuel stays in place. TRANSFORM: `Nuclear.ReactorKin
 - `Q_external`: the power from a source of neutrons, as `Lambda` times the rate at which it alone would raise the power. A reactor that is shut down for long needs one.
 - `Q_fission`: gives the fission power, a number or an expression in time, and leaves out the balance of the neutrons. Without `Q_start`, all begins as after long operation at its first value.
 - `history`: rows of `[time power]` up to the start, with the decay heat. Precursors, decay heat and nuclides then start as this left them, all from none but those in `atoms`, and the power starts with the last one. Without it all
-  start as after long operation at `Q_start`. To change the history or the groups, build the model again.
+  start as after long operation at `Q_start`. To change the history, the groups or, with nuclides, the fuel, build the model again.
 
 `Q_total` is the sum of `Q_fission` and `Q_decay`; `rho_total` the reactivity. Inside, all is counted in parts of `Q_nominal`, and each group over its amount at steady nominal power: so the
 absolute tolerance of the solver is one of the power, and a reactor far below its power needs a small one.

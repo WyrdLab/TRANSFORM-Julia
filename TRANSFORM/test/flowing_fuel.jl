@@ -26,7 +26,7 @@ end
             (5.0, [272182560.0, 272238784.0, 136119312.0, 0.00232309336, 1.19996009e17, -7023386610000000.0, -2.97992363e18]),
             (20.0, [417400320.0, 417552768.0, 208776304.0, 0.000841000758, 3.15717308e17, -1.13482807e16, -4.56980425e18]),
         )
-        @test all(isapprox.(sol(time; idxs = results), values; rtol = 1.0e-5, atol = 1.0e-3)) # one by one: their units differ
+        @test all(isapprox.(sol(time; idxs = results), values; rtol = 1.0e-5, atol = 1.0e-9)) # one by one: their units differ
     end
 end
 
@@ -44,7 +44,7 @@ end
             (1.0, [118342840.0, 553846099000000.0, 1333118250000000.0, 1.23490714e16, -1.12004989e18]),
             (30.0, [142247728.0, 1.6492931e16, 3.9694135e16, 5.68490934e16, -1.34664418e18]),
         )
-        @test all(isapprox.(sol(time; idxs = results), values; rtol = 1.0e-5, atol = 1.0e-3)) # one by one: their units differ
+        @test all(isapprox.(sol(time; idxs = results), values; rtol = 1.0e-5, atol = 1.0e-9)) # one by one: their units differ
     end
 end
 

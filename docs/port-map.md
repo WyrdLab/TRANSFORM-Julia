@@ -2,7 +2,7 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 616 ported, 463 replaced, 208 left out, 0 not yet.
+1287 classes: 616 ported, 462 replaced, 209 left out, 0 not yet.
 
 Materials ported, by the name of their package in `Media`. Solids: all with the same name, except `UO2`, `ZrNb_E125` as `ZrNb`, `Helium` as `HeliumGap`, `Hastelloy_N_Haynes` as `HastelloyN`, `Copper.OFHC_RRR200` as `Copper`, `FiberGlassGeneric` as `FiberGlass`, `Graphite_0` to `Graphite_4` as `Graphite(fluence = ...)`, `Sodium` as `SodiumSolid`, `Lambda_fT_d_7763_cp_fT` as `GenericSolid`; those with constant values as `ConstantSolid`. Fluids: see `Liquid` and the liquids below it in `Liquids/Liquid.jl`, each with the TRANSFORM name in its description; carbon dioxide, helium, hydrogen, nitrogen and R134a as `CoolPropFluid`; `HeXe` as `HeliumXenon`; trace substances as `WithTraces`; water, also `LinearWaterHot` and `Water_ph`, as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
@@ -1160,7 +1160,7 @@ To be recorded when a license is free:
 | `max_len_seq_sine` | ported in `cosine_sequence`, to be sampled; where the sum only touches 0 it stays high |
 | `max_len_seq_ternary` | ported in `ternary_sequence` |
 | `mean` | replaced by `mean` of Statistics |
-| `meanFactor` | replaced by `SharedArea`, which divides the temperatures and heat flows by these shares |
+| `meanFactor` | replaced by `SharedArea`, which uses the shares of the variable areas |
 | `pochhammer` | replaced by `prod(x + i for i in 0:(n - 1))` |
 | `psi` | replaced by the package SpecialFunctions.jl: `digamma` |
 | `quadraticCoefficients` | replaced by `\\` on a matrix of powers |
@@ -1191,7 +1191,7 @@ To be recorded when a license is free:
 | `spliceTanh` | ported as `splice_tanh` |
 | `spliceTanh_der` | replaced by automatic differentiation |
 | `splineDerivatives` | ported as `smooth_slopes` |
-| `variableFactor` | replaced by `SharedArea`; it uses the shares of the variable areas, as `meanFactor` |
+| `variableFactor` | left out: the shares of the fixed areas, which `SharedArea` does without |
 | `xor` | replaced by `xor` |
 | `ComplexMath.ccubicRoots` | replaced by the package Polynomials.jl: `roots` |
 | `ComplexMath.csqrt` | replaced by `sqrt(complex(x))` |
