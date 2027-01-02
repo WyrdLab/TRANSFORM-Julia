@@ -8,7 +8,7 @@ using Symbolics: Symbolics, @register_symbolic
 using ..Math, ..Media, ..Utilities
 using ..Media: plain
 using ModelingToolkitStandardLibrary.Mechanical.Rotational: Flange
-using ..HeatAndMassTransfer: HeatPort, CylinderWall, nusselt_two_region, chen_boiling, konkov_dryout_quality,
+using ..HeatAndMassTransfer: HeatPort, CylinderWall, nusselt_two_region, groeneveld_critical_flux, chen_boiling, konkov_dryout_quality,
     groeneveld_delorme_film, shah_condensation, condensing_wall
 
 include("interfaces.jl")

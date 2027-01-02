@@ -116,7 +116,7 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
             diameter, area = at(geometry.diameter, i), at(geometry.area, i)
             G = abs(m_flow[i] + m_flow[i + 1]) / 2 / area
             f = (;
-                medium, p = p[i], h = h[i], G, Re = Re[i], Pr = mu[i] * fluid[i].cp / fluid[i].lambda, fluid[i].lambda, diameter,
+                medium, p = p[i], h = h[i], T = T[i], mu = mu[i], x = sum(at(geometry.dlength, k) for k in 1:i) - at(geometry.dlength, i) / 2, roughness = at(geometry.roughness, i), G, Re = Re[i], Pr = mu[i] * fluid[i].cp / fluid[i].lambda, fluid[i].lambda, diameter,
                 T_wall = heat_port.T[i], first = (p[1], h[1]), last = (p[n], h[n]),
             )
             push!(eqs, Re[i] ~ diameter * G / mu[i])

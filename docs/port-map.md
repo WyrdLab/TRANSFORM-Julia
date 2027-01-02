@@ -2,7 +2,7 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 380 ported, 298 replaced, 132 left out, 477 not yet.
+1287 classes: 428 ported, 342 replaced, 132 left out, 385 not yet.
 
 Materials ported, by the name of their package in `Media`. Solids: all with the same name, except `UO2`, `ZrNb_E125` as `ZrNb`, `Helium` as `HeliumGap`, `Hastelloy_N_Haynes` as `HastelloyN`, `Copper.OFHC_RRR200` as `Copper`, `FiberGlassGeneric` as `FiberGlass`, `Graphite_0` to `Graphite_4` as `Graphite(fluence = ...)`, `Sodium` as `SodiumSolid`, `Lambda_fT_d_7763_cp_fT` as `GenericSolid`; those with constant values as `ConstantSolid`. Fluids: see `Liquid` and the liquids below it in `Liquids/Liquid.jl`, each with the TRANSFORM name in its description; carbon dioxide, helium, hydrogen, nitrogen and R134a as `CoolPropFluid`; `HeXe` as `HeliumXenon`; trace substances as `WithTraces`; water, also `LinearWaterHot` and `Water_ph`, as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
@@ -88,55 +88,55 @@ To be recorded when a license is free:
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Alphas` | ported as `ConstantCoefficient` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Alphas_TwoPhase_3Region` | ported as `BoilingTube`, which is the one with five regions |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Alphas_TwoPhase_5Region` | ported as `BoilingTube` |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.FlowAcrossTubeBundles_Grimison` | not yet |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.FlowAcrossTubeBundles_Grimison` | replaced by `Nusselt` with `nusselt_grimison` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Ideal` | ported as `IdealHeatTransfer` |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Nus` | not yet |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Nus` | ported as `Nusselt` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Nus_SinglePhase_2Region` | ported as `TwoRegionNusselt` |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.PartialHeatTransfer_setQ_flows` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.PartialHeatTransfer_setT` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.PartialIdeal` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.PartialSinglePhase` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.PartialTwoPhase` | not yet |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.PartialHeatTransfer_setQ_flows` | replaced by `AbstractHeatTransfer` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.PartialHeatTransfer_setT` | replaced by `AbstractHeatTransfer` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.PartialIdeal` | replaced by `AbstractHeatTransfer` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.PartialSinglePhase` | replaced by `AbstractHeatTransfer` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.PartialTwoPhase` | replaced by `AbstractHeatTransfer` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Alphas` | ported as `ConstantCoefficient` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Alphas_TwoPhase_3Region` | ported as `BoilingTube`, which is the one with five regions |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Alphas_TwoPhase_3Region_CHFtransition` | not yet |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Alphas_TwoPhase_3Region_CHFtransition` | ported as `BoilingTube(critical_flux = 1)` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Alphas_TwoPhase_4Region` | ported as `BoilingTube`, which is the one with five regions |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Alphas_TwoPhase_5Region` | ported as `BoilingTube` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaffledShell_BellDelaware` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.FlowAcrossFinnedTubeBundles_BriggsYoung` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.FlowAcrossTubeBundles_Grimison` | not yet |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.FlowAcrossFinnedTubeBundles_BriggsYoung` | replaced by `Nusselt` with `nusselt_briggs_young` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.FlowAcrossTubeBundles_Grimison` | replaced by `Nusselt` with `nusselt_grimison` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Ideal` | ported as `IdealHeatTransfer` |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Nus` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Nus_DittusBoelter_Simple` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Nus_McCartyWolf_Simple` | not yet |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Nus` | ported as `Nusselt` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Nus_DittusBoelter_Simple` | replaced by `Nusselt` with `nusselt_dittus_boelter` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Nus_McCartyWolf_Simple` | replaced by `Nusselt` with `nusselt_mccarthy_wolf` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Nus_SinglePhase_2Region` | ported as `TwoRegionNusselt` |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Nus_SinglePhase_2Region_modelBased` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.PartialHeatTransfer_setQ_flows` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.PartialHeatTransfer_setT` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.PartialIdeal` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.PartialSinglePhase` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.PartialSinglePhase_modelBased` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.PartialTwoPhase` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_DittusBoelter` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_Gnielinski` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_Laminar` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_LiquidMetal_Borishanskii` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_LiquidMetal_FFTF` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_LiquidMetal_GraberRieger` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_LiquidMetal_modifiedSchad` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_McCarthyWolf` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_PowerLaw` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_SiederTate` | not yet |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.PartialHeatTransferCorrelation` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Lumped.Alphas` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Lumped.Ideal` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Lumped.Nus` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Lumped.Nus_SinglePhase_2Region` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Lumped.PartialHeatTransfer_setQ_flows` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Lumped.PartialHeatTransfer_setT` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Lumped.PartialIdeal` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Lumped.PartialSinglePhase` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Lumped.PartialTwoPhase` | not yet |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Nus_SinglePhase_2Region_modelBased` | replaced by `Nusselt` with `laminar_turbulent` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.PartialHeatTransfer_setQ_flows` | replaced by `AbstractHeatTransfer` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.PartialHeatTransfer_setT` | replaced by `AbstractHeatTransfer` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.PartialIdeal` | replaced by `AbstractHeatTransfer` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.PartialSinglePhase` | replaced by `AbstractHeatTransfer` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.PartialSinglePhase_modelBased` | replaced by `AbstractHeatTransfer` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.PartialTwoPhase` | replaced by `AbstractHeatTransfer` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_DittusBoelter` | replaced by `Nusselt` with `nusselt_dittus_boelter` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_Gnielinski` | ported as `nusselt_gnielinski` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_Laminar` | replaced by a number in `Nusselt` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_LiquidMetal_Borishanskii` | replaced by `Nusselt` with `nusselt_borishanskii` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_LiquidMetal_FFTF` | replaced by `Nusselt` with `nusselt_kazimi_carelli` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_LiquidMetal_GraberRieger` | replaced by `Nusselt` with `nusselt_graber_rieger` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_LiquidMetal_modifiedSchad` | replaced by `Nusselt` with `nusselt_schad` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_McCarthyWolf` | replaced by `Nusselt` with `nusselt_mccarthy_wolf` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_PowerLaw` | replaced by `Nusselt(f -> a * f.Re^b * f.Pr^c)` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_SiederTate` | replaced by `Nusselt` with `nusselt_sieder_tate` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.PartialHeatTransferCorrelation` | replaced by any function in `Nusselt` |
+| `ClosureRelations.HeatTransfer.Models.Lumped.Alphas` | replaced by a `HeatConductance` at the `heat_port` of the volume, its `UA` a number or from `convection` |
+| `ClosureRelations.HeatTransfer.Models.Lumped.Ideal` | replaced by a `HeatConductance` at the `heat_port` of the volume, its `UA` a number or from `convection` |
+| `ClosureRelations.HeatTransfer.Models.Lumped.Nus` | replaced by a `HeatConductance` at the `heat_port` of the volume, its `UA` a number or from `convection` |
+| `ClosureRelations.HeatTransfer.Models.Lumped.Nus_SinglePhase_2Region` | replaced by a `HeatConductance` at the `heat_port` of the volume, its `UA` a number or from `convection` |
+| `ClosureRelations.HeatTransfer.Models.Lumped.PartialHeatTransfer_setQ_flows` | replaced by a `HeatConductance` at the `heat_port` of the volume, its `UA` a number or from `convection` |
+| `ClosureRelations.HeatTransfer.Models.Lumped.PartialHeatTransfer_setT` | replaced by a `HeatConductance` at the `heat_port` of the volume, its `UA` a number or from `convection` |
+| `ClosureRelations.HeatTransfer.Models.Lumped.PartialIdeal` | replaced by a `HeatConductance` at the `heat_port` of the volume, its `UA` a number or from `convection` |
+| `ClosureRelations.HeatTransfer.Models.Lumped.PartialSinglePhase` | replaced by a `HeatConductance` at the `heat_port` of the volume, its `UA` a number or from `convection` |
+| `ClosureRelations.HeatTransfer.Models.Lumped.PartialTwoPhase` | replaced by a `HeatConductance` at the `heat_port` of the volume, its `UA` a number or from `convection` |
 | `ClosureRelations.HeatTransfer.Models.Lumped.PhaseInterface.Alphas` | not yet |
 | `ClosureRelations.HeatTransfer.Models.Lumped.PhaseInterface.PartialPhaseInterface` | not yet |
 | `ClosureRelations.InternalTraceGeneration.Models.DistributedVolume_Trace_1D.GenericTraceGeneration` | not yet |
@@ -145,7 +145,7 @@ To be recorded when a license is free:
 | `ClosureRelations.InternalVolumeHeatGeneration.Models.DistributedVolume_1D.GenericHeatGeneration` | not yet |
 | `ClosureRelations.InternalVolumeHeatGeneration.Models.DistributedVolume_1D.PartialInternalHeatGeneration` | not yet |
 | `ClosureRelations.InternalVolumeHeatGeneration.Models.DistributedVolume_1D.VolumetricHeatGeneration` | not yet |
-| `ClosureRelations.MassTransfer.Functions.v_Stokes` | not yet |
+| `ClosureRelations.MassTransfer.Functions.v_Stokes` | ported as `stokes_velocity` |
 | `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.AlphasM` | not yet |
 | `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.Ideal` | not yet |
 | `ClosureRelations.MassTransfer.Models.DistributedPipe_TraceMass_1D.PartialIdeal` | not yet |
@@ -655,60 +655,60 @@ To be recorded when a license is free:
 | `ClosureRelations.Geometry.Models.Sphere_2D_theta_phi` | ported as `Sphere` |
 | `ClosureRelations.Geometry.Models.Sphere_3D` | ported as `Sphere` |
 | `ClosureRelations.HeatTransfer.Functions.SinglePhase.ExternalFlow.Nu_BellDelaware_BaffledShell` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.SinglePhase.ExternalFlow.Nu_BriggsYoung_FlowAcrossFinnedTubeBanks` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.SinglePhase.ExternalFlow.Nu_Grimison_FlowAcrossTubeBanks` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.SinglePhase.ExternalFlow.LiquidMetal.Nu_Borishanskii` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.SinglePhase.ExternalFlow.LiquidMetal.Nu_FFTF` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.SinglePhase.ExternalFlow.LiquidMetal.Nu_GraberRieger` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.SinglePhase.ExternalFlow.LiquidMetal.Nu_modifiedSchad` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.SinglePhase.FreeConvection.Nu_ChurchillChu_HorizontalCylinder` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.SinglePhase.FreeConvection.Nu_ChurchillChu_VerticalPlate` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.SinglePhase.FreeConvection.Nu_Churchill_Sphere` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.SinglePhase.FreeConvection.Nu_Hollands_HorizontalLayer` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.SinglePhase.FreeConvection.Nu_RaithbyHollands_HorizontalPlate_Stable` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.SinglePhase.FreeConvection.Nu_RaithbyHollands_HorizontalPlate_Unstable` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.SinglePhase.FreeConvection.Nu_Wright_VerticalLayer` | not yet |
+| `ClosureRelations.HeatTransfer.Functions.SinglePhase.ExternalFlow.Nu_BriggsYoung_FlowAcrossFinnedTubeBanks` | ported as `nusselt_briggs_young` |
+| `ClosureRelations.HeatTransfer.Functions.SinglePhase.ExternalFlow.Nu_Grimison_FlowAcrossTubeBanks` | ported as `nusselt_grimison` |
+| `ClosureRelations.HeatTransfer.Functions.SinglePhase.ExternalFlow.LiquidMetal.Nu_Borishanskii` | ported as `nusselt_borishanskii` |
+| `ClosureRelations.HeatTransfer.Functions.SinglePhase.ExternalFlow.LiquidMetal.Nu_FFTF` | ported as `nusselt_kazimi_carelli` |
+| `ClosureRelations.HeatTransfer.Functions.SinglePhase.ExternalFlow.LiquidMetal.Nu_GraberRieger` | ported as `nusselt_graber_rieger` |
+| `ClosureRelations.HeatTransfer.Functions.SinglePhase.ExternalFlow.LiquidMetal.Nu_modifiedSchad` | ported as `nusselt_schad` |
+| `ClosureRelations.HeatTransfer.Functions.SinglePhase.FreeConvection.Nu_ChurchillChu_HorizontalCylinder` | ported as `nusselt_horizontal_cylinder` |
+| `ClosureRelations.HeatTransfer.Functions.SinglePhase.FreeConvection.Nu_ChurchillChu_VerticalPlate` | ported as `nusselt_vertical_plate` |
+| `ClosureRelations.HeatTransfer.Functions.SinglePhase.FreeConvection.Nu_Churchill_Sphere` | ported as `nusselt_sphere` |
+| `ClosureRelations.HeatTransfer.Functions.SinglePhase.FreeConvection.Nu_Hollands_HorizontalLayer` | ported as `nusselt_horizontal_layer` |
+| `ClosureRelations.HeatTransfer.Functions.SinglePhase.FreeConvection.Nu_RaithbyHollands_HorizontalPlate_Stable` | ported as `nusselt_plate_down` |
+| `ClosureRelations.HeatTransfer.Functions.SinglePhase.FreeConvection.Nu_RaithbyHollands_HorizontalPlate_Unstable` | ported as `nusselt_plate_up` |
+| `ClosureRelations.HeatTransfer.Functions.SinglePhase.FreeConvection.Nu_Wright_VerticalLayer` | ported as `nusselt_vertical_layer` |
 | `ClosureRelations.HeatTransfer.Functions.SinglePhase.InternalFlow.Nu_DittusBoelter` | ported as `nusselt_dittus_boelter`, for heating only (exponent 0.4) |
-| `ClosureRelations.HeatTransfer.Functions.SinglePhase.InternalFlow.Nu_Laminar_Local_Developed_Circular` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.SinglePhase.InternalFlow.Nu_Laminar_Local_Developed_Rectangular` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.SinglePhase.InternalFlow.Nu_LiquidMetal_Developed_Circular` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.SinglePhase.InternalFlow.Nu_McCarthyWolf` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.SinglePhase.InternalFlow.Nu_Overall_Local_Developed_Circular` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.SinglePhase.InternalFlow.Nu_SiederTate` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.SinglePhase.InternalFlow.Nu_Turbulent_Local_Developed` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.TwoPhase.CHF.Biasi_quality` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.TwoPhase.CHF.EPRI_flux` | not yet |
-| `ClosureRelations.HeatTransfer.Functions.TwoPhase.CHF.EPRI_quality` | not yet |
+| `ClosureRelations.HeatTransfer.Functions.SinglePhase.InternalFlow.Nu_Laminar_Local_Developed_Circular` | ported as `nusselt_laminar_pipe` |
+| `ClosureRelations.HeatTransfer.Functions.SinglePhase.InternalFlow.Nu_Laminar_Local_Developed_Rectangular` | ported as `nusselt_rectangle` |
+| `ClosureRelations.HeatTransfer.Functions.SinglePhase.InternalFlow.Nu_LiquidMetal_Developed_Circular` | ported as `nusselt_liquid_metal_pipe` |
+| `ClosureRelations.HeatTransfer.Functions.SinglePhase.InternalFlow.Nu_McCarthyWolf` | ported as `nusselt_mccarthy_wolf` |
+| `ClosureRelations.HeatTransfer.Functions.SinglePhase.InternalFlow.Nu_Overall_Local_Developed_Circular` | replaced by `laminar_turbulent(Re, nusselt_laminar_pipe(...), nusselt_rough_pipe(...); Re_laminar = 2300, Re_turbulent = 10000)` |
+| `ClosureRelations.HeatTransfer.Functions.SinglePhase.InternalFlow.Nu_SiederTate` | ported as `nusselt_sieder_tate` |
+| `ClosureRelations.HeatTransfer.Functions.SinglePhase.InternalFlow.Nu_Turbulent_Local_Developed` | ported as `nusselt_rough_pipe` |
+| `ClosureRelations.HeatTransfer.Functions.TwoPhase.CHF.Biasi_quality` | ported as `biasi_dryout_quality` |
+| `ClosureRelations.HeatTransfer.Functions.TwoPhase.CHF.EPRI_flux` | ported as `epri_critical_flux` |
+| `ClosureRelations.HeatTransfer.Functions.TwoPhase.CHF.EPRI_quality` | ported as `epri_dryout_quality` |
 | `ClosureRelations.HeatTransfer.Functions.TwoPhase.CHF.Konkov_quality` | ported as `konkov_dryout_quality` |
 | `ClosureRelations.HeatTransfer.Functions.TwoPhase.Condensation.alpha_CondensingWall` | ported as `condensing_wall` |
-| `ClosureRelations.HeatTransfer.Functions.TwoPhase.Condensation.alpha_NusseltTheory_Condensation` | not yet |
+| `ClosureRelations.HeatTransfer.Functions.TwoPhase.Condensation.alpha_NusseltTheory_Condensation` | ported as `nusselt_film_condensation` |
 | `ClosureRelations.HeatTransfer.Functions.TwoPhase.Condensation.alpha_Shah_Condensation` | ported as `shah_condensation` |
 | `ClosureRelations.HeatTransfer.Functions.TwoPhase.NucleateBoiling.alpha_Chen_TubeFlow` | ported as `chen_boiling` |
-| `ClosureRelations.HeatTransfer.Functions.TwoPhase.PostCHF.alpha_Groeneveld` | not yet |
+| `ClosureRelations.HeatTransfer.Functions.TwoPhase.PostCHF.alpha_Groeneveld` | ported as `groeneveld_film` |
 | `ClosureRelations.HeatTransfer.Functions.TwoPhase.PostCHF.alpha_GroeneveldDelorme` | ported as `groeneveld_delorme_film` |
-| `ClosureRelations.HeatTransfer.Models.Alphas` | not yet |
+| `ClosureRelations.HeatTransfer.Models.Alphas` | ported as `ConstantCoefficient` in `convection` |
 | `ClosureRelations.HeatTransfer.Models.Alphas_TwoPhase_5Region` | ported as `BoilingTube` |
-| `ClosureRelations.HeatTransfer.Models.FreeConvection` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Ideal` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Nus` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Nus_SinglePhase_2Region` | not yet |
-| `ClosureRelations.HeatTransfer.Models.PartialHeatTransfer` | not yet |
-| `ClosureRelations.HeatTransfer.Models.PartialIdeal` | not yet |
-| `ClosureRelations.HeatTransfer.Models.PartialSinglePhase` | not yet |
-| `ClosureRelations.HeatTransfer.Models.PartialTwoPhase` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Utilities.Groeneveld2006LUT` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Utilities.Internal.GroeneveldCorrectionFactors.K_1` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Utilities.Internal.GroeneveldCorrectionFactors.K_2` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Utilities.Internal.GroeneveldCorrectionFactors.K_3` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Utilities.Internal.GroeneveldCorrectionFactors.K_4` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Utilities.Internal.GroeneveldCorrectionFactors.K_5` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Utilities.Internal.GroeneveldCorrectionFactors.K_6` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Utilities.Internal.GroeneveldCorrectionFactors.K_7` | not yet |
-| `ClosureRelations.HeatTransfer.Models.Utilities.Internal.GroeneveldCorrectionFactors.K_8` | not yet |
-| `ClosureRelations.MassTransfer.Functions.SinglePhase.ExternalFlow.Sh_Overall_Local_Developed_Sphere_Stempien` | not yet |
-| `ClosureRelations.MassTransfer.Functions.SinglePhase.InternalFlow.Sh_Laminar_Local_Developed_Circular_SiederTate` | not yet |
-| `ClosureRelations.MassTransfer.Functions.SinglePhase.InternalFlow.Sh_Transition_Local_Developed_Circular_Whitaker` | not yet |
-| `ClosureRelations.MassTransfer.Functions.SinglePhase.InternalFlow.Sh_Turbulent_Local_Developed_Circular_DittusBoelter` | not yet |
+| `ClosureRelations.HeatTransfer.Models.FreeConvection` | ported as `free_convection` |
+| `ClosureRelations.HeatTransfer.Models.Ideal` | replaced by `HeatConductance(UA = Inf)` |
+| `ClosureRelations.HeatTransfer.Models.Nus` | ported as `Nusselt` in `convection` |
+| `ClosureRelations.HeatTransfer.Models.Nus_SinglePhase_2Region` | replaced by `Nusselt` in `convection`, with `laminar_turbulent(f.Re, nusselt_laminar_pipe(...), nusselt_rough_pipe(...))` |
+| `ClosureRelations.HeatTransfer.Models.PartialHeatTransfer` | replaced by `AbstractHeatTransfer` |
+| `ClosureRelations.HeatTransfer.Models.PartialIdeal` | replaced by `AbstractHeatTransfer` |
+| `ClosureRelations.HeatTransfer.Models.PartialSinglePhase` | replaced by `AbstractHeatTransfer` |
+| `ClosureRelations.HeatTransfer.Models.PartialTwoPhase` | replaced by `AbstractHeatTransfer` |
+| `ClosureRelations.HeatTransfer.Models.Utilities.Groeneveld2006LUT` | ported as `groeneveld_critical_flux` |
+| `ClosureRelations.HeatTransfer.Models.Utilities.Internal.GroeneveldCorrectionFactors.K_1` | ported as `groeneveld_factor` |
+| `ClosureRelations.HeatTransfer.Models.Utilities.Internal.GroeneveldCorrectionFactors.K_2` | ported as `groeneveld_factor` |
+| `ClosureRelations.HeatTransfer.Models.Utilities.Internal.GroeneveldCorrectionFactors.K_3` | ported as `groeneveld_factor` |
+| `ClosureRelations.HeatTransfer.Models.Utilities.Internal.GroeneveldCorrectionFactors.K_4` | ported as `groeneveld_factor` |
+| `ClosureRelations.HeatTransfer.Models.Utilities.Internal.GroeneveldCorrectionFactors.K_5` | ported as `groeneveld_factor` |
+| `ClosureRelations.HeatTransfer.Models.Utilities.Internal.GroeneveldCorrectionFactors.K_6` | ported as `groeneveld_factor` |
+| `ClosureRelations.HeatTransfer.Models.Utilities.Internal.GroeneveldCorrectionFactors.K_7` | ported as `groeneveld_factor` |
+| `ClosureRelations.HeatTransfer.Models.Utilities.Internal.GroeneveldCorrectionFactors.K_8` | ported as `groeneveld_downflow_flux` |
+| `ClosureRelations.MassTransfer.Functions.SinglePhase.ExternalFlow.Sh_Overall_Local_Developed_Sphere_Stempien` | ported as `sherwood_packed_spheres` |
+| `ClosureRelations.MassTransfer.Functions.SinglePhase.InternalFlow.Sh_Laminar_Local_Developed_Circular_SiederTate` | ported as `sherwood_laminar_pipe` |
+| `ClosureRelations.MassTransfer.Functions.SinglePhase.InternalFlow.Sh_Transition_Local_Developed_Circular_Whitaker` | ported as `sherwood_whitaker` |
+| `ClosureRelations.MassTransfer.Functions.SinglePhase.InternalFlow.Sh_Turbulent_Local_Developed_Circular_DittusBoelter` | replaced by `nusselt_dittus_boelter` with the Schmidt number |
 | `ClosureRelations.MassTransfer.Models.AlphasM` | not yet |
 | `ClosureRelations.MassTransfer.Models.Ideal` | not yet |
 | `ClosureRelations.MassTransfer.Models.PartialIdeal` | not yet |
@@ -837,12 +837,12 @@ To be recorded when a license is free:
 | `Interfaces.Records.InitialConditions.BaseClasses.Ts3Dold` | replaced by the `start` of a component: `FixedStart` or `SteadyStart` |
 | `Resistances.Heat.Contact` | replaced by `HeatConductance(UA = A / R)`, with `R` in m²K/W |
 | `Resistances.Heat.Convection` | replaced by `HeatConductance(UA = alpha * A)` |
-| `Resistances.Heat.ConvectionMedia` | not yet |
-| `Resistances.Heat.ConvectionMediaSimple` | not yet |
-| `Resistances.Heat.ConvectionMedia_singleNode` | not yet |
+| `Resistances.Heat.ConvectionMedia` | ported as the function `convection` for the `UA` of a `HeatConductance` |
+| `Resistances.Heat.ConvectionMediaSimple` | ported as the function `convection` for the `UA` of a `HeatConductance` |
+| `Resistances.Heat.ConvectionMedia_singleNode` | ported as the function `convection` for the `UA` of a `HeatConductance` |
 | `Resistances.Heat.Cylinder` | replaced by `HeatConductance(UA = conductance(geometry, lambda))` |
 | `Resistances.Heat.Fin` | replaced by `HeatConductance(UA = alpha * (A + fin_efficiency(fin, alpha, lambda) * n * fin_area(fin)))` |
-| `Resistances.Heat.GasLayer` | not yet |
+| `Resistances.Heat.GasLayer` | ported as the function `gas_layer` for the `UA` of a `HeatConductance` |
 | `Resistances.Heat.Plane` | replaced by `HeatConductance(UA = conductance(geometry, lambda))` |
 | `Resistances.Heat.Radiation` | ported as `Radiation` |
 | `Resistances.Heat.SemiInfinitePlane` | replaced by `HeatConductance(UA = lambda * A / sqrt(pi * a * (t + 1e-3)))`, with `a` the thermal diffusivity |

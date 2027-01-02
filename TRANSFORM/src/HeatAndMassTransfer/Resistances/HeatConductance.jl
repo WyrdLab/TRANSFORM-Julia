@@ -4,7 +4,8 @@ export HeatConductance, MassConductance, Radiation, SolubilityInterface, conduct
     HeatConductance(; name, UA, n = 1, counter_flow = false)
 
 Heat flows from `port_a` to `port_b` in proportion to the difference of their temperatures. `UA` in W/K is that of all `n` elements together: a
-number, an expression in time, or a vector with one value for each element, for that element alone; with `Inf` both sides are equally warm. With `counter_flow`, element 1 of `port_a` faces element
+number, an expression in time, or a vector with one value for each element, for that element alone; with `Inf` both sides are equally warm. Or a function of the two temperatures, as in
+`UA = (T_a, T_b) -> A * free_convection(Air(), 1.0e5, T_a, T_b, 0.5)`. With `counter_flow`, element 1 of `port_a` faces element
 `n` of `port_b`. TRANSFORM: `Resistances.Heat.Specified_Resistance`, with `BoundaryConditions.Heat.CounterFlow`.
 
 `UA` is `alpha * A` at a surface, [`conductance`](@ref)`(geometry, lambda)` through a wall that stores no heat, `A / R` at a contact with the resistance `R` in m²·K/W, `alpha *`
@@ -16,11 +17,19 @@ number, an expression in time, or a vector with one value for each element, for 
     q = Quantities()
     ideal = UA isa Real && !(UA isa Num) && isinf(UA)
     each = UA isa AbstractArray
-    ideal || (UA = quantity!(q, :UA, each ? filled(UA, n) : UA))
+    law = UA
+    if UA isa Function
+        each = true
+        UA = only(@variables (UA(t))[1:n])
+        push!(q.variables, UA)
+    elseif !ideal
+        UA = quantity!(q, :UA, each ? filled(UA, n) : UA)
+    end
     eqs = Equation[]
     for i in 1:n
         k = counter_flow ? n + 1 - i : i
         push!(eqs, port_b.Q_flow[k] ~ -port_a.Q_flow[i])
+        law isa Function && push!(eqs, UA[i] ~ law(port_a.T[i], port_b.T[k]) / n)
         push!(eqs, ideal ? port_a.T[i] ~ port_b.T[k] : port_a.Q_flow[i] ~ (each ? UA[i] : UA / n) * (port_a.T[i] - port_b.T[k]))
     end
     return System([q.equations; eqs], t, q.variables, q.parameters; name, systems = [port_a, port_b])

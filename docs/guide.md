@@ -201,7 +201,23 @@ sol_d[sys_d.line.C[5, 1]][end]                # boron in the last volume: 2 g/kg
 )
 ```
 
-Your own needs a type for its numbers and a method for its formula:
+Any Nusselt number goes into `Nusselt`, as a function of the fluid `f` in a volume. There are ready ones for rods, tube banks, liquid metals, hot gas and others, all with names that begin with `nusselt_`:
+
+```julia
+@named pipe4 = GenericPipe(
+    medium = Sodium(), geometry = StraightPipe(diameter = 0.01, length = 1.0),
+    heat_transfer = Nusselt(f -> nusselt_kazimi_carelli(f.Re, f.Pr, 1.2)), start = FixedStart(p = 2.0e5, T = 700.0)
+)
+own = Nusselt(f -> laminar_turbulent(f.Re, 4.36, 0.025 * f.Re^0.8 * f.Pr^0.4))
+```
+
+Without a pipe, `convection` gives the coefficient of any of these options, and `free_convection` and `gas_layer` are for a fluid that only its weight moves:
+
+```julia
+@named air_gap = HeatConductance(UA = (T_a, T_b) -> 0.5 * gas_layer(IdealGas(M = 0.02897, cp = 1006.0, mu = 1.85e-5, lambda = 0.026), 1.0e5, T_a, T_b, 0.02; height = 1.0))
+```
+
+An option whose numbers are parameters of the model needs a type for its numbers and a method for its formula:
 
 ```julia
 Base.@kwdef struct PowerLaw <: AbstractHeatTransfer

@@ -1,15 +1,17 @@
 export BoilingTube
 
 """
-    BoilingTube(; Nu_laminar = 4.36, q_dryout = 5.0e5, dx_dryout = 0.1)
+    BoilingTube(; Nu_laminar = 4.36, q_dryout = 5.0e5, dx_dryout = 0.1, critical_flux = Inf)
 
 Heat transfer for a fluid that may boil or condense along a tube: liquid, boiling (Chen), dried out (Groeneveld and Delorme),
 steam, and steam that condenses on a wall colder than saturation (Shah), with smooth changes between them. TRANSFORM:
 `Alphas_TwoPhase_5Region`.
 
 - Boiling ends where the film on the wall dries out, by default at the quality of Kon'kov for the heat flux `q_dryout` in
-  W/m², at most 0.9. The change is `dx_dryout` wide to both sides, from 0.001 to 0.5. The heat flux of the wall itself has no effect on it, and the
-  critical heat flux at low quality is not covered.
+  W/m², at most 0.9. The change is `dx_dryout` wide to both sides, from 0.001 to 0.5. The heat flux of the wall itself has no effect on it.
+- With `critical_flux = 1` a film of steam also covers the wall where boiling would take more heat than the look-up table of Groeneveld
+  allows, also at a quality a little below 0. Another number is a factor on the table, see [`groeneveld_factor`](@ref). The change goes from there to 10 % more, and happens at the same wall temperature when the wall cools down. The table is for water. TRANSFORM: `Alphas_TwoPhase_3Region_CHFtransition`, which
+  changes to the coefficient of steam without a film.
 - Liquid takes part in boiling from a quality of -0.04 on.
 - A pipe in which steam becomes dry has drops left up to a quality of 1.2; one that holds only steam has none.
 - The correlations are for water. Where there is no boiling line (above 16.5 MPa for `Water()`), the fluid counts as one phase. At that
@@ -19,19 +21,20 @@ Base.@kwdef struct BoilingTube <: AbstractHeatTransfer
     Nu_laminar::Float64 = 4.36
     q_dryout::Float64 = 5.0e5
     dx_dryout::Float64 = 0.1
-    function BoilingTube(Nu_laminar, q_dryout, dx_dryout)
+    critical_flux::Float64 = Inf
+    function BoilingTube(Nu_laminar, q_dryout, dx_dryout, critical_flux)
         0.001 <= dx_dryout <= 0.5 || throw(ArgumentError("dx_dryout must be from 0.001 to 0.5"))
-        return new(Nu_laminar, q_dryout, dx_dryout)
+        return new(Nu_laminar, q_dryout, dx_dryout, critical_flux)
     end
 end
 function heat_transfer_coefficient(::BoilingTube, parameters, f)
-    (; Nu_laminar, q_dryout, dx_dryout) = parameters
-    return boiling_tube_coefficient(f.medium, [f.p, f.h, f.G, f.diameter, f.T_wall, f.first..., f.last..., Nu_laminar, q_dryout, dx_dryout])
+    (; Nu_laminar, q_dryout, dx_dryout, critical_flux) = parameters
+    return boiling_tube_coefficient(f.medium, [f.p, f.h, f.G, f.diameter, f.T_wall, f.first..., f.last..., Nu_laminar, q_dryout, dx_dryout, critical_flux])
 end
 
 # The numbers come as one vector, because `@register_symbolic` makes a method for every mix of symbols and numbers
 @noinline function boiling_tube_coefficient(medium, numbers)
-    p, h, G, D, T_wall, p_first, h_first, p_last, h_last, Nu_laminar, q_dryout, dx = numbers
+    p, h, G, D, T_wall, p_first, h_first, p_last, h_last, Nu_laminar, q_dryout, dx, critical_flux = numbers
     sat = saturation_state(medium, p)
     0.001 <= plain(dx) <= 0.5 || return oftype(h, NaN) # so that the run stops
     one_phase(mu, cp, lambda) = lambda / D * nusselt_two_region(G * D / mu, mu * cp / lambda, Nu_laminar)
@@ -54,13 +57,19 @@ end
     liquid_laminar = laminar(X >= 0 ? sat.lambda_l : bulk.lambda)
     wet = begins(max(chen, liquid_laminar))
     dry_from = clamp(min(0.9, konkov_dryout_quality(p, G, D, q_dryout)), dx, 1 - dx)
+    film_of_steam() = max(groeneveld_delorme_film(medium, sat, p, D, G, xs, T_wall), laminar(lambda_steam))
+    if isfinite(plain(critical_flux)) && T_wall > sat.T
+        most = critical_flux * groeneveld_critical_flux(p, G, x)
+        above = (wet * (T_wall - bulk.T) - most) / max(0.05 * most, 500) - 1
+        above > -1 && (wet = splice_tanh(film_of_steam(), wet, above, 1))
+    end
     warm = if xs - dry_from <= -dx
         wet
     else
         entered_wet = splice_tanh(1, 0, 0.95 - min(end_quality(medium, p_first, h_first, sat), end_quality(medium, p_last, h_last, sat)), 0.05)
         drops = entered_wet * splice_tanh(1, 0, T_wall - bulk.T + 1, 1)
         center, width = 0.95 + 0.15drops, 0.05 + 0.05drops
-        film = x - center < width ? max(groeneveld_delorme_film(medium, sat, p, D, G, xs, T_wall), laminar(lambda_steam)) : steam
+        film = x - center < width ? film_of_steam() : steam
         splice_tanh(splice_tanh(steam, film, x - center, width), wet, xs - dry_from, dx)
     end
     T_wall >= sat.T && return warm
