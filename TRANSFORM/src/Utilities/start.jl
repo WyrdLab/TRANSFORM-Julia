@@ -46,3 +46,11 @@ starting(::SteadyStart, values, balances) = (; guesses = values, initialization_
 
 # One row for each volume, one column for each substance
 start_traces(C, n, traces) = C isa AbstractVector && length(C) == length(traces) ? [C[k] for i in 1:n, k in traces] : C
+
+"""
+    newton_start()
+
+For models with a [`SteadyStart`](@ref): `solve(problem, FBDF(); initializealg = newton_start())` searches for the start with Newton's method and, if that fails, with trust regions.
+Without it, two rougher methods come first. Of those, one may stop the run with a `SingularException`, and whether it does depends on the last digits that the processor computes.
+"""
+newton_start() = OverrideInit(; nlsolve = FastShortcutNonlinearPolyalg(; must_use_jacobian = Val(true))) # seen in a test on GitHub's machines, for an exchanger with one volume; here Broyden's method got there in 118 steps

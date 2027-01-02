@@ -6,8 +6,10 @@ module Utilities
 using ModelingToolkit
 using ModelingToolkit: t_nounits as t
 using Symbolics: Symbolics, Num, unwrap
+using SciMLBase: OverrideInit
+using NonlinearSolve: FastShortcutNonlinearPolyalg
 
-export Input, semi_linear, at, filled, Quantities, quantity!, closure_system, FixedStart, SteadyStart, starting, start_traces, with_traces
+export Input, semi_linear, at, filled, Quantities, quantity!, closure_system, FixedStart, SteadyStart, newton_start, starting, start_traces, with_traces
 
 include("start.jl")
 

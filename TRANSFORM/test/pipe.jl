@@ -197,7 +197,7 @@ end
     prob = ODEProblem(sys, [], (0.0, 1.0))
     wider = remake(prob; p = [sys.pipe.pipe.geometry.diameter => 0.08, sys.pipe.wall.thickness => 0.01])
     @test wider.ps[sys.pipe.wall.r_inner] ≈ 0.04
-    sol = solve(wider, FBDF(); reltol = 1.0e-8, abstol = 1.0e-8)
+    sol = solve(wider, FBDF(); initializealg = newton_start(), reltol = 1.0e-8, abstol = 1.0e-8)
     @test SciMLBase.successful_retcode(sol)
     @test final(sol, sys.pipe.wall.r_inner) ≈ 0.04
     # Steady: the heat through the wall is what the water takes up
