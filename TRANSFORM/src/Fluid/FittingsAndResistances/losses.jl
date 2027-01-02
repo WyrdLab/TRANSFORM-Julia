@@ -91,7 +91,7 @@ const WIDENING = Table(
 
 A pipe too short or too small to have a volume: wall friction and the coefficient `K` of what is in it, for flow from `a` to `b`, and `K_back`. For a pipe that is not round give its
 [`CrossSection`](@ref). Laminar down to zero flow. In a compiled model a round pipe is as wide as its `diameter`; of
-another section change `diameter` and `area` together. TRANSFORM: `PipeLoss` with its geometries, `GenericPipe` without volumes.
+another section change `diameter` and `area` together, for a section of the same shape only. TRANSFORM: `PipeLoss` with its geometries, `GenericPipe` without volumes.
 """
 struct PipeLoss <: AbstractLoss
     section::CrossSection
@@ -105,7 +105,7 @@ struct PipeLoss <: AbstractLoss
         new(section, section.area, 4 * section.area / section.perimeter, length, roughness, K, K_back)
 end
 function fitting_m_flow(loss::PipeLoss, p, dp, a, b, m_flow, dp_small)
-    area = loss.area ≈ π / 4 * loss.diameter^2 ? π / 4 * p.diameter^2 : p.area # so that a round pipe can be changed by its diameter
+    area = isapprox(loss.area, π / 4 * loss.diameter^2; rtol = 1.0e-12) ? π / 4 * p.diameter^2 : p.area # so that a round pipe can be changed by its diameter
     return law_m_flow(loss.section, [dp, a.rho, b.rho, a.mu, b.mu, p.length, p.diameter, area, p.roughness, p.K, p.K_back])
 end
 
