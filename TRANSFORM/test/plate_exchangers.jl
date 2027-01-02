@@ -40,6 +40,14 @@ end
     end
 end
 
+@testset "no heat transfer on one side, started steady" begin
+    sizes = plate_channels(height_1 = 0.004, width = 0.1, length = 0.5, thickness = 0.0005)
+    for alpha in ((3000.0, 0.0), (0.0, 2000.0))
+        x = plates(sizes, alpha; m_flow = 0.1, n = 2, Start = SteadyStart, t_end = 10.0)
+        @test abs(x.Q) < 1.0e-3
+    end
+end
+
 @testset "flat plates" begin
     flat = (height_1 = 0.004, height_2 = 0.006, width = 0.2, length = 0.5, thickness = 1.0e-5)
     for (n_1, n_2, Q, dp_1, dp_2) in ((2, 1, 37.3208809, 8.16416168, nothing), (1, 2, 37.3201637, nothing, 2.46667504), (3, 3, 92.639946, 5.4427743, 1.64444995))

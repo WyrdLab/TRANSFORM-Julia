@@ -42,7 +42,7 @@ Variables: `p`, `T`, `level`, `V_liquid`, `x` (share of steam in the mass), `m`.
     m_l, m_v = level_volume(shape, level_start) * first.rho_l, (V - level_volume(shape, level_start)) * first.rho_v
     # Where there is no water or no steam, what leaves is what there is
     h_l = min(h, sat.h_l)
-    h_v = h_l + (max(h, sat.h_v) - h_l) * liquid_share((V - V_liquid) / level_area(shape, level)) # with less than 1 cm of steam left, water leaves with it
+    h_v = h_l + (max(h, sat.h_v) - h_l) * smoothly((V - V_liquid) / (1.0e-3 * V)) # with less than 0.1 % of steam left, water leaves with it
     rho_l = ifelse(h < sat.h_l, rho, sat.rho_l)
     traces = lumped_traces(:C, medium, C_start, m, m_b, k -> sum(semi_linear(port.m_flow, instream(outflow_traces(port, medium)[k]), outflow_traces(port, medium)[k]) for port in fluid_ports; init = Num(0)))
     eqs = [

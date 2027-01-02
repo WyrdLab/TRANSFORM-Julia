@@ -48,7 +48,8 @@ round. `port_upper` sets the pressure, `port_lower` the flow. The zones exchange
 
 - `area` in m² and `length` in m: of the tank. `share_start`: of the length, for the upper zone. `start_upper`, `start_lower`: a [`FixedStart`](@ref) for each.
 
-Variables: `share` of the upper zone, `T_upper`, `T_lower`. The run stops when one zone is gone.
+Variables: `share` of the upper zone, `T_upper`, `T_lower`. The run stops when one zone is gone. It also stops where much colder water enters a lower zone that is close to boiling: that shrinks the
+zone by more than comes in, and no flow fits.
 """
 @component function Thermocline(; name, medium, area, length, start_upper::FixedStart, start_lower::FixedStart, share_start = 0.5, p_gas = start_upper.p, g_n = 9.80665)
     @named port_upper = FluidPort(; medium)
@@ -83,6 +84,7 @@ Variables: `share` of the upper zone, `T_upper`, `T_lower`. The run stops when o
     dp = D(p_upper), D(p_upper) + g_n * port_upper.m_flow / area # the lower zone carries the mass of the upper one
     dV = (port_upper.m_flow - upper.rho_h * E_upper / rho_upper - V_upper * (upper.rho_p + upper.rho_h / rho_upper) * dp[1]) / rho_upper
     pushed = V_lower * (lower.rho_p + lower.rho_h / rho_lower) * dp[2] - rho_lower * dV
+    left_over = 1 - ifelse(pushed > 0, lower.rho_h / rho_lower * (instream(port_lower.h_outflow) - h_lower), 0)
     traces = [
         lumped_traces(:C_upper, medium, start_upper.C, rho_upper * V_upper, port_upper.m_flow, k -> semi_linear(port_upper.m_flow, instream(outflow_traces(port_upper, medium)[k]), outflow_traces(port_upper, medium)[k])),
         lumped_traces(:C_lower, medium, start_lower.C, rho_lower * V_lower, port_lower.m_flow, k -> semi_linear(port_lower.m_flow, instream(outflow_traces(port_lower, medium)[k]), outflow_traces(port_lower, medium)[k])),
@@ -98,8 +100,9 @@ Variables: `share` of the upper zone, `T_upper`, `T_lower`. The run stops when o
         D(share) ~ dV / V * holds(share, 1)
         D(h_upper) ~ (E_upper / V_upper + dp[1]) / rho_upper
         D(h_lower) ~ (E_lower / V_lower + dp[2]) / rho_lower
-        # The lower zone gives way: m_b = pushed + rho_h / rho E_b, solved for the flow, which E_b contains
-        port_lower.m_flow ~ pushed / (1 - ifelse(pushed > 0, lower.rho_h / rho_lower * (instream(port_lower.h_outflow) - h_lower), 0))
+        # The lower zone gives way: m_b = pushed + rho_h / rho E_b, solved for the flow, which E_b contains. Cold water may make a zone close to boiling shrink by more than
+        # comes in: then no flow fits, and the run stops
+        port_lower.m_flow ~ pushed / max(left_over, 0)
         port_upper.p ~ p_upper
         port_upper.h_outflow ~ h_upper
         port_lower.h_outflow ~ h_lower

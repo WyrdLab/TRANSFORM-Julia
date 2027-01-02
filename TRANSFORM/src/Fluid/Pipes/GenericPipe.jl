@@ -123,9 +123,9 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
 
     # Heat transfer
     from_a(i) = sum(at(geometry.dlength, k) for k in 1:i) - at(geometry.dlength, i) / 2
-    # From one end to the other between Reynolds numbers of -100 and 100. With a jump the heat flow jumps too, and where it drives the flow back a pipe at rest never got on
+    # From one end to the other between Reynolds numbers of -1 and 1, where the inlet no longer matters. With a jump the heat flow jumps too, and where it drives the flow back a pipe at rest never got on
     function from_inlet(i)
-        share = clamp(0.5 + at(geometry.diameter, i) * (m_flow[i] + m_flow[i + 1]) / 2 / at(geometry.area, i) / mu[i] / 200, 0, 1)
+        share = clamp(0.5 + at(geometry.diameter, i) * (m_flow[i] + m_flow[i + 1]) / 2 / at(geometry.area, i) / mu[i] / 2, 0, 1)
         return from_a(i) + (1 - share^2 * (3 - 2share)) * (from_a(n) + at(geometry.dlength, n) / 2 - 2from_a(i))
     end
     function fluid_at_wall(i) # for the closures of heat and mass transfer
@@ -153,10 +153,11 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
             push!(eqs, Re[i] ~ f.Re)
             push!(eqs, alpha[i] ~ heat_transfer_coefficient(heat, heat_transfer, (; f..., Re = Re[i])))
             UA = alpha[i] * at(geometry.perimeter, i) * at(geometry.dlength, i)
+            unit = (UA + 1.0e-3) * T[i] # 1 mW/K, for a coefficient of 0
             # The same equation twice. Over T, ModelingToolkit can solve it for neither side and leaves it to the solver. From the first form it leaves the sum of the heat
             # flows at the port, and for thousands of pipes the rounding error of that is above the tolerance of the start: a core found its steady state in 0 of 7 trials with the
             # first and in 225 of 225 with the second. Where the temperature is given, the second leaves one equation more, and ModelingToolkit 11.50 then fails at some starts
-            push!(eqs, wall_found ? (heat_port.T[i] - T[i]) / T[i] ~ Q_flow[i] / (UA * T[i]) : Q_flow[i] ~ UA * (heat_port.T[i] - T[i]))
+            push!(eqs, wall_found ? UA * (heat_port.T[i] - T[i]) / unit ~ Q_flow[i] / unit : Q_flow[i] ~ UA * (heat_port.T[i] - T[i]))
             push!(eqs, heat_port.Q_flow[i] ~ n_parallel * Q_flow[i])
         end
     end

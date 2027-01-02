@@ -137,7 +137,7 @@ To be recorded when a license is free:
 | `ClosureRelations.HeatTransfer.Models.Lumped.PartialIdeal` | replaced by a `HeatConductance` at the `heat_port` of the volume, its `UA` a number or from `convection` |
 | `ClosureRelations.HeatTransfer.Models.Lumped.PartialSinglePhase` | replaced by a `HeatConductance` at the `heat_port` of the volume, its `UA` a number or from `convection` |
 | `ClosureRelations.HeatTransfer.Models.Lumped.PartialTwoPhase` | replaced by a `HeatConductance` at the `heat_port` of the volume, its `UA` a number or from `convection` |
-| `ClosureRelations.HeatTransfer.Models.Lumped.PhaseInterface.Alphas` | ported as `SurfaceExchange(; heat)` |
+| `ClosureRelations.HeatTransfer.Models.Lumped.PhaseInterface.Alphas` | ported as `SurfaceExchange(; heat, at_boiling_point = false)` |
 | `ClosureRelations.HeatTransfer.Models.Lumped.PhaseInterface.PartialPhaseInterface` | left out: a law is a value with a method, see ADR 3 |
 | `ClosureRelations.InternalTraceGeneration.Models.DistributedVolume_Trace_1D.GenericTraceGeneration` | ported as `GenericPipe(; trace_gen)` |
 | `ClosureRelations.InternalTraceGeneration.Models.DistributedVolume_Trace_1D.PartialInternalTraceGeneration` | left out: `trace_gen` takes any function |
@@ -172,7 +172,7 @@ To be recorded when a license is free:
 | `ClosureRelations.MassTransfer.Models.Lumped.PartialSinglePhase` | left out: a law is a value with a method, see ADR 3 |
 | `ClosureRelations.MassTransfer.Models.Lumped.PartialTwoPhase` | left out: a law is a value with a method, see ADR 3 |
 | `ClosureRelations.MassTransfer.Models.Lumped.PhaseInterface.Interface_GasKineticTheory` | ported as `KineticExchange` |
-| `ClosureRelations.MassTransfer.Models.Lumped.PhaseInterface.Interface_MassTransportCoefficient` | ported as `SurfaceExchange(; condensation)` |
+| `ClosureRelations.MassTransfer.Models.Lumped.PhaseInterface.Interface_MassTransportCoefficient` | ported as `SurfaceExchange(; condensation, at_boiling_point = false)` |
 | `ClosureRelations.MassTransfer.Models.Lumped.PhaseInterface.PartialPhaseInterface` | left out: a law is a value with a method, see ADR 3 |
 | `ClosureRelations.PressureLoss.Functions.Bends.K_miterBend` | ported as `miter_bend_loss` |
 | `ClosureRelations.PressureLoss.Functions.Bends.K_smoothBend` | ported as `Bend` |
@@ -539,8 +539,8 @@ To be recorded when a license is free:
 | `Valves.BaseClasses.ValveCharacteristics.one` | replaced by any function, here `x -> 1` |
 | `Valves.BaseClasses.ValveCharacteristics.quadratic` | ported as `quadratic_opening` |
 | `Volumes.BoilerDrum` | ported as `TwoRegionVessel` with a `Riser`; its wall is a `HeatCapacitor` at the port `wall` |
-| `Volumes.Condenser` | ported as `EquilibriumVessel`, joined to a bundle of tubes as in the guide. Water in the tubes has a mass here. If the steam flows back, steam leaves, as with TRANSFORM's option for that; its default is the mixture |
-| `Volumes.Condenser2` | ported as `EquilibriumVessel`, joined to a bundle of tubes as in the guide. Water in the tubes has a mass here. If the steam flows back, steam leaves, as with TRANSFORM's option for that; its default is the mixture |
+| `Volumes.Condenser` | ported as `EquilibriumVessel`, joined to a bundle of tubes as in the guide. Water in the tubes has a mass here. If the flow at the steam inlet turns around, steam leaves; in TRANSFORM the mixture does |
+| `Volumes.Condenser2` | ported as `EquilibriumVessel`, joined to a bundle of tubes as in the guide. Water in the tubes has a mass here. If the flow at the steam inlet turns around, steam leaves; in TRANSFORM the mixture does |
 | `Volumes.Condenserold` | ported as `EquilibriumVessel`, joined to a bundle of tubes as in the guide. With a hotwell the shape is a `TankShape`, whose `areas` include it, and levels count from its bottom |
 | `Volumes.Condenseroldnew` | ported as `EquilibriumVessel`, joined to a bundle of tubes as in the guide. With a hotwell the shape is a `TankShape`, whose `areas` include it, and levels count from its bottom |
 | `Volumes.Deaerator` | ported as `EquilibriumVessel`; its wall is a `HeatConductance` of `alpha * area` and a `HeatCapacitor` at the `heat_port`, its feed `InLiquid(head = false)` |
