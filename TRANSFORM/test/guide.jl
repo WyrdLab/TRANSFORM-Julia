@@ -75,3 +75,8 @@ for p in (pipe2, pipe3)
     local s, r = simulate(m, 200.0)
     @test 305 < final(r, getproperty(s, nameof(p)).T[1]) < 350
 end
+# The condenser gives its heat to the river, and the pressure is where the two are in balance
+@test SciMLBase.successful_retcode(sol_v)
+@test final(sol_v, sys_v.shell.level) ≈ 0.4 atol = 0.01 # as much is taken out as comes in
+warmer = temperature(water, 1.0e5, final(sol_v, sys_v.tubes.port_b.h_outflow)) - 290
+@test warmer ≈ 5 * (2.4e6 - TRANSFORM.saturation_state(water, final(sol_v, sys_v.shell.p)).h_l) / (300 * 4184) rtol = 0.01

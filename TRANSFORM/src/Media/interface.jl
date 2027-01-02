@@ -113,3 +113,15 @@ function fluid_state(m::AbstractMedium, p, h)
     return NamedTuple{fieldnames(FluidState)}(Tuple(s[i] for i in 1:length(fieldnames(FluidState))))
 end
 @register_symbolic enthalpy(m::AbstractMedium, p, T)
+
+# The same for the boiling line: an array of thirteen elements
+@noinline saturation_state_array(m::AbstractMedium, p) = SVector(Tuple(saturation_state(m, p)))
+@register_array_symbolic saturation_state_array(m::AbstractMedium, p) begin
+    size = (length(SATURATION),)
+    eltype = Float64
+end
+function saturation_state(m::AbstractMedium, p)
+    s = saturation_state_array(m, p)
+    return NamedTuple{SATURATION}(Tuple(s[i] for i in 1:length(SATURATION)))
+end
+@register_symbolic saturation_pressure(m::AbstractMedium, T)

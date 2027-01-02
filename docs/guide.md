@@ -302,6 +302,68 @@ Where three or more ports meet, ModelingToolkit smooths the mixing below 1e-4 kg
 
 It has the ports `tee.port_1` to `tee.port_3`, which all set the pressure. `heights` tells how high each is, and `heat_port = true` adds a port for heat.
 
+## Tanks, drums and condensers
+
+A `Tank` holds one liquid with gas above it. Its shape gives the level, and each port has a height:
+
+```julia
+@named reservoir = Tank(;
+    medium = water, shape = UprightCylinder(diameter = 2, height = 4), level_start = 1.5, start = FixedStart(p = 1.0e5, T = 300.0),
+    ports = (feed = 3.5, outlet = 0.0),
+)
+# connect to reservoir.port_feed and reservoir.port_outlet
+```
+
+The shapes are `UprightCylinder`, `LyingCylinder`, `TankShape` (a table of areas) and `Drum` (pieces with round ends). `V_inside` is the room that tubes take. With `n_gas = 1` the gas is closed in and is pressed together. An `openings = (outlet = 0.1,)` lets a port run dry; without it the run stops when liquid would leave above the level.
+
+With steam above its own water there are two choices:
+
+| | `EquilibriumVessel` | `TwoRegionVessel` |
+|:--|:--|:--|
+| water and steam | at one temperature | each with its own |
+| for | condensers, deaerators, feedwater heaters | pressurizers, boiler drums |
+| TRANSFORM | `Condenser`, `Deaerator`, `Pressurizer_Simple` | `Pressurizer`, `BoilerDrum` |
+
+Their ports have a place, and the place says what leaves and where that goes which enters:
+
+```julia
+@named pressurizer = TwoRegionVessel(;
+    medium = water, shape = Drum(diameter = 2, height = 1), level_start = 1.5, p_start = 155.0e5,
+    ports = (surge = InLiquid(), spray = Spray(), relief = InSteam()), heat_ports = true,
+)
+# heaters at pressurizer.heat_liquid
+```
+
+A wall is a part of its own. For a `TwoRegionVessel` give `wall = (liquid = 200, steam = 200)`, the heat transfer coefficients inside, and join a `HeatCapacitor` to its port `wall`. For a heat loss join a `HeatConductance` to that.
+
+A condenser is an `EquilibriumVessel` with a bundle of tubes at its `heat_port`:
+
+```julia
+n_tubes, d_i, d_o = 1800, 0.016, 0.020
+@named shell = EquilibriumVessel(;
+    medium = water, shape = LyingCylinder(diameter = 3, length = 5, V_inside = n_tubes * π / 4 * d_o^2 * 5), level_start = 0.4, p_start = 1.2e4, heat_port = true,
+)
+@named outside = HeatConductance(UA = 3000 * n_tubes * π * d_o * 5)
+@named tubes = PipeWithWall(;
+    medium = water, geometry = StraightPipe(diameter = d_i, length = 5), thickness = (d_o - d_i) / 2, material = SS316(), n_parallel = n_tubes,
+    start = FixedStart(p = 2.0e5, T = 290.0), start_wall = FixedStart(T = 300.0), pressure_at_b = false,
+)
+@named exhaust = MassFlowSource(medium = water, m_flow = 5, h = 2.4e6)
+@named condensate = MassFlowSource(medium = water, m_flow = -5, h = 2.0e5)
+@named river = MassFlowSource(medium = water, m_flow = 300, T = 290)
+@named river_back = PressureBoundary(medium = water, p = 1.0e5, T = 300)
+eqs = [
+    connect(exhaust.port, shell.port_feed), connect(shell.port_drain, condensate.port), connect(shell.heat_port, outside.port_a), connect(outside.port_b, tubes.heat_port),
+    connect(river.port, tubes.port_a), connect(tubes.port_b, river_back.port),
+]
+@named plant = System(eqs, t, [], []; systems = [shell, outside, tubes, exhaust, condensate, river, river_back])
+sys_v = mtkcompile(plant)
+sol_v = solve(ODEProblem(sys_v, [], (0.0, 600.0)), FBDF(); reltol = 1.0e-6, abstol = 1.0e-6)
+sol_v[sys_v.shell.p][end]   # 7.8 kPa
+```
+
+An `IdealCondenser` keeps its pressure and tells the heat that takes. A `Thermocline` is a full tank with hot liquid above cold. `MixingVolume(; separator = 0.95, ...)` takes water out of wet steam.
+
 ## Valves
 
 One component, `Valve`, with the law of the flow as an option:

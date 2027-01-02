@@ -1,20 +1,21 @@
 export MixingVolume
 
 """
-    MixingVolume(; name, medium, V, start, n = 2, heights = 0, losses = nothing, heat_port = false, g_n = 9.80665)
+    MixingVolume(; name, medium, V, start, n = 2, heights = 0, losses = nothing, separator = nothing, heat_port = false, g_n = 9.80665)
 
 A well-mixed volume of `V` m³ with the ports `port_1` to `port_n`, which all set the pressure: join them to something that sets
 the flow. A port that is not connected is closed. TRANSFORM: `Fluid.Volumes.MixingVolume`, `SimpleVolume` and `TeeJunctionVolume`.
 
 - `heights`: how far each port is above the middle, in m. A port below it has a higher pressure.
 - `losses`: [`TeeLosses`](@ref), for the pressure losses between three ports.
+- `separator`: the share of the liquid in what flows in, such as `0.95`, that is taken out at once and leaves at one more port, `port_liquid`. That port sets the flow: join it to something that sets
+  the pressure. TRANSFORM: `Separator`, `Separator_2phaseOnly` and `MoistureSeparator`, which takes the quality of the volume instead of that of the inflow.
 - `heat_port`: whether there is a `heat_port` at the temperature of the fluid.
 - `start`: a [`FixedStart`](@ref) or a [`SteadyStart`](@ref).
 """
-@component function MixingVolume(; name, medium, V, start, n = 2, heights = 0, losses = nothing, heat_port = false, g_n = 9.80665)
+@component function MixingVolume(; name, medium, V, start, n = 2, heights = 0, losses = nothing, separator = nothing, heat_port = false, g_n = 9.80665)
     one(x) = x isa AbstractVector ? only(x) : x # a start for a single volume may be a vector, as in a pipe
     ports = [FluidPort(; name = Symbol(:port_, i), medium) for i in 1:n]
-    sizes = trace_sizes(medium)
     pars = @parameters begin
         V = V, [description = "Volume in m³"]
         heights[1:n] = filled(heights, n), [description = "Height of each port above the middle in m"]
@@ -38,12 +39,29 @@ the flow. A port that is not connected is closed. TRANSFORM: `Fluid.Volumes.Mixi
     end
     fluid = fluid_state(medium, p, h)
     systems = copy(ports)
+    liquid_eqs = Equation[]
+    drained = (0, 0) # mass and energy that the separator takes out
+    if separator !== nothing
+        efficiency = only(@parameters efficiency = separator [description = "Share of the liquid that is taken out"])
+        push!(pars, efficiency)
+        @named port_liquid = FluidPort(; medium)
+        push!(systems, port_liquid)
+        sat = saturation_state(medium, min(p, highest_boiling_pressure(medium)))
+        wet(h) = ifelse(p < sat.p_critical, 1, 0) * (1 - clamp((h - sat.h_l) / (sat.h_v - sat.h_l), 0, 1)) # above there is no liquid to take out
+        liquid_eqs = [
+            port_liquid.m_flow ~ -efficiency * sum(semi_linear(port.m_flow, wet(instream(port.h_outflow)), 0) for port in ports)
+            port_liquid.h_outflow ~ min(h, sat.h_l)
+        ]
+        drained = (port_liquid.m_flow, port_liquid.m_flow * (port_liquid.h_outflow - h))
+    end
+    all_ports = copy(systems)
     eqs = [
         rho ~ fluid.rho
         T ~ fluid.T
-        m_b ~ sum(port.m_flow for port in ports)
+        liquid_eqs
+        m_b ~ sum(port.m_flow for port in ports) + drained[1]
         # What flows out takes the enthalpy of the volume with it
-        E_b ~ sum(semi_linear(port.m_flow, instream(port.h_outflow) - h, 0) + port.m_flow * g_n * heights[i] for (i, port) in enumerate(ports)) + Q_flow
+        E_b ~ sum(semi_linear(port.m_flow, instream(port.h_outflow) - h, 0) + port.m_flow * g_n * heights[i] for (i, port) in enumerate(ports)) + drained[2] + Q_flow
         mass_and_energy(fluid, p, h, rho, V, m_b, E_b)
     ]
     for (i, port) in enumerate(ports)
@@ -58,20 +76,7 @@ the flow. A port that is not connected is closed. TRANSFORM: `Fluid.Volumes.Mixi
     end
     # In units of 10 g/s and 10 kW, see ADR 5
     conditions = starting(start, [p => p_start, h => h_start], [100 * m_b, E_b / 1.0e4])
-    if !isempty(sizes)
-        nC = length(sizes)
-        given = [given; @parameters C_start[1:nC] = filled(start.C, 1, nC)[1, :] [description = "Start concentrations per kg of fluid"]]
-        traces = @variables begin
-            (C(t))[1:nC], [description = "Concentration of each trace substance, per kg of fluid"]
-            (C_scaled(t))[1:nC], [description = "The same over its usual size"]
-        end
-        vars = [vars; traces]
-        for k in 1:nC
-            C_b = sum(semi_linear(port.m_flow, instream(outflow_traces(port, medium)[k]), C[k]) for port in ports)
-            append!(eqs, trace_balance(C_scaled[k], sizes[k], rho * V, C[k], m_b, C_b))
-            append!(eqs, [outflow_traces(port, medium)[k] ~ C[k] for port in ports])
-        end
-        conditions = with_traces(conditions, [C_scaled => [C_start[k] / sizes[k] for k in 1:nC]])
-    end
-    return System(eqs, t, vars, [pars; given]; name, systems, conditions...)
+    traces = lumped_traces(:C, medium, start.C, rho * V, m_b, k -> sum(semi_linear(port.m_flow, instream(outflow_traces(port, medium)[k]), outflow_traces(port, medium)[k]) for port in all_ports))
+    append!(eqs, [C_out ~ C for port in all_ports for (C_out, C) in zip(outflow_traces(port, medium), collect(traces.C))])
+    return System([eqs; traces.eqs], t, [vars; traces.vars], [pars; given; traces.pars]; name, systems, with_traces(conditions, traces.values)...)
 end
