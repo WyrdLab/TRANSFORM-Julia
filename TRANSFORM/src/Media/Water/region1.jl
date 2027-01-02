@@ -6,8 +6,6 @@ const R_WATER = 461.526 # J/(kg K)
 
 # The number without its derivatives: which formula holds at a state must not depend on what is differentiated. (At equal
 # values ForwardDiff compares the derivatives too.)
-plain(x) = float(x)
-plain(x::ForwardDiff.Dual) = plain(ForwardDiff.value(x))
 
 const REGION1_GIBBS = (
     (0.14632971213167, 0, -2),

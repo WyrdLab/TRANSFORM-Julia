@@ -47,7 +47,7 @@ end
 @testset "a sudden change and a spacer grid, as in Dymola" begin
     # SuddenChange_Turbulent: 0.6 kg/s either way, water of constant density
     medium = LinearLiquid(rho_ref = 995.586, kappa_T = 1.0e-15)
-    fitting = Fitting(; name = :change, medium, loss = sudden_change(diameter_a = 0.02, diameter_b = 0.02 / sqrt(0.4)))
+    fitting = Fitting(; name = :change, medium, loss = SuddenChange(diameter_a = 0.02, diameter_b = 0.02 / sqrt(0.4)))
     sys, sol = simulate(in_a_row([fitting], medium, 0.6 * cos(π * t), 300.0, 1.0e5, 300.0), 1.0)
     for (time, expected) in ((0.0, 659.472168), (0.1, 596.498169), (0.3, 227.842041), (1.0, -624.420898))
         @test sol(time; idxs = sys.change.dp) ≈ expected rtol = 1.0e-4
@@ -126,7 +126,7 @@ end
 end
 
 @testset "fittings without loss" begin
-    for loss in (Cone(diameter_a = 0.05, diameter_b = 0.05, half_angle = 0.2), sudden_change(diameter_a = 0.05, diameter_b = 0.05), Bend(diameter = 0.05, angle = 0.0))
+    for loss in (Cone(diameter_a = 0.05, diameter_b = 0.05, half_angle = 0.2), SuddenChange(diameter_a = 0.05, diameter_b = 0.05), Bend(diameter = 0.05, angle = 0.0))
         fitting = Fitting(; name = :none, medium = water, loss)
         sys, sol = simulate(in_a_row([fitting], water, cos(t), 300.0, 2.0e5, 300.0), 5.0)
         @test all(abs.(sol[sys.none.dp]) .< 1)

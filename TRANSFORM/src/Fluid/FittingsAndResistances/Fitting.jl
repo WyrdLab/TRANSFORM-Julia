@@ -6,12 +6,12 @@ export Fitting, FluidInertia
 A bend, a change of diameter, an orifice or another short part with a pressure loss. Without volume and without heat loss. It sets the flow at both
 ends: join them to something that sets the pressure. TRANSFORM: the models in `Fluid.FittingsAndResistances`.
 
-- `loss`: a [`FixedLoss`](@ref), [`Bend`](@ref), [`Cone`](@ref) or [`SpacerGrid`](@ref), with its numbers at `fitting.loss`. The velocities are not part of the pressure: where
+- `loss`: a [`FixedLoss`](@ref), [`Bend`](@ref), [`Cone`](@ref), [`SuddenChange`](@ref), [`SpacerGrid`](@ref) or [`PipeLoss`](@ref), with its numbers at `fitting.loss`. The velocities are not part of the pressure: where
   the diameter changes, `port_a.p - port_b.p` is the loss only, as everywhere in TRANSFORM.
 - `dheight`: how much higher `port_b` is than `port_a` in m. The fluid on the way is that which would enter at `port_a`, also when the flow turns back. TRANSFORM: `ElevationChange`.
 - `dp_small`: below this loss in Pa less flows, see `signed_root`.
 
-A coefficient K below 1e-6, as of a cone that does not change the diameter, counts as 1e-6.
+Below a Reynolds number of 10 the coefficients stay as they are at 10, except in a `PipeLoss`. A coefficient K below 1e-6, as of a cone that does not change the diameter, counts as 1e-6.
 """
 @component function Fitting(; name, medium, loss, dheight = 0, dp_small = 1.0, g_n = 9.80665)
     option = loss
@@ -25,14 +25,9 @@ A coefficient K below 1e-6, as of a cone that does not change the diameter, coun
     end
     a = fluid_state(medium, port_a.p, instream(port_a.h_outflow))
     b = fluid_state(medium, port_b.p, instream(port_b.h_outflow))
-    section = loss_section(option, loss)
-    # At least 10: a coefficient that grows without limit towards no flow would undo the rounding at 0
-    reynolds(mu) = max(10.0, abs(m_flow) * section.diameter / (section.area * mu))
-    K, K_back = loss_coefficients(option, loss, reynolds(a.mu), reynolds(b.mu))
-    small(K) = max(K, 1.0e-6) # a fitting without loss would divide by 0
     eqs = [
         dp ~ port_a.p - port_b.p - a.rho * g_n * dheight
-        m_flow ~ section.area * signed_root(dp, 2 * a.rho / small(K), 2 * b.rho / small(K_back), dp_small)
+        m_flow ~ fitting_m_flow(option, loss, dp, a, b, m_flow, dp_small)
         port_a.m_flow ~ m_flow
         passes_through(port_a, port_b, medium; dh_a = g_n * dheight, dh_b = -g_n * dheight)
     ]

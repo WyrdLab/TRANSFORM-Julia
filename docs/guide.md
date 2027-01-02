@@ -91,6 +91,7 @@ The price is that a number can be changed after compiling and an expression cann
 
 - `FixedStart(p = ..., T = ...)`: the run starts there.
 - `SteadyStart(p = ..., T = ...)`: the run starts where nothing changes. The values only say where to search, except the concentrations `C` of traces, which start at the given values.
+  Give `solve` the option `initializealg = newton_start()`: the usual search begins with rougher methods, and may stop with a `SingularException`.
 
 Each value is a number or a vector with one for each volume. Inside, this is the difference between `initial_conditions` (fixed) and `guesses`; a user can override either in the `ODEProblem`.
 
@@ -201,7 +202,37 @@ sol_d[sys_d.line.C[5, 1]][end]                # boron in the last volume: 2 g/kg
 )
 ```
 
-Your own needs a type for its numbers and a method for its formula:
+Any Nusselt number goes into `Nusselt`, as a function of the fluid `f` in a volume. There are ready ones for rods, tube banks, liquid metals, hot gas and others, all with names that begin with `nusselt_`:
+
+```julia
+@named pipe4 = GenericPipe(
+    medium = Sodium(), geometry = StraightPipe(diameter = 0.01, length = 1.0),
+    heat_transfer = Nusselt(f -> nusselt_kazimi_carelli(f.Re, f.Pr, 1.2)), start = FixedStart(p = 2.0e5, T = 700.0)
+)
+own = Nusselt(f -> laminar_turbulent(f.Re, 4.36, 0.025 * f.Re^0.8 * f.Pr^0.4))
+```
+
+Without a pipe, `convection` gives the coefficient of any of these options, and `free_convection` and `gas_layer` are for a fluid that only its weight moves:
+
+```julia
+@named air_gap = HeatConductance(UA = (T_a, T_b) -> 0.5 * gas_layer(IdealGas(M = 0.02897, cp = 1006.0, mu = 1.85e-5, lambda = 0.026), 1.0e5, T_a, T_b, 0.02; height = 1.0))
+```
+
+Friction is as open: any function of the Reynolds number and the relative roughness goes into `WallFriction`. Channels of another shape, with sizes that change along the way, and standard pipes are a `geometry`:
+
+```julia
+slot = CrossSection(:rectangle; width = 0.02, height = 0.005)   # also :annulus, :ellipse, :triangle, :trapezoid, :sector
+@named channel = GenericPipe(
+    medium = water, geometry = FlowChannel(slot; length = 2.0), friction = WallFriction(slot), # knows the laminar flow in a slot
+    heat_transfer = ConstantCoefficient(2000.0), start = FixedStart(p = 2.0e5, T = 300.0)
+)
+diffuser = FlowChannel(area = [0.001, 0.002, 0.003], perimeter = [0.11, 0.16, 0.2], length = 0.5)  # a value for each of n = 3 volumes
+smooth = WallFriction((Re, Delta) -> 0.184 / Re^0.2)
+wires = WallFriction(wire_wrap_friction(rod = 8.0e-3, wire = 1.0e-3, lead = 0.2))               # rods with a wire around them
+six_inch = standard_pipe("6", "40")
+```
+
+An option whose numbers are parameters of the model needs a type for its numbers and a method for its formula:
 
 ```julia
 Base.@kwdef struct PowerLaw <: AbstractHeatTransfer
@@ -293,12 +324,12 @@ One component, `Fitting`, with the pressure loss as an option:
 ```julia
 @named bend = Fitting(medium = water, loss = Bend(diameter = 0.05, angle = π / 2))          # radius 1.5 diameters
 @named nozzle = Fitting(medium = water, loss = Cone(diameter_a = 0.05, diameter_b = 0.03, half_angle = deg2rad(10)))
-@named step = Fitting(medium = water, loss = sudden_change(diameter_a = 0.03, diameter_b = 0.05))
+@named step = Fitting(medium = water, loss = SuddenChange(diameter_a = 0.03, diameter_b = 0.05))
 @named plate = Fitting(medium = water, loss = FixedLoss(orifice_loss(0.36); diameter = 0.05)) # holes of 36 % of the pipe
 @named inlet = Fitting(medium = water, loss = FixedLoss(0.5; K_back = 1.0, diameter = 0.05), dheight = 2.0) # from a vessel, 2 m up
 ```
 
-`FixedLoss` takes any coefficient K from a handbook. If you know the loss at one flow instead, a `Valve` with `LiquidFlow(flow_area(; m_flow, dp, rho))` has the same square law as TRANSFORM's `NominalLoss`; at small pressure losses each rounds it in its own way. Like a valve, a fitting sets the flow at both ends.
+`PipeLoss(diameter = 0.05, length = 3.0, K = 1.5)` is a whole pipe as one resistance, and `MixingVolume(; n = 3, losses = TeeLosses(diameter = 0.05), ...)` a tee whose losses depend on how the flow divides. `FixedLoss` takes any coefficient K from a handbook. If you know the loss at one flow instead, a `Valve` with `LiquidFlow(flow_area(; m_flow, dp, rho))` has the same square law as TRANSFORM's `NominalLoss`; at small pressure losses each rounds it in its own way. Like a valve, a fitting sets the flow at both ends.
 
 ## Sensors
 
@@ -420,9 +451,20 @@ The fluids are two `GenericPipe`s and may differ. To change the conductance afte
 
 `tube` takes what a `PipeWithWall` takes and describes one tube, `shell` takes what a `GenericPipe` takes. The `Shell` is the empty one: the tubes are taken off its area. `fouling` is the resistance of a layer around the tubes in m²·K/W, the unit of the tables in handbooks. The ports are `port_a_tube`, `port_b_tube`, `port_a_shell` and `port_b_shell`; from a to b the two fluids flow against each other, unless you set `counter_flow = false`. After compiling, `boiler.tube.pipe.geometry.diameter` and the like change the shell with them.
 
-- The correlations are for a flow along the tubes. Baffles make it cross them: give the coefficient yourself, `heat_transfer = ConstantCoefficient(...)`.
+- The correlations are for a flow along the tubes. Baffles make it cross them: give the shell one `BaffledShell(...)` with the sizes of the bundle, both as `friction` and as `heat_transfer`. It keeps these sizes: if you change the tubes of a compiled exchanger, build it again.
 - Each fluid is a row of mixed volumes, so too few of them transfer too little heat. Try `2n`.
 - The wall has two nodes across. With tubes of 20 mm and a wall of 3 mm the heat was 0.4 % above the solution by hand, and 0.03 % with `n_r = 8`.
+
+**Plates and printed circuits** are a `PlateHX`, two sets of channels with a flat wall between them. `plate_channels` and `printed_channels` give the sizes for the usual stacks:
+
+```julia
+sizes = plate_channels(height_1 = 0.004, height_2 = 0.006, width = 0.2, length = 0.5, thickness = 5.0e-4, n_1 = 20, n_2 = 20)
+@named plates = PlateHX(
+    side_1 = (; sizes.side_1..., medium = water, heat_transfer = TwoRegionNusselt(), start = FixedStart(p = 2.0e5, T = 350.0)),
+    side_2 = (; sizes.side_2..., medium = water, heat_transfer = TwoRegionNusselt(), start = FixedStart(p = 2.0e5, T = 300.0)),
+    wall = (; geometry = sizes.wall, material = SS316())
+)
+```
 
 **For a first estimate**, or an exchanger that answers at once, take the effectiveness of the arrangement. The same formulas size it:
 

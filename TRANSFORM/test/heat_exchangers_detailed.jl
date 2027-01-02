@@ -65,7 +65,7 @@ end
 @testset "wider tubes without compiling again, and a stream that turns around" begin
     sys = mtkcompile(exchange_detailed(steel_exchanger(; n_r = 8), media, (1.0, 370.0), (1.5 * max(-1, 1 - t / 20), 300.0)))
     wider = ODEProblem(sys, [sys.hx.tube.pipe.geometry.diameter => 0.025], (0.0, 500.0))
-    sol = solve(wider, FBDF(); reltol = 1.0e-7, abstol = 1.0e-7)
+    sol = solve(wider, FBDF(); initializealg = newton_start(), reltol = 1.0e-7, abstol = 1.0e-7)
     @test SciMLBase.successful_retcode(sol)
     @test final(sol, sys.hx.Q_flow_shell) ≈ by_hand(; diameter = 0.025, counter_flow = false) rtol = 1.0e-3
 end
@@ -76,7 +76,7 @@ end
     for start in (FixedStart(p = 2.0e5, T = [350.0, 330.0]), FixedStart(p = 2.0e5, h = enthalpy.(Ref(like_dymola), 2.0e5, [350.0, 330.0])), SteadyStart(p = 2.0e5, T = [350.0, 330.0]))
         hx = HeatExchanger(; name = :hx, n = 2, n_tubes = 4, fouling = 1.0e-4, tube = (; given..., start), shell)
         sys = mtkcompile(exchange_detailed(hx, media, (1.0, 370.0), (1.5, 300.0)))
-        first_of(problem) = (s = solve(problem, FBDF(); reltol = 1.0e-6, abstol = 1.0e-6); @test SciMLBase.successful_retcode(s); s)
+        first_of(problem) = (s = solve(problem, FBDF(); initializealg = newton_start(), reltol = 1.0e-6, abstol = 1.0e-6); @test SciMLBase.successful_retcode(s); s)
         sol = first_of(ODEProblem(sys, [], (0.0, 200.0)))
         start isa SteadyStart && (@test sol[sys.hx.Q_flow_tube][1] ≈ -sol[sys.hx.Q_flow_shell][1] rtol = 1.0e-4; continue)
         @test sol[sys.hx.tube.wall.T][1] ≈ [350.0 330.0; 350.0 330.0]
@@ -118,4 +118,12 @@ end
     @test h_1[end] > 1.0e6 # J/kg: water begins to boil at 0.763e6
     @test Q ≈ 0.3 * (h_1[end] - enthalpy(water, 1.0e6, 440.0)) rtol = 1.0e-4
     @test Q ≈ 5.0 * (enthalpy(water, 1.5e7, 570.0) - h_2[end]) rtol = 1.0e-3
+end
+
+@testset "no heat transfer in the shell, started steady" begin
+    side(alpha, geometry, T) = (; medium = like_dymola, geometry, heat_transfer = ConstantCoefficient(alpha), start = SteadyStart(; p = 2.0e5, T))
+    tube = (; side(3000.0, StraightPipe(diameter = 0.02, length = 3.0), 350.0)..., material = steel, thickness = 0.003)
+    hx = HeatExchanger(; name = :hx, n = 2, tube, shell = side(0.0, Shell(area = 0.002, hydraulic_diameter = 0.05, length = 3.0), 300.0))
+    sys, sol = simulate(exchange_detailed(hx, (like_dymola, like_dymola), (0.5, 350.0), (0.5, 300.0)), 10.0)
+    @test final(sol, sys.hx.tube.pipe.T[2]) ≈ 350 rtol = 1.0e-6
 end

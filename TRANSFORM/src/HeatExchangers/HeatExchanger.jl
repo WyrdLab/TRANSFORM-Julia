@@ -16,14 +16,14 @@ Two fluids with the wall of round tubes between them, each divided into `n` volu
 - `n`: mixed volumes transfer too little heat. Compare the result with that of `2n`.
 
 `Q_flow_tube` and `Q_flow_shell` are the heat flows into the fluids. The parts are `hx.tube.pipe`, `hx.tube.wall` and `hx.shell`, each with its variables and parameters. The shell loses no
-heat to the outside, and a flow across the tubes, as between baffles, is not known to the correlations here: give its coefficient as a [`ConstantCoefficient`](@ref).
+heat to the outside, and the usual correlations are for a flow along the tubes: with baffles give the shell a [`BaffledShell`](@ref) as `friction` and as `heat_transfer`.
 """
 @component function HeatExchanger(; name, tube, shell, n = 10, n_tubes = 1, n_r = 2, fouling = 0, counter_flow = true, n_parallel = 1)
     medium_tube, medium_shell, fouled = tube.medium, shell.medium, fouling != 0
     warm_wall = !haskey(tube, :start_wall)
     start = tube.start
     tube = PipeWithWall(; name = :tube, start_wall = start isa FixedStart ? FixedStart(T = 300.0) : SteadyStart(T = 300.0), tube..., n, n_r, n_parallel = n_tubes * n_parallel)
-    shell = GenericPipe(; name = :shell, heat_transfer = TwoRegionNusselt(), shell..., n, n_parallel)
+    shell = GenericPipe(; name = :shell, heat_transfer = TwoRegionNusselt(), wall_found = shell.start isa SteadyStart, shell..., n, n_parallel)
     @named port_a_tube = FluidPort(; medium = medium_tube)
     @named port_b_tube = FluidPort(; medium = medium_tube)
     @named port_a_shell = FluidPort(; medium = medium_shell)

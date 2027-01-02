@@ -6,25 +6,28 @@ using ModelingToolkit: t_nounits as t, D_nounits as D, ImperativeAffect, Symboli
 using ModelingToolkit.SciMLBase: set_proposed_dt!, NoInit
 using Symbolics: Symbolics, @register_symbolic
 using ..Math, ..Media, ..Utilities
-using ..Media: plain
+using ..Math: plain, solve_rising
 using ModelingToolkitStandardLibrary.Mechanical.Rotational: Flange
-using ..HeatAndMassTransfer: HeatPort, CylinderWall, nusselt_two_region, chen_boiling, konkov_dryout_quality,
+using ..HeatAndMassTransfer: HeatPort, CylinderWall, nusselt_two_region, groeneveld_critical_flux, chen_boiling, konkov_dryout_quality,
     groeneveld_delorme_film, shah_condensation, condensing_wall
 
 include("interfaces.jl")
 include("BoundaryConditions/boundary_conditions.jl")
 include("Geometry/pipes.jl")
+include("Geometry/sections.jl")
 include("Geometry/Shell.jl")
 include("Geometry/Rods.jl")
 include("PressureLoss/friction.jl")
 include("PressureLoss/models.jl")
 include("HeatTransfer/models.jl")
 include("HeatTransfer/boiling.jl")
+include("HeatTransfer/baffled_shell.jl")
 include("Volumes/balances.jl")
 include("Volumes/MixingVolume.jl")
 include("Valves/Valve.jl")
 include("FittingsAndResistances/losses.jl")
 include("FittingsAndResistances/Fitting.jl")
+include("FittingsAndResistances/tees.jl")
 include("Sensors/FluidSensor.jl")
 include("Machines/Pump.jl")
 include("Machines/Turbine.jl")

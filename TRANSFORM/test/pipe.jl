@@ -113,14 +113,14 @@ function TRANSFORM.Fluid.pipe_geometry(::TwoDiameters, n; name)
     return System(Equation[], t, [], [diameter, area, perimeter, dlength, dheight, roughness]; name)
 end
 @testset "two diameters, flow $m_flow" for m_flow in (1.0e-3, -1.0e-3)
-    # Laminar, with the mean of both diameters (15 mm) and areas (2 cm²): 32 mu L v / D²
+    # Laminar: 32 mu L v / D² of each metre
     thin = LinearLiquid(rho_ref = 1000.0)
     @named a = MassFlowSource(; medium = thin, m_flow, T = 293.15)
     @named b = MassFlowSource(; medium = thin, m_flow = -m_flow, T = 293.15)
     @named pipe = GenericPipe(; medium = thin, geometry = TwoDiameters(), n = 2, pressure_at_b = true, start = FixedStart(p = 1.0e5, T = 293.15))
     @named m = System([connect(a.port, pipe.port_a), connect(pipe.port_b, b.port)], t, [], []; systems = [a, b, pipe])
     sys, sol = simulate(m, 1.0)
-    @test final(sol, sys.pipe.p[1]) - final(sol, sys.pipe.p[2]) ≈ 32 * 1.0e-3 * 2.0 * (m_flow / 1000 / 2.0e-4) / 0.015^2 rtol = 1.0e-3
+    @test final(sol, sys.pipe.p[1]) - final(sol, sys.pipe.p[2]) ≈ 32 * 1.0e-3 * m_flow / 1000 * (1 / (1.0e-4 * 0.01^2) + 1 / (3.0e-4 * 0.02^2)) rtol = 1.0e-3
 end
 
 @testset "the fluid that enters comes from the right side" begin
@@ -197,11 +197,35 @@ end
     prob = ODEProblem(sys, [], (0.0, 1.0))
     wider = remake(prob; p = [sys.pipe.pipe.geometry.diameter => 0.08, sys.pipe.wall.thickness => 0.01])
     @test wider.ps[sys.pipe.wall.r_inner] ≈ 0.04
-    sol = solve(wider, FBDF(); reltol = 1.0e-8, abstol = 1.0e-8)
+    sol = solve(wider, FBDF(); initializealg = newton_start(), reltol = 1.0e-8, abstol = 1.0e-8)
     @test SciMLBase.successful_retcode(sol)
     @test final(sol, sys.pipe.wall.r_inner) ≈ 0.04
     # Steady: the heat through the wall is what the water takes up
     heat = sum(final(sol, sys.pipe.heat_port.Q_flow[i]) for i in 1:3)
     @test heat ≈ 0.5 * (final(sol, sys.pipe.port_b.h_outflow) - enthalpy(water, 2.0e5, 300.0)) rtol = 1.0e-4
     @test sol[sys.pipe.pipe.T[3]][1] ≈ final(sol, sys.pipe.pipe.T[3]) atol = 1.0e-4
+end
+
+@testset "the inlet of a slow flow" begin
+    oil = LinearLiquid(rho_ref = 1000.0, cp = 1000.0, mu = 0.01, lambda = 0.1) # Pr = 100
+    law = Nusselt(f -> nusselt_laminar_pipe(f.Re, f.Pr, f.x / f.diameter))
+    m_flow = 25 * 0.01 * π * 0.02 / 4 # Re = 25
+    @named m = PipeBetween(; medium = oil, m_flow, T_wall = 350.0, n = 10, heat_transfer = law, start = FixedStart(p = 2.0e5, T = 300.0), geometry = StraightPipe(diameter = 0.02, length = 1.0))
+    sys, sol = simulate(m, 1.0)
+    @test final(sol, sys.pipe.alpha[1]) ≈ nusselt_laminar_pipe(25, 100, 0.05 / 0.02) * 0.1 / 0.02 rtol = 1.0e-6
+end
+
+@testset "a pipe at rest and flow that turns" begin
+    # Heat transfer that depends on the distance from the inlet: with a jump at zero flow the pipe at rest never got on
+    liquid = LinearLiquid(rho_ref = 1000.0, cp = 4000.0, beta_T = 2.0e-4, kappa_T = 5.0e-10)
+    law = Nusselt(f -> nusselt_laminar_pipe(f.Re, f.Pr, f.x / f.diameter))
+    for m_flow in (0, 0.001 * (1 - 2t)^3)
+        @named pipe = GenericPipe(; medium = liquid, geometry = StraightPipe(diameter = 0.02, length = 1.0), n = 2, pressure_at_b = true, heat_transfer = law, start = FixedStart(p = 1.0e5, T = 293.15))
+        @named a = MassFlowSource(; medium = liquid, m_flow, T = 293.15)
+        @named b = PressureBoundary(; medium = liquid, p = 1.0e5, T = 293.15)
+        @named wall = FixedTemperature(; T = 283.15, n = 2)
+        sys, sol = simulate(System([connect(a.port, pipe.port_a), connect(pipe.port_b, b.port), connect(wall.port, pipe.heat_port)], t, [], []; systems = [a, b, pipe, wall], name = :m), 1.0)
+        @test length(sol.t) < 1000
+        m_flow === 0 && @test final(sol, sys.pipe.heat_port.Q_flow[1]) ≈ final(sol, sys.pipe.heat_port.Q_flow[2]) rtol = 1.0e-3 # both are as far from an end
+    end
 end

@@ -32,6 +32,7 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
     geometry = pipe_geometry(shape, n; name = :geometry)
     friction = closure_system(option; name = :friction)
     systems = [port_a, port_b, geometry, friction]
+    heat === nothing || push!(systems, @named heat_port = HeatPort(; n))
 
     p_start = filled(start.p, n)
     pars = @parameters begin
@@ -62,8 +63,8 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
 
     # The fluid that would come in at each end
     h_a, h_b = instream(port_a.h_outflow), instream(port_b.h_outflow)
-    inside(i) = (; p = p[i], rho = rho[i], mu = mu[i])
-    outside(port, h) = (; p = port.p, fluid_state(medium, port.p, h)...)
+    inside(i) = (; medium, p = p[i], rho = rho[i], mu = mu[i], T_wall = heat === nothing ? T[i] : heat_port.T[i])
+    outside(port, h, i) = (; medium, p = port.p, fluid_state(medium, port.p, h)..., inside(i).T_wall)
     fluid = [fluid_state(medium, p[i], h[i]) for i in 1:n]
 
     eqs = Equation[
@@ -83,49 +84,60 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
     function segment(i, left, right, parts)
         over(x) = sum(w * at(x, j) for (j, w) in parts)
         mean(x) = sum(at(x, j) for (j, w) in parts) / length(parts)
-        g = (; length = over(geometry.dlength), diameter = mean(geometry.diameter), area = mean(geometry.area), roughness = mean(geometry.roughness))
+        # The one diameter and area that lose as much as the parts in a row, both in laminar flow, with 1 / (D² A), and where the friction factor is the same in all, with 1 / (D A²).
+        # TRANSFORM takes the mean of each, and loses the narrow part: 21.5 in place of 40.9 Pa for 1 m of 40 mm and 1 m of 10 mm in laminar flow
+        resists(f) = sum(w * at(geometry.dlength, j) * f(at(geometry.diameter, j), at(geometry.area, j)) for (j, w) in parts) / over(geometry.dlength)
+        laminar, rough = resists((D, A) -> 1 / (D^2 * A)), resists((D, A) -> 1 / (D * A^2))
+        many(x) = x isa AbstractArray || Symbolics.symbolic_type(x) isa Symbolics.ArraySymbolic
+        same = length(parts) == 1 || !(many(geometry.area) || many(geometry.diameter))
+        diameter, area = same ? (mean(geometry.diameter), mean(geometry.area)) : (cbrt(rough / laminar^2), cbrt(laminar / rough^2))
+        g = (; length = over(geometry.dlength), diameter, area, roughness = mean(geometry.roughness), share = over(geometry.dlength) / sum(at(geometry.dlength, j) for j in 1:n))
         # Each part is as heavy as the fluid of the volume it lies in, whichever way the fluid flows. TRANSFORM takes the density
         # upstream, which makes the static head jump where the flow turns around.
         head = g_n * sum(w * at(geometry.dheight, j) * rho[j] for (j, w) in parts)
         push!(eqs, m_flow[i] ~ segment_m_flow(option, friction, left.p - right.p - head, left, right, g))
     end
-    pressure_at_a ? push!(eqs, port_a.p ~ p[1]) : segment(1, outside(port_a, h_a), inside(1), [(1, n == 1 && pressure_at_b ? 1 : 1 // 2)])
+    pressure_at_a ? push!(eqs, port_a.p ~ p[1]) : segment(1, outside(port_a, h_a, 1), inside(1), [(1, n == 1 && pressure_at_b ? 1 : 1 // 2)])
     for i in 2:n
         segment(i, inside(i - 1), inside(i), [(i - 1, part(i - 1)), (i, part(i))])
     end
-    pressure_at_b ? push!(eqs, port_b.p ~ p[n]) : segment(n + 1, inside(n), outside(port_b, h_b), [(n, n == 1 && pressure_at_a ? 1 : 1 // 2)])
+    pressure_at_b ? push!(eqs, port_b.p ~ p[n]) : segment(n + 1, inside(n), outside(port_b, h_b, n), [(n, n == 1 && pressure_at_a ? 1 : 1 // 2)])
 
     # Heat transfer
     if heat === nothing
         append!(eqs, [Q_flow[i] ~ 0 for i in 1:n])
     elseif heat isa IdealHeatTransfer
-        @named heat_port = HeatPort(; n)
-        push!(systems, heat_port)
         append!(eqs, [heat_port.T[i] ~ T[i] for i in 1:n])
         append!(eqs, [heat_port.Q_flow[i] ~ n_parallel * Q_flow[i] for i in 1:n])
     else
-        @named heat_port = HeatPort(; n)
         heat_transfer = closure_system(heat; name = :heat_transfer)
-        push!(systems, heat_port, heat_transfer)
+        push!(systems, heat_transfer)
         coefficients = @variables begin
             (Re(t))[1:n], [description = "Reynolds number"]
             (alpha(t))[1:n], [description = "Heat transfer coefficient in W/(m²·K)"]
         end
         append!(vars, coefficients)
+        from_a(i) = sum(at(geometry.dlength, k) for k in 1:i) - at(geometry.dlength, i) / 2
+        # From one end to the other between Reynolds numbers of -1 and 1, where the inlet no longer matters. With a jump the heat flow jumps too, and where it drives the flow back a pipe at rest never got on
+        function from_inlet(i)
+            share = clamp(0.5 + at(geometry.diameter, i) * (m_flow[i] + m_flow[i + 1]) / 2 / at(geometry.area, i) / mu[i] / 2, 0, 1)
+            return from_a(i) + (1 - share^2 * (3 - 2share)) * (from_a(n) + at(geometry.dlength, n) / 2 - 2from_a(i))
+        end
         for i in 1:n
             diameter, area = at(geometry.diameter, i), at(geometry.area, i)
             G = abs(m_flow[i] + m_flow[i + 1]) / 2 / area
             f = (;
-                medium, p = p[i], h = h[i], G, Re = Re[i], Pr = mu[i] * fluid[i].cp / fluid[i].lambda, fluid[i].lambda, diameter,
+                medium, m_flow = abs(m_flow[i] + m_flow[i + 1]) / 2, p = p[i], h = h[i], T = T[i], mu = mu[i], x = from_inlet(i), roughness = at(geometry.roughness, i), G, Re = Re[i], Pr = mu[i] * fluid[i].cp / fluid[i].lambda, fluid[i].lambda, diameter,
                 T_wall = heat_port.T[i], first = (p[1], h[1]), last = (p[n], h[n]),
             )
             push!(eqs, Re[i] ~ diameter * G / mu[i])
             push!(eqs, alpha[i] ~ heat_transfer_coefficient(heat, heat_transfer, f))
             UA = alpha[i] * at(geometry.perimeter, i) * at(geometry.dlength, i)
+            unit = (UA + 1.0e-3) * T[i] # 1 mW/K, for a coefficient of 0
             # The same equation twice. Over T, ModelingToolkit can solve it for neither side and leaves it to the solver. From the first form it leaves the sum of the heat
             # flows at the port, and for thousands of pipes the rounding error of that is above the tolerance of the start: a core found its steady state in 0 of 7 trials with the
             # first and in 225 of 225 with the second. Where the temperature is given, the second leaves one equation more, and ModelingToolkit 11.50 then fails at some starts
-            push!(eqs, wall_found ? (heat_port.T[i] - T[i]) / T[i] ~ Q_flow[i] / (UA * T[i]) : Q_flow[i] ~ UA * (heat_port.T[i] - T[i]))
+            push!(eqs, wall_found ? UA * (heat_port.T[i] - T[i]) / unit ~ Q_flow[i] / unit : Q_flow[i] ~ UA * (heat_port.T[i] - T[i]))
             push!(eqs, heat_port.Q_flow[i] ~ n_parallel * Q_flow[i])
         end
     end
@@ -165,7 +177,9 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
         end
     end
 
-    start_values = [p => [p_start[i] for i in 1:n], h => h_start]
+    # The search for a steady state begins with a little flow. With none nothing ties the temperatures between two fluids to those at the ends, and the first step went astray
+    fall = start isa SteadyStart ? 1.0e-5 : 0
+    start_values = [p => [p_start[i] * (1 - fall * i) for i in 1:n], h => h_start]
     # In units of 10 g/s and 10 kW, see ADR 5
     balances = [[100 * m_b[i] for i in 1:n]; [E_b[i] / 1.0e4 for i in 1:n]]
     conditions = starting(start, start_values, balances)

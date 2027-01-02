@@ -30,8 +30,8 @@ function Media.saturation_state(::ModelicaWater, p::PlainReal)
 end
 
 mixture(s, x) = (1 - x) * s.h_l + x * s.h_v
-coefficient(p, h, G, D, T_wall; medium = Water(), ends = ((p, h), (p, h)), q_dryout = 5.0e5, dx_dryout = 0.1) =
-    TRANSFORM.Fluid.boiling_tube_coefficient(medium, [p, h, G, D, T_wall, ends[1]..., ends[2]..., 4.36, q_dryout, dx_dryout])
+coefficient(p, h, G, D, T_wall; medium = Water(), ends = ((p, h), (p, h)), q_dryout = 5.0e5, dx_dryout = 0.1, critical_flux = Inf) =
+    TRANSFORM.Fluid.boiling_tube_coefficient(medium, [p, h, G, D, T_wall, ends[1]..., ends[2]..., 4.36, q_dryout, dx_dryout, critical_flux])
 
 @testset "correlations, as in Dymola" begin
     # Chen_Boiling: quality 0 to 0.95, and the same with the wall too cold to boil
@@ -275,4 +275,43 @@ end
     end
     @test at_start((; q_dryout = 5.0e6))[1] < 0.99 * at_start((;))[1]
     @test at_start((; dx_dryout = 0.3))[1] < 0.99 * at_start((;))[1]
+end
+
+@testset "critical heat flux" begin
+    # A tube with subcooled and with boiling water, whose wall gets more and more heat: it gets hot when the heat flux passes the value of the table
+    p, G, diameter = 7.0e6, 2000.0, 0.012
+    s = saturation_state(Water(), p)
+    for (x, factor) in ((-0.01, 1.0), (0.1, 1.0), (0.1, 0.6), (0.1, Inf))
+        h, T_fluid = mixture(s, x), fluid_state(Water(), p, mixture(s, x)).T
+        most = (isfinite(factor) ? factor : 1.0) * groeneveld_critical_flux(p, G, x)
+        # 1 m² of a thin wall and the fluid beside it
+        @variables T_wall(t) = T_fluid + 1
+        @named m = System([20.0 * D(T_wall) ~ most * (0.5 + t / 10) - TRANSFORM.Fluid.boiling_tube_coefficient(Water(), [p, h, G, diameter, T_wall, p, h, p, h, 4.36, 5.0e5, 0.1, factor]) * (T_wall - T_fluid)], t)
+        sys, sol = simulate(m, 10.0; tol = 1.0e-7)
+        hot = findfirst(>(s.T + 100), sol[sys.T_wall])
+        if isinf(factor)
+            @test hot === nothing
+        else
+            @test 0.5 + sol.t[hot] / 10 ≈ 1 atol = 0.05
+            @test sol[sys.T_wall][end] > s.T + 300
+        end
+        # Steam over the wall: less heat than before at any temperature above that of the change
+        @test coefficient(p, h, G, diameter, s.T + 200; critical_flux = factor) <= coefficient(p, h, G, diameter, s.T + 200)
+        @test coefficient(p, h, G, diameter, s.T + 1; critical_flux = factor) == coefficient(p, h, G, diameter, s.T + 1)
+    end
+    # CriticalHeatFlux_EachSurface: it boils on, far beyond the quality at which the film would dry out without the table
+    for (x, alpha) in ((0.7, 105274), (0.8, 107972))
+        @test coefficient(p, mixture(s, x), G, 0.008, s.T + 1.2; critical_flux = 1.0) ≈ alpha rtol = 0.01
+    end
+    # Twice the critical flux at half a kelvin above boiling: steam lies on the wall all the same
+    @test coefficient(p, mixture(s, 0.9), 4000.0, 0.008, s.T + 0.5; critical_flux = 1.0) ≈ groeneveld_delorme_film(Water(), s, p, 0.008, 4000.0, 0.9, s.T + 0.5) rtol = 1.0e-6
+    @test groeneveld_critical_flux(7.0e6, 2000, 0.1) ≈ 4.02e6 # as printed in the table
+    # No jump where the wall gets warmer than boiling, in a fast and cold flow
+    @test coefficient(p, mixture(s, -0.2), 8000.0, 0.008, s.T + 1.0e-6; critical_flux = 0.25) ≈ coefficient(p, mixture(s, -0.2), 8000.0, 0.008, s.T; critical_flux = 0.25) rtol = 1.0e-3
+    # Around the end of the water the coefficient changes without a jump, whether the wall boils or not
+    for above in (1.2, 30.0)
+        alphas = [coefficient(p, mixture(s, x), G, 0.008, s.T + above; critical_flux = 1.0) for x in 0.9:0.0005:1.05]
+        @test maximum(abs, diff(alphas)) < 0.1 * maximum(alphas)
+    end
+    @test_nowarn BoilingTube(critical_flux = 1)
 end

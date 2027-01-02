@@ -9,6 +9,7 @@ using ModelingToolkit: SciMLBase
 using ModelingToolkit.ModelingToolkitBase.DiffEqBase: BrownFullBasicInit, initialize_dae!
 using Base.ScopedValues: ScopedValue, with
 using ..Utilities
+using ..Math: solve_rising
 using ..Media: PlainReal, plain
 using ..Fluid: AbstractPumpHead, pump_head
 
@@ -291,19 +292,5 @@ valve_opening(part::Num) = valve_opening(part, identity)
 opening_slope(part::Real, characteristic) = ForwardDiff.derivative(x -> valve_opening(x, characteristic), part)
 @register_symbolic opening_slope(part, characteristic::Function)
 @register_derivative valve_opening(part, characteristic) 1 opening_slope(part, characteristic)
-
-# The x at which a rising function is 0. The last step is a Newton step, which carries the derivatives
-function solve_rising(f, low, high)
-    value(x) = plain(f(x))
-    for _ in 1:60
-        value(high) < 0 ? ((low, high) = (high, 2high)) : value(low) > 0 ? ((low, high) = (min(-1.0, 2low), low)) : break
-    end
-    for _ in 1:80
-        middle = (low + high) / 2
-        value(middle) < 0 ? (low = middle) : (high = middle)
-        high - low <= 1.0e-14 * abs(high) && break
-    end
-    return high - f(high) / ForwardDiff.derivative(x -> f(x), high)
-end
 
 end

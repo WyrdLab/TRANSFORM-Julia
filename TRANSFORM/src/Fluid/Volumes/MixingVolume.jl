@@ -1,16 +1,17 @@
 export MixingVolume
 
 """
-    MixingVolume(; name, medium, V, start, n = 2, heights = 0, heat_port = false, g_n = 9.80665)
+    MixingVolume(; name, medium, V, start, n = 2, heights = 0, losses = nothing, heat_port = false, g_n = 9.80665)
 
 A well-mixed volume of `V` m³ with the ports `port_1` to `port_n`, which all set the pressure: join them to something that sets
 the flow. A port that is not connected is closed. TRANSFORM: `Fluid.Volumes.MixingVolume`, `SimpleVolume` and `TeeJunctionVolume`.
 
 - `heights`: how far each port is above the middle, in m. A port below it has a higher pressure.
+- `losses`: [`TeeLosses`](@ref), for the pressure losses between three ports.
 - `heat_port`: whether there is a `heat_port` at the temperature of the fluid.
 - `start`: a [`FixedStart`](@ref) or a [`SteadyStart`](@ref).
 """
-@component function MixingVolume(; name, medium, V, start, n = 2, heights = 0, heat_port = false, g_n = 9.80665)
+@component function MixingVolume(; name, medium, V, start, n = 2, heights = 0, losses = nothing, heat_port = false, g_n = 9.80665)
     one(x) = x isa AbstractVector ? only(x) : x # a start for a single volume may be a vector, as in a pipe
     ports = [FluidPort(; name = Symbol(:port_, i), medium) for i in 1:n]
     sizes = trace_sizes(medium)
@@ -46,7 +47,7 @@ the flow. A port that is not connected is closed. TRANSFORM: `Fluid.Volumes.Mixi
         mass_and_energy(fluid, p, h, rho, V, m_b, E_b)
     ]
     for (i, port) in enumerate(ports)
-        push!(eqs, port.p ~ p - rho * g_n * heights[i], port.h_outflow ~ h)
+        push!(eqs, port.p ~ p - rho * g_n * heights[i] - (losses === nothing ? 0 : tee_loss(losses, i, (ports[k].m_flow for k in 1:3)..., rho)), port.h_outflow ~ h)
     end
     if heat_port
         @named heat_port = HeatPort(; n = 1)

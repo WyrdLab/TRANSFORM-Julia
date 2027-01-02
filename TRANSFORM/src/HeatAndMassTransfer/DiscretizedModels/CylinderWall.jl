@@ -63,7 +63,6 @@ walls together.
 
     start.T === nothing && throw(ArgumentError("a wall starts from its temperature T"))
     start_values = [T => filled(start.T, n_r, n_z)]
-    # In units of 10 W, see ADR 5
-    balances = [net_heat(i, k) / 10 for i in 1:n_r for k in 1:n_z]
+    balances = [in_balance(net_heat(i, k), solid_conductivity(material, T[i, k]) * face_r(i + 1) / dr) for i in 1:n_r for k in 1:n_z]
     return System(eqs, t, vars, q.parameters; name, systems = [inner, outer], starting(start, start_values, balances)...)
 end
