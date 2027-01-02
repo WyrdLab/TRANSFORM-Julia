@@ -154,12 +154,18 @@ end
     sizes = (; tube_diameter = 0.025, hole_diameter = 0.026, across = 0.032, along = 0.0277)
     # BaffledShell_Losses: other ends, tight holes with a narrow row, tubes in line; loss and coefficient at 5, 3 and 8 kg/s times s
     shells = (
-        BaffledShell(; sizes..., diameter = 0.31, baffle_diameter = 0.307, cut = 0.076, n_baffles = 4, spacing = 0.184, spacing_a = 1.25 * 0.184, spacing_b = 1.6 * 0.184, n_tubes = 66, n_window = 25, bundle_diameter = 0.285,
-            gap = 0.0125, n_gaps = 8, n_rows = 5, n_rows_end = 7.5, n_rows_window = 2.5, n_strips = 1, nozzle_a = 0.2, nozzle_b = 0.15),
-        BaffledShell(diameter = 0.2002, baffle_diameter = 0.2002, cut = 0.05, n_baffles = 9, spacing = 0.048, spacing_a = 0.067, tube_diameter = 0.012, hole_diameter = 0.01224, across = 0.018, along = 0.0115, n_tubes = 85, n_window = 22,
-            bundle_diameter = 0.177, gap = 0.0131, n_gaps = 9, n_rows = 7, n_rows_end = 9, n_rows_window = 2, nozzle_a = 0),
-        BaffledShell(diameter = 0.4, baffle_diameter = 0.396, cut = 0.1, n_baffles = 5, spacing = 0.2, spacing_a = 0.24, staggered = false, tube_diameter = 0.02, hole_diameter = 0.0205, across = 0.03, along = 0.028, n_tubes = 96, n_window = 36,
-            bundle_diameter = 0.36, gap = 0.025, n_gaps = 11, n_rows = 7, n_rows_end = 10, n_rows_window = 1, nozzle_a = 0.12),
+        BaffledShell(;
+            sizes..., diameter = 0.31, baffle_diameter = 0.307, cut = 0.076, n_baffles = 4, spacing = 0.184, spacing_a = 1.25 * 0.184, spacing_b = 1.6 * 0.184, n_tubes = 66, n_window = 25, bundle_diameter = 0.285,
+            gap = 0.0125, n_gaps = 8, n_rows = 5, n_rows_end = 7.5, n_rows_window = 2.5, n_strips = 1, nozzle_a = 0.2, nozzle_b = 0.15
+        ),
+        BaffledShell(
+            diameter = 0.2002, baffle_diameter = 0.2002, cut = 0.05, n_baffles = 9, spacing = 0.048, spacing_a = 0.067, tube_diameter = 0.012, hole_diameter = 0.01224, across = 0.018, along = 0.0115, n_tubes = 85, n_window = 22,
+            bundle_diameter = 0.177, gap = 0.0131, n_gaps = 9, n_rows = 7, n_rows_end = 9, n_rows_window = 2, nozzle_a = 0
+        ),
+        BaffledShell(
+            diameter = 0.4, baffle_diameter = 0.396, cut = 0.1, n_baffles = 5, spacing = 0.2, spacing_a = 0.24, staggered = false, tube_diameter = 0.02, hole_diameter = 0.0205, across = 0.03, along = 0.028, n_tubes = 96, n_window = 36,
+            bundle_diameter = 0.36, gap = 0.025, n_gaps = 11, n_rows = 7, n_rows_end = 10, n_rows_window = 1, nozzle_a = 0.12
+        ),
     )
     for (time, losses, alpha) in (
             (0.0, (-1347.99316, -14767.4033, -1315.75916), 4045.67725), (0.5, (-25.2456989, -268.65799, -20.7515049), 1009.18103),
@@ -173,11 +179,14 @@ end
         @test baffled_shell_nusselt(shells[1], 5 * abs(s) * half / (0.31 * 0.184 * mu), 2.4, 4.0) * 0.66 / half ≈ alpha rtol = (time == 0.9 ? 1.0e-5 : 1.0e-6)
     end
     # BaffledShell_Volumes: in an exchanger, with a flow of 16 kg/s that turns back. Loss and coefficient do not depend on the number of volumes
-    baffles = BaffledShell(; sizes..., diameter = 0.597, baffle_diameter = 0.59, cut = 0.1345, n_baffles = 8, spacing = 0.25, spacing_a = 0.315, n_tubes = 258, n_window = 82, bundle_diameter = 0.56, gap = 0.029,
-        n_gaps = 16, n_rows = 11, n_rows_end = 15.5, n_rows_window = 4.5, nozzle_a = 0.21, nozzle_b = 0.17)
+    baffles = BaffledShell(;
+        sizes..., diameter = 0.597, baffle_diameter = 0.59, cut = 0.1345, n_baffles = 8, spacing = 0.25, spacing_a = 0.315, n_tubes = 258, n_window = 82, bundle_diameter = 0.56, gap = 0.029,
+        n_gaps = 16, n_rows = 11, n_rows_end = 15.5, n_rows_window = 4.5, nozzle_a = 0.21, nozzle_b = 0.17
+    )
     medium = LinearLiquid(rho_ref = 995.586, cp = 4184.0, mu = 1.0e-3, lambda = 0.598, kappa_T = 1.0e-9)
     for n in (1, 4)
-        @named hx = HeatExchanger(; n, n_tubes = 258,
+        @named hx = HeatExchanger(;
+            n, n_tubes = 258,
             tube = (; medium, geometry = StraightPipe(diameter = 0.021, length = 2.38), material = SS316(), thickness = 0.002, heat_transfer = ConstantCoefficient(3000.0), start = FixedStart(p = 2.0e5, T = 300.0)),
             shell = (; medium, geometry = Shell(diameter = 0.597, length = 2.38), friction = baffles, heat_transfer = baffles, start = FixedStart(p = 2.0e5, T = 330.0)),
         )
