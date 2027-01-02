@@ -145,7 +145,7 @@ steel = SS304()                               # also Inconel690, HT9, Graphite, 
 Carbon dioxide, helium, nitrogen, hydrogen, R134a and a hundred more come from CoolProp. Install it with `] add CoolProp`; then `using CoolProp` switches on `CoolPropFluid("CarbonDioxide")`.
 
 - TRANSFORM gives most liquids one heat capacity. Here it depends on the temperature wherever the source says so: for Therminol 66 it rises by half from 20 to 250 °C.
-- The density of a solid is one number, so that a wall keeps its mass. `SS304_TRACE`, `SS316_TRACE` and the fuels take it at `T_density`, by default 298.15 K. In TRANSFORM it follows the temperature of the wall, or with `use_constantDensity = true` it is that in the middle of the range.
+- The density of a solid is one number, so that a wall keeps its mass. `SS304_TRACE`, `SS316_TRACE` and the fuels take it at `T_density`, by default 298.15 K. In TRANSFORM it follows the temperature of the wall, or with `use_constantDensity = true` it is that at one temperature, for most in the middle of the range.
 - No medium stops a run because a liquid freezes.
 - `DIFFUSION`, `SIEVERTS` and `HENRY` hold data for hydrogen and tritium in metals and salts: `DIFFUSION[:H2_SS316](900.0)` is in m²/s.
 
