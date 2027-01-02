@@ -2,7 +2,7 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 371 ported, 307 replaced, 132 left out, 477 not yet.
+1287 classes: 369 ported, 309 replaced, 132 left out, 477 not yet.
 
 Materials ported, by the name of their package in `Media`. Solids: all with the same name, except `UO2`, `ZrNb_E125` as `ZrNb`, `Helium` as `HeliumGap`, `Hastelloy_N_Haynes` as `HastelloyN`, `Copper.OFHC_RRR200` as `Copper`, `FiberGlassGeneric` as `FiberGlass`, `Graphite_0` to `Graphite_4` as `Graphite(fluence = ...)`, `Sodium` as `SodiumSolid`, `Lambda_fT_d_7763_cp_fT` as `GenericSolid`; those with constant values as `ConstantSolid`. Fluids: see `Liquid` and the liquids below it in `Liquids/Liquid.jl`, each with the TRANSFORM name in its description; carbon dioxide, helium, hydrogen, nitrogen and R134a as `CoolPropFluid`; `HeXe` as `HeliumXenon`; trace substances as `WithTraces`; water, also `LinearWaterHot` and `Water_ph`, as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
@@ -723,18 +723,18 @@ To be recorded when a license is free:
 | `DiscretizedModels.HMTransfer_1D` | ported as `Conduction` |
 | `DiscretizedModels.HMTransfer_2D` | ported as `Conduction` |
 | `DiscretizedModels.HMTransfer_3D` | ported as `Conduction` |
-| `DiscretizedModels.BaseClasses.ParabolicFluxLine` | replaced by the scheme of `Conduction`, exact for the same steady walls |
+| `DiscretizedModels.BaseClasses.ParabolicFluxLine` | replaced by the scheme of `Conduction`, exact for steady walls with heat flow in one direction |
 | `DiscretizedModels.BaseClasses.Dimensions_1.ArrheniusMassDiffusionCoefficient` | ported as the `diffusing` of `Conduction`: a number, an `Arrhenius` or any function of the temperature |
-| `DiscretizedModels.BaseClasses.Dimensions_1.BackwardDifferenceMass_1O` | replaced by the scheme of `Conduction`, exact for the steady walls for which `ParabolicFlux` is |
-| `DiscretizedModels.BaseClasses.Dimensions_1.BackwardDifference_1O` | replaced by the scheme of `Conduction`, exact for the steady walls for which `ParabolicFlux` is |
-| `DiscretizedModels.BaseClasses.Dimensions_1.ForwardDifferenceMass_1O` | replaced by the scheme of `Conduction`, exact for the steady walls for which `ParabolicFlux` is |
-| `DiscretizedModels.BaseClasses.Dimensions_1.ForwardDifference_1O` | replaced by the scheme of `Conduction`, exact for the steady walls for which `ParabolicFlux` is |
+| `DiscretizedModels.BaseClasses.Dimensions_1.BackwardDifferenceMass_1O` | replaced by the scheme of `Conduction`, exact for steady walls with heat flow in one direction |
+| `DiscretizedModels.BaseClasses.Dimensions_1.BackwardDifference_1O` | replaced by the scheme of `Conduction`, exact for steady walls with heat flow in one direction |
+| `DiscretizedModels.BaseClasses.Dimensions_1.ForwardDifferenceMass_1O` | replaced by the scheme of `Conduction`, exact for steady walls with heat flow in one direction |
+| `DiscretizedModels.BaseClasses.Dimensions_1.ForwardDifference_1O` | replaced by the scheme of `Conduction`, exact for steady walls with heat flow in one direction |
 | `DiscretizedModels.BaseClasses.Dimensions_1.GenericHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
 | `DiscretizedModels.BaseClasses.Dimensions_1.GenericMassDiffusionCoefficient` | ported as the `diffusing` of `Conduction`: a number, an `Arrhenius` or any function of the temperature |
 | `DiscretizedModels.BaseClasses.Dimensions_1.GenericMassGeneration` | ported as the `source` of `Conduction` |
 | `DiscretizedModels.BaseClasses.Dimensions_1.OhmicHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
-| `DiscretizedModels.BaseClasses.Dimensions_1.ParabolicFlux` | replaced by the scheme of `Conduction`, exact for the same steady walls |
-| `DiscretizedModels.BaseClasses.Dimensions_1.ParabolicFluxMass` | replaced by the scheme of `Conduction`, exact for the same steady walls |
+| `DiscretizedModels.BaseClasses.Dimensions_1.ParabolicFlux` | replaced by the scheme of `Conduction`, exact for steady walls with heat flow in one direction |
+| `DiscretizedModels.BaseClasses.Dimensions_1.ParabolicFluxMass` | replaced by the scheme of `Conduction`, exact for steady walls with heat flow in one direction |
 | `DiscretizedModels.BaseClasses.Dimensions_1.PartialDistributedFlow` | replaced by the body of `Conduction` |
 | `DiscretizedModels.BaseClasses.Dimensions_1.PartialDistributedMassFlow` | replaced by the body of `Conduction` |
 | `DiscretizedModels.BaseClasses.Dimensions_1.PartialDistributedVolume` | replaced by the body of `Conduction` |
@@ -745,13 +745,13 @@ To be recorded when a license is free:
 | `DiscretizedModels.BaseClasses.Dimensions_1.TotalHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
 | `DiscretizedModels.BaseClasses.Dimensions_1.VolumetricHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
 | `DiscretizedModels.BaseClasses.Dimensions_1.VolumetricMassGeneration` | ported as the `source` of `Conduction` |
-| `DiscretizedModels.BaseClasses.Dimensions_2.ForwardDifferenceMass_1O` | replaced by the scheme of `Conduction`, exact for the steady walls for which `ParabolicFlux` is |
-| `DiscretizedModels.BaseClasses.Dimensions_2.ForwardDifference_1O` | replaced by the scheme of `Conduction`, exact for the steady walls for which `ParabolicFlux` is |
+| `DiscretizedModels.BaseClasses.Dimensions_2.ForwardDifferenceMass_1O` | replaced by the scheme of `Conduction`, exact for steady walls with heat flow in one direction |
+| `DiscretizedModels.BaseClasses.Dimensions_2.ForwardDifference_1O` | replaced by the scheme of `Conduction`, exact for steady walls with heat flow in one direction |
 | `DiscretizedModels.BaseClasses.Dimensions_2.GenericHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
 | `DiscretizedModels.BaseClasses.Dimensions_2.GenericMassGeneration` | ported as the `source` of `Conduction` |
 | `DiscretizedModels.BaseClasses.Dimensions_2.OhmicHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
-| `DiscretizedModels.BaseClasses.Dimensions_2.ParabolicFlux` | replaced by the scheme of `Conduction`, exact for the same steady walls |
-| `DiscretizedModels.BaseClasses.Dimensions_2.ParabolicFluxMass` | replaced by the scheme of `Conduction`, exact for the same steady walls |
+| `DiscretizedModels.BaseClasses.Dimensions_2.ParabolicFlux` | replaced by the scheme of `Conduction`, exact for steady walls with heat flow in one direction |
+| `DiscretizedModels.BaseClasses.Dimensions_2.ParabolicFluxMass` | replaced by the scheme of `Conduction`, exact for steady walls with heat flow in one direction |
 | `DiscretizedModels.BaseClasses.Dimensions_2.PartialDistributedFlow` | replaced by the body of `Conduction` |
 | `DiscretizedModels.BaseClasses.Dimensions_2.PartialDistributedMassFlow` | replaced by the body of `Conduction` |
 | `DiscretizedModels.BaseClasses.Dimensions_2.PartialDistributedVolume` | replaced by the body of `Conduction` |
@@ -761,13 +761,13 @@ To be recorded when a license is free:
 | `DiscretizedModels.BaseClasses.Dimensions_2.TotalHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
 | `DiscretizedModels.BaseClasses.Dimensions_2.VolumetricHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
 | `DiscretizedModels.BaseClasses.Dimensions_2.VolumetricMassGeneration` | ported as the `source` of `Conduction` |
-| `DiscretizedModels.BaseClasses.Dimensions_3.ForwardDifferenceMass_1O` | replaced by the scheme of `Conduction`, exact for the steady walls for which `ParabolicFlux` is |
-| `DiscretizedModels.BaseClasses.Dimensions_3.ForwardDifference_1O` | replaced by the scheme of `Conduction`, exact for the steady walls for which `ParabolicFlux` is |
+| `DiscretizedModels.BaseClasses.Dimensions_3.ForwardDifferenceMass_1O` | replaced by the scheme of `Conduction`, exact for steady walls with heat flow in one direction |
+| `DiscretizedModels.BaseClasses.Dimensions_3.ForwardDifference_1O` | replaced by the scheme of `Conduction`, exact for steady walls with heat flow in one direction |
 | `DiscretizedModels.BaseClasses.Dimensions_3.GenericHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
 | `DiscretizedModels.BaseClasses.Dimensions_3.GenericMassGeneration` | ported as the `source` of `Conduction` |
 | `DiscretizedModels.BaseClasses.Dimensions_3.OhmicHeatGeneration` | ported as the `q` of `Conduction`, per volume. A total `Q`, the same in each cell: `q = Q / (n_parallel * length(V)) ./ V` with `V = solid_volume(geometry, n)`. Current: `q = T -> j^2 * resistivity(T)` |
-| `DiscretizedModels.BaseClasses.Dimensions_3.ParabolicFlux` | replaced by the scheme of `Conduction`, exact for the same steady walls |
-| `DiscretizedModels.BaseClasses.Dimensions_3.ParabolicFluxMass` | replaced by the scheme of `Conduction`, exact for the same steady walls |
+| `DiscretizedModels.BaseClasses.Dimensions_3.ParabolicFlux` | replaced by the scheme of `Conduction`, exact for steady walls with heat flow in one direction |
+| `DiscretizedModels.BaseClasses.Dimensions_3.ParabolicFluxMass` | replaced by the scheme of `Conduction`, exact for steady walls with heat flow in one direction |
 | `DiscretizedModels.BaseClasses.Dimensions_3.PartialDistributedFlow` | replaced by the body of `Conduction` |
 | `DiscretizedModels.BaseClasses.Dimensions_3.PartialDistributedMassFlow` | replaced by the body of `Conduction` |
 | `DiscretizedModels.BaseClasses.Dimensions_3.PartialDistributedVolume` | replaced by the body of `Conduction` |
@@ -866,8 +866,8 @@ To be recorded when a license is free:
 | `Sensors.BaseClasses.PartialRelativeSensor` | replaced by reading the variable, see the guide |
 | `Sensors.BaseClasses.PartialRotationIcon_withValueIndicator` | left out: pictures |
 | `Sensors.BaseClasses.PartialTwoPortSensor` | replaced by reading the variable, see the guide |
-| `Volumes.SimpleWall` | ported as `Conduction` with one cell, for a wall with a hole; a full rod has no port at its axis here |
-| `Volumes.SimpleWall_Cylinder` | ported as `Conduction` with one cell, for a wall with a hole; a full rod has no port at its axis here |
+| `Volumes.SimpleWall` | replaced by `Conduction` with one cell, whose temperature is the mean of the wall, not that halfway between two equal resistances; a `HeatCapacitor` between two `HeatConductance` gives that |
+| `Volumes.SimpleWall_Cylinder` | replaced by `Conduction` with one cell, whose temperature is the mean of the wall, not that halfway between two equal resistances; a `HeatCapacitor` between two `HeatConductance` gives that |
 | `Volumes.SimpleWall_noMedia` | replaced by `HeatCapacitor` between two `HeatConductance(UA = 2 / R)` |
 | `Volumes.UnitVolume` | ported as `HeatCapacitor`, whose `C` may depend on its temperature |
 | `Volumes.UnitVolume_wTraceMass` | ported as `Conduction` with one cell |

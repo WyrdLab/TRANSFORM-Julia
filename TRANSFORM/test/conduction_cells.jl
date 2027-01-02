@@ -1,7 +1,7 @@
 # `Conduction` against exact solutions of the heat equation (Carslaw & Jaeger, "Conduction of Heat in Solids"), written out here, and Dymola's results of TRANSFORMTest.HeatAndMassTransfer
 include("setup.jl")
 
-solid = ConstantSolid(lambda = 20.0, rho = 8000.0, cp = 500.0)
+steel = ConstantSolid(lambda = 20.0, rho = 8000.0, cp = 500.0)
 # The cells with something at each of their ports: `faces = (b1 = FixedTemperature => (; T = 300.0), ...)`
 function cells_between(tspan; faces = (;), geometry, n, options...)
     @named cells = Conduction(; geometry, n, ports = Tuple(unique(Symbol(last(split(string(port), '_'))) for port in keys(faces))), options...)
@@ -25,14 +25,14 @@ mean_of(sol, sys, V) = sum(V .* last_of(sol, sys.T)) / sum(V)
 @testset "steady walls are exact for any number of cells" begin
     start = FixedStart(T = 300.0)
     for n in (1, 2, [0, 1, 1.5, 4]), (geometry, part) in ((Box(x = 0.1), 3), (Cylinder(r_outer = 0.1, length = 0.5), 8), (Sphere(r_outer = 0.1), 15))
-        sys, sol = cells_between(1.0e6; faces = (b1 = held(300.0),), geometry, n, material = solid, start, q = 1.0e5)
+        sys, sol = cells_between(1.0e6; faces = (b1 = held(300.0),), geometry, n, material = steel, start, q = 1.0e5)
         @test mean_of(sol, sys, solid_volume(geometry, n)) ≈ 300 + 1.0e5 * 0.1^2 / (part * 20) rtol = 1.0e-9
         @test last_of(sol, sys.port_b1.Q_flow[1]) ≈ -1.0e5 * sum(solid_volume(geometry)) rtol = 1.0e-7
     end
     # Seven thick shells with a source, between 400 and 300 K: TRANSFORMTest...ParabolicFlux_Heated
-    sys, sol = cells_between(1.0e7; faces = (a1 = held(400.0), b1 = held(300.0)), geometry = Cylinder(r_inner = 1, r_outer = 4.75, length = 1), n = 3, material = solid, start, q = 500, n_parallel = 7)
+    sys, sol = cells_between(1.0e7; faces = (a1 = held(400.0), b1 = held(300.0)), geometry = Cylinder(r_inner = 1, r_outer = 4.75, length = 1), n = 3, material = steel, start, q = 500, n_parallel = 7)
     @test last_of(sol, sys.port_a1.Q_flow[1]) ≈ 7 * 2π * (250 - (-2000 + 500 * (4.75^2 - 1) / 4) / log(4.75)) rtol = 1.0e-5
-    sys, sol = cells_between(1.0e7; faces = (a1 = held(400.0), b1 = held(300.0)), geometry = Sphere(r_inner = 1, r_outer = 3), n = 2, material = solid, start)
+    sys, sol = cells_between(1.0e7; faces = (a1 = held(400.0), b1 = held(300.0)), geometry = Sphere(r_inner = 1, r_outer = 3), n = 2, material = steel, start)
     @test last_of(sol, sys.port_a1.Q_flow[1]) ≈ 4π * 20 * 100 / (1 - 1 / 3) rtol = 1.0e-5
 end
 
@@ -47,7 +47,7 @@ end
     )
     for (geometry, part) in exact
         errors = map((12, 48)) do n # falls with the square of the cell size; in round bodies it changes its sign on the way
-            sys, sol = cells_between(time; faces = (b1 = held(300.0),), geometry, n, material = solid, start = FixedStart(T = 400.0))
+            sys, sol = cells_between(time; faces = (b1 = held(300.0),), geometry, n, material = steel, start = FixedStart(T = 400.0))
             (mean_of(sol, sys, solid_volume(geometry, n)) - 300) / 100 - part
         end
         @test abs(errors[1]) < 4.0e-4
@@ -63,7 +63,7 @@ end
     source = [1.0e6 * (cos(b * L * (k - 1) / n_z) - cos(b * L * k / n_z)) / (b * L / n_z) for i in 1:3, j in 1:1, k in 1:n_z]
     exact = 2π * R * 2 * 1.0e6 / b^2 * besseli(1, b * R) / besseli(0, b * R) # `2 / b` is the integral of the sine
     faces = (b1 = held(300.0), a3 = held(300.0), b3 = held(300.0))
-    sys, sol = cells_between(1.0e5; faces, geometry = Cylinder(r_outer = R, length = L), n = (3, 1, n_z), material = solid, start = FixedStart(T = 300.0), q = source)
+    sys, sol = cells_between(1.0e5; faces, geometry = Cylinder(r_outer = R, length = L), n = (3, 1, n_z), material = steel, start = FixedStart(T = 300.0), q = source)
     surface = -sum(last_of(sol, sys.port_b1.Q_flow))
     @test surface ≈ exact rtol = 0.02
     @test surface ≈ 390.463226 rtol = 0.02
@@ -85,7 +85,7 @@ end
             faces = (; b1 = held(300 .+ 100 .* T(k)))
             geometry.r_inner > 0 && (faces = (; faces..., a1 = held(300 .+ 50 .* T(k))))
             cones === nothing || (faces = (; faces..., a3 = held(300 .+ 100 .* cones(k)), b3 = held(300 .+ 100 .* cones(k))))
-            sys, sol = cells_between(1.0e8; faces, geometry, n = n(k), material = solid, start = FixedStart(T = 300.0))
+            sys, sol = cells_between(1.0e8; faces, geometry, n = n(k), material = steel, start = FixedStart(T = 300.0))
             Q_flow = last_of(sol, sys.port_b1.Q_flow)
             @test abs(sum(Q_flow)) < 1.0e-4 * heat
             sum(Q_flow .* T(k)) / heat - 1
@@ -93,7 +93,7 @@ end
         @test abs(errors[2]) < 0.03
         @test order < log2(errors[1] / errors[2]) < 2.3
     end
-    @test_throws ArgumentError Conduction(; name = :rod, material = solid, geometry = Cylinder(r_outer = 1, length = 1), start = FixedStart(T = 300.0)) # no port at the axis
+    @test_throws ArgumentError Conduction(; name = :rod, material = steel, geometry = Cylinder(r_outer = 1, length = 1), start = FixedStart(T = 300.0)) # no port at the axis
 end
 
 @testset "fuel in a pulse of power, and a moving strip" begin
@@ -122,7 +122,7 @@ end
 
 @testset "substances" begin
     # Two substances into and out of three slabs: TRANSFORMTest.HeatAndMassTransfer.Resistances.MassPlane_Slab
-    slab = (; geometry = Box(x = 0.01, y = 0.1), n = 20, material = solid, start = FixedStart(T = 400.0), diffusing = (a = 2.0e-8, b = T -> 6.0e-8 * (T / 300)), C_start = (a = 2, b = 5), n_parallel = 3)
+    slab = (; geometry = Box(x = 0.01, y = 0.1), n = 20, material = steel, start = FixedStart(T = 400.0), diffusing = (a = 2.0e-8, b = T -> 6.0e-8 * (T / 300)), C_start = (a = 2, b = 5), n_parallel = 3)
     sys, sol = cells_between(300.0; faces = (; a_a1 = FixedConcentration => (; C = 8), b_a1 = FixedConcentration => (; C = 3)), slab...)
     series(C_start, C, D, time) = C + (C_start - C) * sum(8 / ((2k + 1) * π)^2 * exp(-((2k + 1) * π / 2)^2 * D * time / 1.0e-4) for k in 0:50)
     for (x, C_start, C, D, dymola) in ((sys.C_a, 2, 8, 2.0e-8, 3.65403605), (sys.C_b, 5, 3, 8.0e-8, 3.89832091))
@@ -135,7 +135,7 @@ end
     D_a, v, k = 1.0e-4, 1.0e-3, 1.0e-3
     zero_at = FixedConcentration => (; C = 0)
     sys, sol = cells_between(
-        1.0e5; faces = (; a_a1 = FixedConcentration => (; C = 2), a_b1 = zero_at, b_a1 = zero_at, b_b1 = zero_at), geometry = Box(x = 1, y = 0.1, z = 0.1), n = 80, material = solid,
+        1.0e5; faces = (; a_a1 = FixedConcentration => (; C = 2), a_b1 = zero_at, b_a1 = zero_at, b_b1 = zero_at), geometry = Box(x = 1, y = 0.1, z = 0.1), n = 80, material = steel,
         start = FixedStart(T = 300.0), diffusing = (a = D_a, b = D_a), source = (a = C -> -k * C.a, b = C -> k * C.a), velocity = (v, 0, 0)
     )
     r = [(v + s * sqrt(v^2 + 4 * D_a * k)) / 2D_a for s in (1, -1)]
@@ -155,11 +155,13 @@ end
     unit = ConstantSolid(rho = 1, cp = 1, lambda = 1)
     start = FixedStart(T = 300.0)
     ends(T_a, T_b, C_a, C_b) = (; a1 = held(T_a), b1 = held(T_b), s_a1 = FixedConcentration => (; C = C_a), s_b1 = FixedConcentration => (; C = C_b))
-    # The flows at the ports balance although the material moves, either way. One cell by hand: 400 - T + 400 = T - 300 + T
-    for (v, T, C) in ((1, 1100 / 3, 2 / 3), (-1, 1000 / 3, 1 / 3))
+    # The flows at the ports balance although the material moves, either way. One cell by hand, half a cell of resistance on each side: what enters is 2 (400 - T) + 400 v
+    for (v, T, C) in ((1, 350 + 50 / 13, 4 / 7), (-1, 350 - 50 / 13, 3 / 7))
         sys, sol = cells_between(100.0; faces = ends(400.0, 300.0, 1, 0), geometry = Box(x = 1), n = 1, material = unit, start, velocity = (v, 0, 0), diffusing = (s = 0.5,))
         @test last_of(sol, sys.port_a1.Q_flow[1]) ≈ -last_of(sol, sys.port_b1.Q_flow[1]) rtol = 1.0e-7
         @test last_of(sol, sys.s_a1.n_flow[1]) ≈ -last_of(sol, sys.s_b1.n_flow[1]) rtol = 1.0e-7
+        @test last_of(sol, sys.T[1, 1, 1]) ≈ T rtol = 1.0e-6
+        @test last_of(sol, sys.C_s[1, 1, 1]) ≈ C rtol = 1.0e-6
     end
     # Heat capacity that rises with the temperature: what 1 kg/s brings is the integral, 56 700 W, and conduction 2700 W
     sys, sol = cells_between(1.0e-9; faces = (; a1 = held(1200.0)), geometry = Box(x = 1), n = 1, material = Solid(1, T -> (T / 100)^2, 1), start, velocity = (1, 0, 0))
@@ -171,6 +173,11 @@ end
     # Also in a ball with a thick shell outside, where the cells differ most: with the flow at the port in the slope of the next face a cell got 31 K colder
     sys, sol = cells_between(0.05; faces = (; b1 = held(400.0)), geometry = Sphere(r_outer = 3), n = [0, 0.5, 1, 4], material = unit, start)
     @test all(x -> all(>=(300 - 0.01), x), sol[sys.T])
+    # A peak of the heat capacity, 1 K wide: more heat never means a lower temperature, and seven cells each 100 times as thick as the one before still conduct
+    peak = Solid(1, T -> 500 + 1.0e5 * exp(-(T - 1350)^2), 1)
+    @test issorted([solid_enthalpy(peak, T) for T in 290:0.5:1500])
+    @test solid_enthalpy(peak, 1500.0) ≈ 500 * 1201.85 + 1.0e5 * sqrt(π) rtol = 1.0e-4
+    @test sum(TRANSFORM.HeatAndMassTransfer.line_matrix(one, cumsum([0; 100.0 .^ (0:6)]); open_a = true, open_b = true); dims = 1)[7] != 0
     # A steady start finds the temperatures and keeps the concentrations given. Nothing diffuses: all stays
     sys, sol = cells_between(10.0; faces = (; a1 = held(400.0), b1 = held(300.0)), geometry = Box(x = 1), n = 3, material = unit, start = SteadyStart(T = 300.0), diffusing = (s = 0,), C_start = [0.1, 0.2, 0.3])
     @test vec(sol[sys.C_s][1]) ≈ [0.1, 0.2, 0.3]

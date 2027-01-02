@@ -22,7 +22,7 @@ Heat conduction in a solid in one, two or three directions, and the diffusion of
 `T[i, j, k]` is the mean temperature of a cell, and `C_hydrogen[i, j, k]` its mean concentration. One cell is a lumped wall. At rest, along one direction, with a constant conductivity and a uniform heat
 source the mean and the flows are exact for any number of cells. Else the error falls with the square of the cell size, and only in proportion to it where the material moves, and where a solid is
 warmer on one side of its axis or pole than on the other. TRANSFORM: `DiscretizedModels.Conduction_1D` to `3D`, `HMTransfer_1D` to `3D`, `ClassicalMethod.Cylinder_FD`,
-`Volumes.SimpleWall` and `UnitVolume`; `ParabolicFlux` there is exact for the same walls.
+`Volumes.SimpleWall` and `UnitVolume`.
 """
 @component function Conduction(;
         name, material, geometry, n = 1, ports = (:a1, :b1), start, q = 0, diffusing = (;), C_start = 0, source = 0, velocity = (0, 0, 0), n_parallel = 1
