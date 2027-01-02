@@ -41,3 +41,11 @@ Errors found in TRANSFORM (commit `ebe12139`) while porting, each shown with an 
 **Where nothing leaves an exchanger.** A port also says with which enthalpy the fluid would leave there. `EffectivenessNTU_HX` adds the heat of the real flow to it. Water that arrives with 370 K and would come back from a tank with 300 K then has -134 kJ/kg there, which is no state of water. Here it is that of fluid which would come back from the tank and be cooled with the same effectiveness.
 
 **Pressure along a `SimpleHX`.** `Simple_HX` has an equal resistance after each volume, here it lies between the middles of the volumes, as in every pipe. The whole loss is the same. With two volumes the last one has a quarter of the loss ahead of it here and half in TRANSFORM, which changes its boiling point. `R_2` is 1,000 Pa/(kg/s) here unless you give it, as `R_1`; 2,000 there.
+
+**Mean temperature of the fuel.** TRANSFORM has nodes on the centre and the surface of the fuel and weighs each with its ring. With three nodes, its default, the mean lies 7/16 of the way from the surface to the centre temperature, and the exact value for even heat and constant conductivity is 1/2: the fuel's share of the feedback is an eighth too small. It gets better with more nodes. Here each node has the mean temperature of its ring, and the mean is exact for any number of them.
+
+**Density of the fuel.** TRANSFORM takes the density of fuel and cladding at their temperature and keeps their size, so a rod loses 2 % of its mass from 300 to 1,000 K. Here it is that at 298 K, like the dimensions of a drawing, and the mass stays.
+
+**Surface of the rods.** In a core channel TRANSFORM lets the heat through the wetted perimeter of the channel, here it goes through the surface of the rods. Its example `Regions_2_Test` has 9 % more of the first.
+
+These three and the other places of the nodes are what we know to differ in `CoreChannel`. After a step of the reactivity by 0.001 in the examples `Regions_2_Test` and `Regions_3_Test` the power is within 0.7 % and 0.4 % of Dymola's at every time compared, and the outlet temperature within 0.001 K. We have not separated the parts.

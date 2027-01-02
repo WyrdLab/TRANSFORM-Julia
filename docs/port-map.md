@@ -2,9 +2,9 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 117 ported, 73 replaced, 92 left out, 1005 not yet.
+1287 classes: 134 ported, 82 replaced, 92 left out, 979 not yet.
 
-Materials ported: `Media.Solids.SS316` as `SS316`; trace substances as `WithTraces`; water of the Modelica Standard Library as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
+Materials ported: `Media.Solids.SS316` as `SS316`, `UO2` as `UO2`, `ZrNb_E125` as `ZrNb`, `Helium` as `HeliumGap`; trace substances as `WithTraces`; water of the Modelica Standard Library as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
 ## Dymola results that are missing
 
@@ -1046,55 +1046,55 @@ To be recorded when a license is free:
 
 | Class | Here |
 |:--|:--|
-| `ClosureRelations.Geometry.Models.CoreSubchannels.Assembly` | not yet |
-| `ClosureRelations.Geometry.Models.CoreSubchannels.Generic` | not yet |
-| `ClosureRelations.Geometry.Models.CoreSubchannels.SquareSubChannel` | not yet |
-| `ClosureRelations.Geometry.Models.CoreSubchannels.TriangularSubChannel` | not yet |
-| `CoreSubchannels.Regions_1` | not yet |
-| `CoreSubchannels.Regions_2` | not yet |
-| `CoreSubchannels.Regions_3` | not yet |
+| `ClosureRelations.Geometry.Models.CoreSubchannels.Assembly` | ported as `RodDuct`, without the half, third and sixth of a hexagon |
+| `ClosureRelations.Geometry.Models.CoreSubchannels.Generic` | replaced by `Shell` with `area` and `hydraulic_diameter` |
+| `ClosureRelations.Geometry.Models.CoreSubchannels.SquareSubChannel` | ported as `RodLattice`, the channel in the centre |
+| `ClosureRelations.Geometry.Models.CoreSubchannels.TriangularSubChannel` | ported as `RodLattice`, the channel in the centre |
+| `CoreSubchannels.Regions_1` | ported as `CoreChannel` |
+| `CoreSubchannels.Regions_2` | ported as `CoreChannel` |
+| `CoreSubchannels.Regions_3` | ported as `CoreChannel` |
 | `DoseCalculations.Dose_AlphaBetaTissue` | not yet |
 | `DoseCalculations.Dose_ChargedParticleBeam` | not yet |
 | `DoseCalculations.Dose_GammaPointSource` | not yet |
-| `FuelModels.Regions_1_FD2DCyl` | not yet |
-| `FuelModels.Regions_2_FD2DCyl` | not yet |
-| `FuelModels.Regions_3_FD2DCyl` | not yet |
-| `PowerProfiles.GenericPowerProfile` | not yet |
+| `FuelModels.Regions_1_FD2DCyl` | ported as `FuelRod` |
+| `FuelModels.Regions_2_FD2DCyl` | ported as `FuelRod` |
+| `FuelModels.Regions_3_FD2DCyl` | ported as `FuelRod` |
+| `PowerProfiles.GenericPowerProfile` | replaced by `shares` of `CoreChannel` |
 | `ReactorKinetics.PointKinetics_L1_atomBased_external` | not yet |
-| `ReactorKinetics.PointKinetics_L1_powerBased` | not yet |
+| `ReactorKinetics.PointKinetics_L1_powerBased` | ported as `PointKinetics` |
 | `ReactorKinetics.Data.summary_traceSubstances` | not yet |
 | `ReactorKinetics.Data.CorrosionProducts.PartialCorrosionProduct` | not yet |
 | `ReactorKinetics.Data.CorrosionProducts.corrosionProduct_0` | not yet |
 | `ReactorKinetics.Data.CorrosionProducts.corrosionProduct_1_Cr` | not yet |
-| `ReactorKinetics.Data.DecayHeat.PartialDecayHeat_powerBased` | not yet |
-| `ReactorKinetics.Data.DecayHeat.decayHeat_0` | not yet |
-| `ReactorKinetics.Data.DecayHeat.decayHeat_11_TRACEdefault` | not yet |
-| `ReactorKinetics.Data.DecayHeat.decayHeat_94_ANS` | not yet |
+| `ReactorKinetics.Data.DecayHeat.PartialDecayHeat_powerBased` | replaced by `DecayHeat` |
+| `ReactorKinetics.Data.DecayHeat.decayHeat_0` | replaced by `nothing` |
+| `ReactorKinetics.Data.DecayHeat.decayHeat_11_TRACEdefault` | ported as `TRACE_DECAY_HEAT` |
+| `ReactorKinetics.Data.DecayHeat.decayHeat_94_ANS` | ported as `ans_decay_heat` |
 | `ReactorKinetics.Data.FissionProducts.PartialFissionProduct` | not yet |
-| `ReactorKinetics.Data.FissionProducts.fissionProducts_0` | not yet |
+| `ReactorKinetics.Data.FissionProducts.fissionProducts_0` | replaced by `nothing` |
 | `ReactorKinetics.Data.FissionProducts.fissionProducts_91_U235_Pu239` | not yet |
 | `ReactorKinetics.Data.FissionProducts.fissionProducts_H3TeIXe_U235` | not yet |
-| `ReactorKinetics.Data.FissionProducts.fissionProducts_TeIXe_U235` | not yet |
+| `ReactorKinetics.Data.FissionProducts.fissionProducts_TeIXe_U235` | ported as `iodine_and_xenon` |
 | `ReactorKinetics.Data.FissionProducts.fissionProducts_cut6_U235_Pu239` | not yet |
 | `ReactorKinetics.Data.FissionProducts.fissionProducts_test` | not yet |
-| `ReactorKinetics.Data.PrecursorGroups.PartialPrecursorGroup` | not yet |
+| `ReactorKinetics.Data.PrecursorGroups.PartialPrecursorGroup` | replaced by `PrecursorGroups` |
 | `ReactorKinetics.Data.PrecursorGroups.PartialPrecursorGroup_betas` | not yet |
 | `ReactorKinetics.Data.PrecursorGroups.precursorGroups_1_userDefined` | not yet |
-| `ReactorKinetics.Data.PrecursorGroups.precursorGroups_6_FLiBeFueledSalt` | not yet |
-| `ReactorKinetics.Data.PrecursorGroups.precursorGroups_6_TRACEdefault` | not yet |
+| `ReactorKinetics.Data.PrecursorGroups.precursorGroups_6_FLiBeFueledSalt` | ported as `FLIBE_PRECURSORS` |
+| `ReactorKinetics.Data.PrecursorGroups.precursorGroups_6_TRACEdefault` | ported as `TRACE_PRECURSORS` |
 | `ReactorKinetics.Data.Tritium.FLiBe` | not yet |
 | `ReactorKinetics.Data.Tritium.PartialTritium` | not yet |
 | `ReactorKinetics.Data.Tritium.tritium_0` | not yet |
-| `ReactorKinetics.Functions.Initial_FissionProducts` | not yet |
-| `ReactorKinetics.Functions.Initial_powerBased_powerHistory` | not yet |
-| `ReactorKinetics.Functions.normalizedShares` | not yet |
-| `ReactorKinetics.Reactivity.FissionProducts` | not yet |
+| `ReactorKinetics.Functions.Initial_FissionProducts` | replaced by the start of `PointKinetics` |
+| `ReactorKinetics.Functions.Initial_powerBased_powerHistory` | ported as `after_history` |
+| `ReactorKinetics.Functions.normalizedShares` | replaced by `shares` of `CoreChannel`, `PrecursorGroups` |
+| `ReactorKinetics.Reactivity.FissionProducts` | ported as `FissionProducts` of `PointKinetics` |
 | `ReactorKinetics.Reactivity.FissionProducts_externalBalance_withTritium` | not yet |
 | `ReactorKinetics.Reactivity.FissionProducts_externalBalance_withTritium_withDecayHeat` | not yet |
 | `ReactorKinetics.Reactivity.FissionProducts_withDecayHeat` | not yet |
 | `ReactorKinetics.Reactivity.TraceSubstances` | not yet |
 | `ReactorKinetics.SparseMatrix.PointKinetics_L1_atomBased_external_sparseMatrix` | not yet |
-| `ReactorKinetics.SparseMatrix.PointKinetics_L1_powerBased_sparseMatrix` | not yet |
+| `ReactorKinetics.SparseMatrix.PointKinetics_L1_powerBased_sparseMatrix` | replaced by `PointKinetics` |
 | `ReactorKinetics.SparseMatrix.Data.Isotopes.Isotopes_TeIXeU` | not yet |
 | `ReactorKinetics.SparseMatrix.Data.Isotopes.Isotopes_null` | not yet |
 | `ReactorKinetics.SparseMatrix.Data.Isotopes.PartialIsotopes` | not yet |
