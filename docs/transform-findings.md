@@ -29,3 +29,9 @@ Errors found in TRANSFORM (commit `ebe12139`) while porting, each shown with an 
 **Fittings at low flow.** Below 1 Pa the root of the pressure loss is rounded here (`dp_small`), and the coefficients of bends and cones are taken at a Reynolds number of 10 at least. A sudden change of diameter has the coefficients of turbulent flow at any flow; TRANSFORM has Idelchik's tables below a Reynolds number of 10,000.
 
 **Conduction along a pipe's wall.** TRANSFORM puts the first node of the wall at the end of the pipe when the fluid's first node is there, so that heat crosses 1.5 cells to the second. Here the nodes are in the middle of their cells. In a wall of two cells this gives 1.5 times TRANSFORM's axial heat flow with the default ends, twice with the pressure set at both, and the same with it set at neither; with more cells the difference fades. An insulated wall with a cosine temperature agrees with the exact rate of its grid.
+
+**Wall of a heat exchanger.** TRANSFORM has the outer nodes of the wall on its faces, here they lie inside. With two nodes across 3 mm of steel around 20 mm, the steady heat flow is 0.06 % above the solution by hand in TRANSFORM and 0.36 % here. Both approach it with more nodes.
+
+**Log mean temperature difference.** TRANSFORM has three exchangers that solve for the outlet temperatures with the log mean, which is smoothed where it has no value. Here `log_mean` is a function for a calculation by hand, and `EffectivenessHX` is the model: in counter and parallel flow both are the same equation, and the effectiveness needs no outlet temperature.
+
+**Boiling point.** Water of the Modelica Standard Library boils 1.7 mK higher at 1 bar than the value that IAPWS-IF97 publishes (372.755919 K), judged by the heat flow in a Dymola record. Here it is the published one.

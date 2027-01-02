@@ -24,6 +24,21 @@ heat = sol[sys.pipe.pipe.Q_flow[1]][end]
 @test sol_t(3.0, idxs = sys_t.tripped.m_flow) > 5 && abs(final(sol_t, sys_t.tripped.m_flow)) < 1.0e-5
 @test 0 < final(sol_t, sys_t.flywheel.w) < 100
 @test SciMLBase.successful_retcode(sol_x) && 50.0e3 < final(sol_x, sys_x.cooler.Q_flow) < 2000 * 50
+# The boiler makes steam, and the heater is as large as in the book (Cengel, example 11-8: 108 m of 15 mm)
+@named boiler_feed = MassFlowSource(medium = water, m_flow = 0.3, T = 440.0)
+@named boiler_hot = MassFlowSource(medium = water, m_flow = 5.0, T = 570.0)
+@named boiler_out = PressureBoundary(medium = water, p = 1.0e6, T = 440.0)
+@named boiler_return = PressureBoundary(medium = water, p = 1.5e7, T = 560.0)
+@named boiling = System(
+    [
+        connect(boiler_feed.port, boiler.port_a_tube), connect(boiler.port_b_tube, boiler_out.port),
+        connect(boiler_hot.port, boiler.port_a_shell), connect(boiler.port_b_shell, boiler_return.port),
+    ], t, [], []; systems = [boiler, boiler_feed, boiler_hot, boiler_out, boiler_return]
+)
+s, r = simulate(boiling, 300.0)
+@test final(r, s.boiler.Q_flow_tube) ≈ 0.3 * (final(r, s.boiler.tube.pipe.h[end]) - enthalpy(water, 1.0e6, 440.0)) rtol = 1.0e-3
+@test final(r, s.boiler.tube.pipe.h[end]) > 1.0e6 # it boils from 0.763e6
+@test area / (π * 0.015) ≈ 108 rtol = 0.01
 # A thicker wall with a cooler outside gives the water less heat
 @test final(sol_thicker, sys.pipe.pipe.T[n]) < final(sol, sys.pipe.pipe.T[n])
 

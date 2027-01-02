@@ -336,6 +336,37 @@ sol_x[sys_x.cooler.side_1.T[10]][end]         # at which fluid 1 leaves; 10 volu
 
 The fluids are two `GenericPipe`s and may differ. To change the conductance after compiling, set `sys_x.cooler.conductance.UA`. It may also be an expression, for an exchanger that fouls or that is switched on.
 
+**If you know the construction**, a `HeatExchanger` calculates the heat transfer from it. It has one group of settings for the tubes and one for the shell:
+
+```julia
+@named boiler = HeatExchanger(
+    tube = (
+        medium = water, geometry = StraightPipe(diameter = 0.015, length = 6.0), material = SS316(), thickness = 0.002,
+        heat_transfer = BoilingTube(), start = FixedStart(p = 1.0e6, T = 440.0),
+    ),
+    shell = (medium = water, geometry = Shell(diameter = 0.15, length = 6.0), start = FixedStart(p = 1.5e7, T = 560.0)),
+    n = 10, n_tubes = 20, fouling = 5.0e-5
+)
+```
+
+`tube` takes what a `PipeWithWall` takes and describes one tube, `shell` takes what a `GenericPipe` takes. The `Shell` is the empty one: the tubes are taken off its area. `fouling` is the resistance of a layer around the tubes in m²·K/W, the unit of the tables in handbooks. The ports are `port_a_tube`, `port_b_tube`, `port_a_shell` and `port_b_shell`; from a to b the two fluids flow against each other, unless you set `counter_flow = false`. After compiling, `boiler.tube.pipe.geometry.diameter` and the like change the shell with them.
+
+- The correlations are for a flow along the tubes. Baffles make it cross them: give the coefficient yourself, `heat_transfer = ConstantCoefficient(...)`.
+- Each fluid is a row of mixed volumes, so too few of them transfer too little heat. Try `2n`.
+- The wall has two nodes across. With tubes of 20 mm and a wall of 3 mm the heat was 0.4 % above the solution by hand, and 0.03 % with `n_r = 8`.
+
+**For a first estimate**, or an exchanger that answers at once, take the effectiveness of the arrangement. The same formulas size it:
+
+```julia
+C_cold, C_hot = 1.2 * 4180, 2.0 * 4310                              # W/K: flow times heat capacity
+part = (80 - 20) / (160 - 20)                                       # of the most that is possible: water from 20 to 80 °C, heated by water of 160 °C
+NTU = transfer_units(CounterFlow(), part, C_cold / C_hot)
+area = NTU * C_cold / 640                                           # m², for 640 W/(m²·K)
+@named heater = EffectivenessHX(medium_1 = water, medium_2 = water, UA = 640 * area, arrangement = CounterFlow())
+```
+
+The arrangements are `CounterFlow()`, `ParallelFlow()`, `ShellPasses(n)` and `CrossFlow(mixed = ...)`. `effectiveness` is the inverse of `transfer_units`, and `log_mean` the log mean temperature difference.
+
 ## Solvers and tolerance
 
 Start with `FBDF()` and `reltol = abstol = 1e-6`. Dymola's usual 1e-4 is not enough here: one pipe with a wall was 1.3 K off at 1e-3 and 0.03 K at 1e-4, and took longer than at 1e-6, where it was 0.0002 K off. `Rodas5P()` is more exact for the same tolerance in small models.
