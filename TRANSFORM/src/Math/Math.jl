@@ -7,7 +7,7 @@ using Symbolics: @register_symbolic, @register_derivative, Num
 using ForwardDiff: ForwardDiff
 
 export ease, ease_sine, ease_power, ease_circle, ease_back, ease_expo, ease_elastic, ease_elastic_slow
-export splice_tanh, cubic_hermite, signed_root, ramp, one_way, smooth_slopes, smooth_max, smooth_min, Table
+export splice_tanh, cubic_hermite, signed_root, ramp, one_way, smooth_slopes, smooth_max, smooth_min, Table, solve_rising
 
 """
     splice_tanh(pos, neg, x, deltax)
@@ -137,5 +137,23 @@ slope(t::Table, k::Int, x::Real, y::Real) = ForwardDiff.derivative(d -> lookup(t
 (t::Table)(x...) = lookup(t, x...)
 
 include("easing.jl")
+
+"The number without its derivatives."
+plain(x) = float(x)
+plain(x::ForwardDiff.Dual) = plain(ForwardDiff.value(x))
+
+# The x at which a rising function is 0. The last step is a Newton step, which carries the derivatives
+function solve_rising(f, low, high)
+    value(x) = plain(f(x))
+    for _ in 1:60
+        value(high) < 0 ? ((low, high) = (high, 2high)) : value(low) > 0 ? ((low, high) = (min(-1.0, 2low), low)) : break
+    end
+    for _ in 1:80
+        middle = (low + high) / 2
+        value(middle) < 0 ? (low = middle) : (high = middle)
+        high - low <= 1.0e-14 * abs(high) && break
+    end
+    return high - f(high) / ForwardDiff.derivative(x -> f(x), high)
+end
 
 end

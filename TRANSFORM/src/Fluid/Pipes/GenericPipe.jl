@@ -32,6 +32,7 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
     geometry = pipe_geometry(shape, n; name = :geometry)
     friction = closure_system(option; name = :friction)
     systems = [port_a, port_b, geometry, friction]
+    heat === nothing || push!(systems, @named heat_port = HeatPort(; n))
 
     p_start = filled(start.p, n)
     pars = @parameters begin
@@ -62,8 +63,8 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
 
     # The fluid that would come in at each end
     h_a, h_b = instream(port_a.h_outflow), instream(port_b.h_outflow)
-    inside(i) = (; p = p[i], rho = rho[i], mu = mu[i])
-    outside(port, h) = (; p = port.p, fluid_state(medium, port.p, h)...)
+    inside(i) = (; medium, p = p[i], rho = rho[i], mu = mu[i], T_wall = heat === nothing ? T[i] : heat_port.T[i])
+    outside(port, h, i) = (; medium, p = port.p, fluid_state(medium, port.p, h)..., inside(i).T_wall)
     fluid = [fluid_state(medium, p[i], h[i]) for i in 1:n]
 
     eqs = Equation[
@@ -83,30 +84,27 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
     function segment(i, left, right, parts)
         over(x) = sum(w * at(x, j) for (j, w) in parts)
         mean(x) = sum(at(x, j) for (j, w) in parts) / length(parts)
-        g = (; length = over(geometry.dlength), diameter = mean(geometry.diameter), area = mean(geometry.area), roughness = mean(geometry.roughness))
+        g = (; length = over(geometry.dlength), diameter = mean(geometry.diameter), area = mean(geometry.area), roughness = mean(geometry.roughness), share = over(geometry.dlength) / sum(at(geometry.dlength, j) for j in 1:n))
         # Each part is as heavy as the fluid of the volume it lies in, whichever way the fluid flows. TRANSFORM takes the density
         # upstream, which makes the static head jump where the flow turns around.
         head = g_n * sum(w * at(geometry.dheight, j) * rho[j] for (j, w) in parts)
         push!(eqs, m_flow[i] ~ segment_m_flow(option, friction, left.p - right.p - head, left, right, g))
     end
-    pressure_at_a ? push!(eqs, port_a.p ~ p[1]) : segment(1, outside(port_a, h_a), inside(1), [(1, n == 1 && pressure_at_b ? 1 : 1 // 2)])
+    pressure_at_a ? push!(eqs, port_a.p ~ p[1]) : segment(1, outside(port_a, h_a, 1), inside(1), [(1, n == 1 && pressure_at_b ? 1 : 1 // 2)])
     for i in 2:n
         segment(i, inside(i - 1), inside(i), [(i - 1, part(i - 1)), (i, part(i))])
     end
-    pressure_at_b ? push!(eqs, port_b.p ~ p[n]) : segment(n + 1, inside(n), outside(port_b, h_b), [(n, n == 1 && pressure_at_a ? 1 : 1 // 2)])
+    pressure_at_b ? push!(eqs, port_b.p ~ p[n]) : segment(n + 1, inside(n), outside(port_b, h_b, n), [(n, n == 1 && pressure_at_a ? 1 : 1 // 2)])
 
     # Heat transfer
     if heat === nothing
         append!(eqs, [Q_flow[i] ~ 0 for i in 1:n])
     elseif heat isa IdealHeatTransfer
-        @named heat_port = HeatPort(; n)
-        push!(systems, heat_port)
         append!(eqs, [heat_port.T[i] ~ T[i] for i in 1:n])
         append!(eqs, [heat_port.Q_flow[i] ~ n_parallel * Q_flow[i] for i in 1:n])
     else
-        @named heat_port = HeatPort(; n)
         heat_transfer = closure_system(heat; name = :heat_transfer)
-        push!(systems, heat_port, heat_transfer)
+        push!(systems, heat_transfer)
         coefficients = @variables begin
             (Re(t))[1:n], [description = "Reynolds number"]
             (alpha(t))[1:n], [description = "Heat transfer coefficient in W/(m²·K)"]
@@ -116,7 +114,7 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
             diameter, area = at(geometry.diameter, i), at(geometry.area, i)
             G = abs(m_flow[i] + m_flow[i + 1]) / 2 / area
             f = (;
-                medium, p = p[i], h = h[i], T = T[i], mu = mu[i], x = sum(at(geometry.dlength, k) for k in 1:i) - at(geometry.dlength, i) / 2, roughness = at(geometry.roughness, i), G, Re = Re[i], Pr = mu[i] * fluid[i].cp / fluid[i].lambda, fluid[i].lambda, diameter,
+                medium, m_flow = abs(m_flow[i] + m_flow[i + 1]) / 2, p = p[i], h = h[i], T = T[i], mu = mu[i], x = sum(at(geometry.dlength, k) for k in 1:i) - at(geometry.dlength, i) / 2, roughness = at(geometry.roughness, i), G, Re = Re[i], Pr = mu[i] * fluid[i].cp / fluid[i].lambda, fluid[i].lambda, diameter,
                 T_wall = heat_port.T[i], first = (p[1], h[1]), last = (p[n], h[n]),
             )
             push!(eqs, Re[i] ~ diameter * G / mu[i])

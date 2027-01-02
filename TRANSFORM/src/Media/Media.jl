@@ -8,7 +8,7 @@ module Media
 
 using StaticArrays: StaticArrays, FieldVector, Size
 using Symbolics: @register_symbolic, @register_array_symbolic
-using ..Math: cubic_hermite, splice_tanh, smooth_slopes
+using ..Math: plain, cubic_hermite, splice_tanh, smooth_slopes
 using ForwardDiff: ForwardDiff
 
 include("interface.jl")

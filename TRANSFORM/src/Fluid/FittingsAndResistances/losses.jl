@@ -1,4 +1,4 @@
-export AbstractLoss, FixedLoss, Bend, Cone, SpacerGrid, sudden_change, miter_bend_loss, orifice_loss
+export AbstractLoss, FixedLoss, Bend, Cone, SpacerGrid, SuddenChange, PipeLoss, miter_bend_loss, orifice_loss
 
 """
     AbstractLoss
@@ -16,8 +16,7 @@ loss_section(::AbstractLoss, parameters) = circle(parameters.diameter)
     FixedLoss(K; area, K_back = K)
 
 The same coefficient at every flow rate: `K` from `a` to `b` and `K_back` the other way, for the velocity in the given section. About 0.5
-where a pipe starts at a large vessel with a sharp edge, and 1 where it ends in one. See also [`miter_bend_loss`](@ref), [`orifice_loss`](@ref) and
-[`sudden_change`](@ref). TRANSFORM: `Entrance`, `Exit`, `MiterBend`, `Orifice`, `PerforatedPlate`.
+where a pipe starts at a large vessel with a sharp edge, and 1 where it ends in one. See also [`miter_bend_loss`](@ref) and [`orifice_loss`](@ref). TRANSFORM: `Entrance`, `Exit`, `MiterBend`, `Orifice`, `PerforatedPlate`.
 """
 struct FixedLoss <: AbstractLoss
     K::Float64
@@ -38,17 +37,73 @@ miter_bend_loss(angle) = 0.42 * sin(abs(angle) / 2) + 2.56 * sin(abs(angle) / 2)
 orifice_loss(open) = ((1 + 0.707 * sqrt(1 - open) - open) / open)^2
 
 """
-    sudden_change(; diameter_a, diameter_b)
+    SuddenChange(; diameter_a, diameter_b)
 
-A [`FixedLoss`](@ref) where the pipe changes its diameter in a step, for turbulent flow (Idelchik). TRANSFORM: `SharpEdgedAdaptor`, which has tables for
-Reynolds numbers below 10 000 too.
+The pipe changes its diameter in a step (Idelchik): tables up to a Reynolds number of 3500 where it widens and 10 000 where it narrows, and the formulas for turbulent flow above.
+TRANSFORM: `SharpEdgedAdaptor`, `K_suddenExpansion`, `K_suddenContraction` without their correction factors. The Reynolds number does not fall below 10, see [`Fitting`](@ref).
 """
-function sudden_change(; diameter_a, diameter_b)
-    ratio = (min(diameter_a, diameter_b) / max(diameter_a, diameter_b))^2
-    widening, narrowing = (1 - ratio)^2, 0.5 * (1 - ratio)^0.75
-    K, K_back = diameter_a < diameter_b ? (widening, narrowing) : (narrowing, widening)
-    return FixedLoss(K; K_back, diameter = min(diameter_a, diameter_b))
+struct SuddenChange <: AbstractLoss
+    diameter_a::Float64
+    diameter_b::Float64
+    SuddenChange(; diameter_a, diameter_b) = new(diameter_a, diameter_b)
 end
+loss_section(::SuddenChange, parameters) = circle(min(parameters.diameter_a, parameters.diameter_b))
+loss_coefficients(::SuddenChange, (; diameter_a, diameter_b), Re_a, Re_b) = step_loss(Re_a, diameter_a, diameter_b), step_loss(Re_b, diameter_b, diameter_a)
+@noinline function step_loss(Re, from, to)
+    ratio = (min(from, to) / max(from, to))^2
+    rest = ratio > 0.6 ? (1 - ratio) / 0.4 : 1.0 # above the last row of the tables the loss falls to 0 at equal areas
+    from > to && return splice_tanh(0.5 * (1 - ratio)^0.75, NARROWING(ratio, Re) * rest^0.75, Re - 1.0e4, 1.0e3)
+    # Between 2000 and 3000 a straight line can fall faster than Re^-2: the loss would fall while the flow rises. There, and where the formula takes over, K falls with Re^-1.9 at most
+    K(Re) = WIDENING(ratio, Re)
+    K2, K3 = K(2000), max(K(3000), K(2000) * (2 / 3)^1.9)
+    widening = Re <= 2000 ? K(Re) : Re < 3000 ? min(K2 + (K3 - K2) * (Re - 2000) / 1000, K3 * (3000 / Re)^1.9) : max(K(Re), K3 * (3000 / Re)^1.9)
+    k = splice_tanh((1 - ratio)^2, widening * rest^2, Re - 3500, 200)
+    return Re > 3000 ? max(k, K3 * rest^2 * (3000 / Re)^1.9) : k
+end
+@register_symbolic step_loss(Re, from, to)
+# Rows: small over large area; columns: Reynolds number (diagrams 4.1 and 4.10)
+const NARROWING = Table(
+    0.1:0.1:0.6, [10, 20, 30, 40, 50, 100, 200, 500, 1000, 2000, 4000, 5000, 10000, 20000],
+    [
+        5 3.2 2.4 2 1.8 1.3 1.04 0.82 0.64 0.5 0.8 0.75 0.5 0.45
+        5 3.1 2.3 1.84 1.62 1.2 0.95 0.7 0.5 0.4 0.6 0.6 0.4 0.4
+        5 2.95 2.15 1.7 1.5 1.1 0.85 0.6 0.44 0.3 0.55 0.55 0.35 0.35
+        5 2.8 2 1.6 1.4 1 0.78 0.5 0.35 0.25 0.45 0.5 0.3 0.3
+        5 2.7 1.8 1.46 1.3 0.9 0.65 0.42 0.3 0.2 0.4 0.42 0.25 0.25
+        5 2.6 1.7 1.35 1.2 0.8 0.56 0.35 0.24 0.15 0.35 0.35 0.2 0.2
+    ]; hold = true,
+)
+const WIDENING = Table(
+    0.1:0.1:0.6, [10, 15, 20, 30, 40, 50, 100, 200, 500, 1000, 2000, 3000, 3500],
+    [
+        3.1 3.2 3 2.4 2.15 1.95 1.7 1.65 1.7 2 1.6 1 0.81
+        3.1 3.2 2.8 2.2 1.85 1.65 1.4 1.3 1.3 1.6 1.25 0.7 0.64
+        3.1 3.1 2.6 2 1.6 1.4 1.2 1.1 1.1 1.3 0.95 0.6 0.5
+        3.1 3 2.4 1.8 1.5 1.3 1.1 1 0.85 1.05 0.8 0.4 0.36
+        3.1 2.8 2.3 1.65 1.35 1.15 0.9 0.75 0.65 0.9 0.65 0.3 0.25
+        3.1 2.7 2.15 1.55 1.25 1.05 0.8 0.6 0.4 0.6 0.5 0.2 0.16
+    ]; hold = true,
+)
+
+"""
+    PipeLoss(; diameter, length, roughness = 2.5e-5, K = 0, K_back = K)
+    PipeLoss(; section, length, ...)
+
+A pipe too short or too small to have a volume: wall friction and the coefficient `K` of what is in it, for flow from `a` to `b`, and `K_back`. For a pipe that is not round give its
+[`CrossSection`](@ref). Laminar down to zero flow. TRANSFORM: `PipeLoss` with its geometries, `GenericPipe` without volumes.
+"""
+struct PipeLoss <: AbstractLoss
+    section::CrossSection
+    area::Float64
+    diameter::Float64
+    length::Float64
+    roughness::Float64
+    K::Float64
+    K_back::Float64
+    PipeLoss(; diameter = nothing, section = CrossSection(:circle; diameter), length, roughness = 2.5e-5, K = 0, K_back = K) =
+        new(section, section.area, 4 * section.area / section.perimeter, length, roughness, K, K_back)
+end
+fitting_m_flow(loss::PipeLoss, p, dp, a, b, m_flow, dp_small) = law_m_flow(loss.section, [dp, a.rho, b.rho, a.mu, b.mu, p.length, p.diameter, p.area, p.roughness, p.K, p.K_back])
 
 """
     Bend(; diameter, radius = 1.5diameter, angle = π / 2, roughness = 0)
@@ -133,4 +188,14 @@ loss_coefficients(::SpacerGrid, parameters, Re_a, Re_b) = map(Re -> grid_loss(Re
 function friction_factor(Re, Delta)
     turbulent = 0.25 / log10(Delta / 3.7 + 5.74 / Re^0.9)^2
     return splice_tanh(turbulent, 64 / Re, Re - 3150, 850)
+end
+
+# The flow for a pressure loss, from the coefficients above
+function fitting_m_flow(option::AbstractLoss, loss, dp, a, b, m_flow, dp_small)
+    section = loss_section(option, loss)
+    # At least 10: a coefficient that grows without limit towards no flow would undo the rounding at 0
+    reynolds(mu) = max(10.0, abs(m_flow) * section.diameter / (section.area * mu))
+    K, K_back = loss_coefficients(option, loss, reynolds(a.mu), reynolds(b.mu))
+    small(K) = max(K, 1.0e-6) # a fitting without loss would divide by 0
+    return section.area * signed_root(dp, 2 * a.rho / small(K), 2 * b.rho / small(K_back), dp_small)
 end

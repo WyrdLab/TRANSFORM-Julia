@@ -5,7 +5,7 @@ export AbstractHeatTransfer, IdealHeatTransfer, ConstantCoefficient, TwoRegionNu
 
 Heat transfer between the fluid and the wall of a pipe. A new one defines
 `heat_transfer_coefficient(option, parameters, f)` in W/(m²·K), with `f` the fluid in one volume: `Re`, `Pr`, `mu`, `lambda`, `p`, `h`, `T`, the distance `x` of its middle from `port_a`, the `roughness`,
-the mass flux `G` in kg/(m²·s) without its sign, the `medium`, the `diameter`, the temperature `T_wall` of the wall, and `first`
+the mass flow rate `m_flow` of one pipe and the mass flux `G` in kg/(m²·s), both without their sign, the `medium`, the `diameter`, the temperature `T_wall` of the wall, and `first`
 and `last`, the pressure and enthalpy in the two volumes at the ends of the pipe. `parameters` holds the numbers of the option, as parameters of the model.
 """
 abstract type AbstractHeatTransfer end
@@ -78,6 +78,6 @@ The heat transfer coefficient that an [`AbstractHeatTransfer`](@ref) gives for a
 function convection(option, medium, p, T_wall, T_fluid; m_flow, diameter, area = π / 4 * diameter^2, x = 0, roughness = 0)
     h = enthalpy(medium, p, T_fluid)
     s, G = fluid_state(medium, p, h), abs(m_flow) / area
-    f = (; medium, p, h, T = T_fluid, s.mu, x, roughness, G, Re = G * diameter / s.mu, Pr = s.mu * s.cp / s.lambda, s.lambda, diameter, T_wall, first = (p, h), last = (p, h))
+    f = (; medium, m_flow = abs(m_flow), p, h, T = T_fluid, s.mu, x, roughness, G, Re = G * diameter / s.mu, Pr = s.mu * s.cp / s.lambda, s.lambda, diameter, T_wall, first = (p, h), last = (p, h))
     return heat_transfer_coefficient(option, option, f)
 end
