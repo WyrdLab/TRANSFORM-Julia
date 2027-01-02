@@ -29,7 +29,7 @@ end
     )
     core, sol = run_pwr(pwr(; layers))
     found = sol([99.0, 101.0, 102.0, 110.0, 250.0, 251.0, 300.0, 1000.0]; idxs = core.kinetics.Q_total).u / 1.0e6
-    @test all(isapprox.(found, expected; rtol = 7.0e-3)) # Dymola has the nodes of the fuel elsewhere, see docs/transform-findings.md
+    @test all(isapprox.(found, expected; rtol = 7.0e-3)) # Dymola has the nodes of the fuel elsewhere: with them there all agree within 0.01 %, see docs/transform-findings.md
     @test sol(99.0; idxs = core.coolant.T[4]) ≈ 563.034 atol = 0.001
 end
 
@@ -39,6 +39,8 @@ end
     each = shares / sum(shares) * 1.0e9 / abs(m_flow)
     expected = enthalpy(Water(), 156.5e5, 520.0) .+ (m_flow > 0 ? cumsum([each;]) : reverse(cumsum(reverse(each))))
     @test [final(sol, core.coolant.h[k]) for k in 1:n] ≈ expected rtol = 1.0e-4
+    rho, T = [final(sol, core.coolant.rho[k]) for k in 1:n], [final(sol, core.coolant.T[k]) for k in 1:n]
+    @test final(sol, core.T_coolant) ≈ sum(rho .* T) / sum(rho)
 end
 
 @testset "feedback without critical: the power settles where it makes up for the reactivity" begin
@@ -54,6 +56,11 @@ end
     # The same rods in channels of 4
     s4, r4 = simulate(between(rods(4, 250), LinearLiquid(); m_flow = 20.0, T = 300.0, p = 1.0e6), 2000.0)
     @test r4(20.0; idxs = s4.core.kinetics.Q_total) ≈ r(20.0; idxs = s.core.kinetics.Q_total) rtol = 1.0e-5
+    # Rods that lose no heat
+    bare = (; coolant..., heat_transfer = ConstantCoefficient(0.0))
+    cut_off = CoreChannel(; name = :core, coolant = bare, fuel = (; fuel..., start = FixedStart(T = 400.0)), kinetics = (; Q_nominal = 1.0e6, Q_fission = nothing), n = 1)
+    s0, r0 = simulate(between(cut_off, LinearLiquid(); m_flow = 0.0, T = 300.0, p = 1.0e6), 0.01)
+    @test abs(final(r0, s0.core.fuel.outer.Q_flow[1])) < 1.0e-9 && final(r0, s0.core.kinetics.Q_total) ≈ 1.0e6
     @test_throws ArgumentError pwr(; kinetics = (; Q_nominal = 1.0e9, critical = false))
 end
 
@@ -69,7 +76,6 @@ end
     after = final(sol, sys.core.kinetics.Q_decay)
     @test after ≈ 3.0e9 / (1 + sum(TRACE_DECAY_HEAT.fractions)) * sum(@. TRACE_DECAY_HEAT.fractions * exp(-TRACE_DECAY_HEAT.lambdas * 1988)) rtol = 0.02 # and a little from the last neutrons
     heat = -sum(final(sol, sys.core.fuel.outer.Q_flow[k]) for k in 1:3)
-    @show heat final(sol, sys.core.kinetics.Q_total) final(sol, sys.core.coolant.m_flow[4]) * 50000
     @test heat ≈ final(sol, sys.core.kinetics.Q_total) rtol = 0.01
     @test final(sol, sys.core.coolant.h[3]) ≈ enthalpy(Water(), 155.0e5, 565.0) + heat / 170 rtol = 2.0e-3
 end

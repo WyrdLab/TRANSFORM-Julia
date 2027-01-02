@@ -9,26 +9,29 @@ A reactor core: fuel rods, the coolant that flows along them, and the power, eac
   `area` and the `hydraulic_diameter` between the rods. The heat transfer is `TwoRegionNusselt()` unless you give another; for water that may boil, as when the flow is lost, give
   `BoilingTube()` and a [`FixedStart`](@ref).
 - `fuel = (; layers, start, ...)`: the keywords of a [`FuelRod`](@ref). Its length and number come from here.
-- `kinetics = (; Q_nominal, ...)`: the keywords of [`PointKinetics`](@ref), for all channels together. Here `critical = true` unless you change it: the power is steady at the start. With
+- `kinetics = (; Q_nominal, ...)`: the keywords of [`PointKinetics`](@ref), for all channels together. Here `critical = true` unless you change it: the fission power is steady at the start. With
   `Q_fission` you give the power yourself.
 - `n_rods` in one channel, and `n_parallel` equal channels. The flows at `port_a` and `port_b` are those of all channels. To change them after compiling, set `fuel.n_parallel`, which is the
   number of all rods, and `coolant.n_parallel`.
 - `shares`: the heat of each piece in relation to the others.
 - `alpha_fuel`, `alpha_coolant`: what one kelvin more adds to the reactivity, for the mean temperature of the fuel and that of the coolant by mass. A number or an expression. A core that
   holds its power by itself has negative ones.
-- `T_fuel_ref`, `T_coolant_ref`: where these add nothing. Needed only with `critical = false`: otherwise only the change since the start counts.
+- `T_fuel_ref`, `T_coolant_ref`: where these add nothing. Needed with `critical = false`, and where `alpha_fuel` or `alpha_coolant` change during the run. Otherwise only the change of
+  the temperatures since the start counts.
 
-All heat, decay heat too, is made in the fuel. The parts are `core.coolant`, `core.fuel` and `core.kinetics`. `T_coolant` is the mean temperature of the coolant.
+All heat, decay heat too, is made in the fuel, and the coolant gets it from the rods only. An absorber in the coolant does not change the reactivity yet. Fission products need the volume of all
+the fuel as `V`, which does not follow the rods. The parts are `core.coolant`, `core.fuel` and `core.kinetics`. `T_coolant` is the mean temperature of the coolant.
 """
 @component function CoreChannel(;
         name, coolant, fuel, kinetics, n = 10, n_rods = 1, n_parallel = 1, shares = ones(n), alpha_fuel = 0, alpha_coolant = 0, T_fuel_ref = nothing, T_coolant_ref = nothing
     )
     medium = coolant.medium
-    get(kinetics, :critical, true) || haskey(kinetics, :Q_fission) || (T_fuel_ref !== nothing && T_coolant_ref !== nothing) ||
+    power_given = get(kinetics, :Q_fission, nothing) !== nothing
+    get(kinetics, :critical, true) || power_given || (T_fuel_ref !== nothing && T_coolant_ref !== nothing) ||
         throw(ArgumentError("with critical = false, give T_fuel_ref and T_coolant_ref"))
     coolant = GenericPipe(; name = :coolant, heat_transfer = TwoRegionNusselt(), wall_found = true, coolant..., n, n_parallel)
     fuel = FuelRod(; name = :fuel, fuel..., n, length = nothing, n_parallel = n_rods * n_parallel)
-    kinetics = PointKinetics(; name = :kinetics, critical = !haskey(kinetics, :Q_fission), kinetics..., feedback = true)
+    kinetics = PointKinetics(; name = :kinetics, critical = !power_given, kinetics..., feedback = true)
     @named port_a = FluidPort(; medium)
     @named port_b = FluidPort(; medium)
     q = Quantities()

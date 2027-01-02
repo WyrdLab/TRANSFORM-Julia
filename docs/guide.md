@@ -382,8 +382,9 @@ A `CoreChannel` joins three things that exist on their own too: `GenericPipe` fo
 
 - This is one rod with the water around it, ten thousand times. `RodDuct` is a bundle in a duct, with `n_rods` in each. The layers go from the inside out: material, thickness in m, nodes.
 - `rho` in `kinetics` is the reactivity from outside, such as that of control rods: a number or an expression. The temperatures add `alpha_fuel` and `alpha_coolant` for each kelvin.
-- The core is critical at the start: a constant `core.kinetics.rho_critical` makes up for everything else, so you need no reference temperatures. Set `critical = false` and give them if you know them.
+- The core is critical at the start: a constant `core.kinetics.rho_critical` makes up for everything else, so you need no reference temperatures as long as the coefficients are constant. Set `critical = false` and give them if you know them.
 - `core.kinetics.Q_total` is the power with the decay heat, `core.fuel.T_fuel` and `core.T_coolant` are the temperatures that count for the reactivity.
+- An absorber in the coolant, such as boron, does not change the reactivity yet, and a heated duct wall is not there.
 - To give the power yourself, set `Q_fission` in `kinetics`. `shares` is its shape along the rods.
 
 A whole plant loop, with a pump, a steam generator, and a tank whose pressure is held:
@@ -415,8 +416,8 @@ Nothing tells the core to make more power. At the lower pressure the water in th
 
 - **A reactor at rest gives the solver nothing to see**, so it can step over a short push. Name its times in `tstops` and limit the steps with `dtmax`, as above, whenever `rho` changes for a while.
 - For a steady start use `SteadyStart` for coolant and fuel. It was found in all of 225 trials with liquid water, with the flow in either direction. Where the water boils use `FixedStart`.
-- If the flow may stop, give the coolant `heat_transfer = BoilingTube()`. The run ends where the steam reaches 1073 K.
-- A core that is shut down for long needs a source of neutrons, `Q_external`, and a small `abstol`: its power falls to a part in 10⁹.
+- If the flow may stop, give the coolant `heat_transfer = BoilingTube()`. The run ends where the steam reaches 1073 K. A core that starts without flow needs the solver `careful` of the next section.
+- A core that is shut down for long needs a source of neutrons, `Q_external`, and a small `abstol`: its fission power falls to a part in 10⁹.
 - `fission_products = iodine_and_xenon(V = ..., Sigma_f = ...)` adds the xenon, and `history` starts precursors and decay heat from the power of the days before.
 
 ## Solvers and tolerance

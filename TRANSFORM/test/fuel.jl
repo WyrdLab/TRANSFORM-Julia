@@ -42,11 +42,12 @@ end
     @named rod = FuelRod(; layers, r_inner = 0.001, length = 1.0, n = 2, n_parallel = 3, heat = 2500.0, start = FixedStart(T = 600.0))
     sys, sol = simulate(cooled(rod, 600.0, 2), 600.0; tol = 1.0e-7)
     @test final(sol, sys.rod.T[1, 1]) - 600 ≈ 30.4860229 rtol = 2.0e-3
-    # All heat in the lower of two pieces: the upper one is heated through the rod
-    @named rod = FuelRod(; layers = [Layer(solid(100.0), 0.005, 2)], length = 0.1, n = 2, heat = [50.0, 0.0], start = SteadyStart(T = 600.0))
-    sys, sol = simulate(cooled(rod, 600.0, 2), 1.0)
-    @test -[final(sol, sys.rod.outer.Q_flow[k]) for k in 1:2] ≈ [50 - final(sol, sys.rod.Q_flow_z[1, 2] + sys.rod.Q_flow_z[2, 2]), final(sol, sys.rod.Q_flow_z[1, 2] + sys.rod.Q_flow_z[2, 2])]
-    @test final(sol, sys.rod.Q_flow_z[1, 2]) > 0
+    # All heat made in the lower of two pieces and taken from the upper one goes up the rod
+    @named rod = FuelRod(; layers = [Layer(solid(100.0), 0.005, 2)], length = 0.1, n = 2, heat = [50.0, 0.0], start = FixedStart(T = 600.0))
+    @named taken = FixedHeatFlow(; Q_flow = [0.0, -50.0], n = 2)
+    sys, sol = simulate(System([connect(rod.outer, taken.port)], t, [], []; name = :m, systems = [rod, taken]), 1000.0)
+    lower, upper = [final(sol, (sys.rod.T[1, k] + sys.rod.T[2, k] * 3) / 4) for k in 1:2] # by the area of the rings
+    @test lower - upper ≈ 50 * 0.05 / (100 * π * 0.005^2) rtol = 1.0e-6
 end
 
 @testset "materials: values from the sources" begin
@@ -67,6 +68,9 @@ end
     for (shape, area, wetted) in ((:square, 0.00229893811, 0.30053097), (:hexagonal, 0.00196400168, 0.27373606), (:round, 0.00176243344, 0.257610589))
         @test size_of(RodDuct(; width = 0.05, length = 1.0, shape, n_unheated = 1), 0.008, 3) ≈ [area, 4 * area / wetted, 3π * 0.008] rtol = 1.0e-7
     end
+    bare, wired = [size_of(RodDuct(; width = 0.05, length = 1.0, wire), 0.008, 19) for wire in (0.0, 0.001)]
+    @test wired[1:2] ≈ [bare[1] - 19π / 4 * 0.001^2, 4 * (bare[1] - 19π / 4 * 0.001^2) / (4 * bare[1] / bare[2] + 19π * 0.001)]
+    @test wired[3] ≈ bare[3] # no heat from the wire
     @test size_of(RodLattice(pitch = 0.012, length = 2.0), 0.01, 1) ≈ [0.012^2 - π / 4 * 0.01^2, 4 * (0.012^2 - π / 4 * 0.01^2) / (π * 0.01), π * 0.01]
     @test size_of(RodLattice(pitch = 0.012, length = 2.0, pattern = :triangular), 0.01, 1)[1] ≈ sqrt(3) / 2 * 0.012^2 - π / 4 * 0.01^2
 end

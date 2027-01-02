@@ -2,7 +2,7 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 134 ported, 82 replaced, 92 left out, 979 not yet.
+1287 classes: 134 ported, 81 replaced, 92 left out, 980 not yet.
 
 Materials ported: `Media.Solids.SS316` as `SS316`, `UO2` as `UO2`, `ZrNb_E125` as `ZrNb`, `Helium` as `HeliumGap`; trace substances as `WithTraces`; water of the Modelica Standard Library as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
@@ -1049,8 +1049,8 @@ To be recorded when a license is free:
 | `ClosureRelations.Geometry.Models.CoreSubchannels.Assembly` | ported as `RodDuct`, without the half, third and sixth of a hexagon |
 | `ClosureRelations.Geometry.Models.CoreSubchannels.Generic` | replaced by `Shell` with `area` and `hydraulic_diameter` |
 | `ClosureRelations.Geometry.Models.CoreSubchannels.SquareSubChannel` | ported as `RodLattice`, the channel in the centre |
-| `ClosureRelations.Geometry.Models.CoreSubchannels.TriangularSubChannel` | ported as `RodLattice`, the channel in the centre |
-| `CoreSubchannels.Regions_1` | ported as `CoreChannel` |
+| `ClosureRelations.Geometry.Models.CoreSubchannels.TriangularSubChannel` | ported as `RodLattice`, the channel in the centre, for a whole rod and not half a one, without a wire |
+| `CoreSubchannels.Regions_1` | ported as `CoreChannel`, without the heat through a duct wall and the reactivity of absorbers in the coolant |
 | `CoreSubchannels.Regions_2` | ported as `CoreChannel` |
 | `CoreSubchannels.Regions_3` | ported as `CoreChannel` |
 | `DoseCalculations.Dose_AlphaBetaTissue` | not yet |
@@ -1094,7 +1094,7 @@ To be recorded when a license is free:
 | `ReactorKinetics.Reactivity.FissionProducts_withDecayHeat` | not yet |
 | `ReactorKinetics.Reactivity.TraceSubstances` | not yet |
 | `ReactorKinetics.SparseMatrix.PointKinetics_L1_atomBased_external_sparseMatrix` | not yet |
-| `ReactorKinetics.SparseMatrix.PointKinetics_L1_powerBased_sparseMatrix` | replaced by `PointKinetics` |
+| `ReactorKinetics.SparseMatrix.PointKinetics_L1_powerBased_sparseMatrix` | not yet: it follows the fissile atoms too |
 | `ReactorKinetics.SparseMatrix.Data.Isotopes.Isotopes_TeIXeU` | not yet |
 | `ReactorKinetics.SparseMatrix.Data.Isotopes.Isotopes_null` | not yet |
 | `ReactorKinetics.SparseMatrix.Data.Isotopes.PartialIsotopes` | not yet |

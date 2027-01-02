@@ -124,7 +124,7 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
             # The same equation twice. Over T, ModelingToolkit can solve it for neither side and leaves it to the solver. From the first form it leaves the sum of the heat
             # flows at the port, and for thousands of pipes the rounding error of that is above the tolerance of the start: a core found its steady state in 0 of 7 trials with the
             # first and in 225 of 225 with the second. Where the temperature is given, the second leaves one equation more, and ModelingToolkit 11.50 then fails at some starts
-            push!(eqs, wall_found ? (heat_port.T[i] - T[i]) / T[i] ~ Q_flow[i] / (UA * T[i]) : Q_flow[i] ~ UA * (heat_port.T[i] - T[i]))
+            push!(eqs, wall_found ? (heat_port.T[i] - T[i]) / T[i] ~ Q_flow[i] / (max(UA, 1.0e-12) * T[i]) : Q_flow[i] ~ UA * (heat_port.T[i] - T[i]))
             push!(eqs, heat_port.Q_flow[i] ~ n_parallel * Q_flow[i])
         end
     end

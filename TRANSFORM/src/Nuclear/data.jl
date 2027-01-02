@@ -58,7 +58,7 @@ const ANS_ENERGY = [202.2, 205.5, 211.2, 213.7] # MeV per fission, with the deca
     ans_decay_heat(; fissions = [1, 0, 0, 0], captures = 0)
 
 The [`DecayHeat`](@ref) of the standard ANSI/ANS-5.1 in 94 groups. `fissions` are the shares of U-235, U-238 (fast), Pu-239 and Pu-241, `captures` the neutrons caught in U-238 per
-fission, which make U-239 and Np-239. TRANSFORM: `decayHeat_94_ANS`.
+fission, which make U-239 and Np-239. A fission of U-235 gives 189.0 MeV without this heat. TRANSFORM: `decayHeat_94_ANS`.
 """
 function ans_decay_heat(; fissions = [1, 0, 0, 0], captures = 0)
     shares = fissions / sum(fissions)

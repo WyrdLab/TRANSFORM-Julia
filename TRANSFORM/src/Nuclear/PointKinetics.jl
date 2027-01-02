@@ -9,13 +9,13 @@ The power of a reactor whose fuel stays in place. TRANSFORM: `Nuclear.ReactorKin
 - `Q_nominal`: the power in W, with the decay heat. `Q_start`: that at the start.
 - `rho`: the reactivity from outside, for example of control rods: a number, or an expression in time. 0.001 is 100 pcm.
 - `feedback = true`: adds a variable `rho_feedback`, for which the model around gives an equation, for example with the temperature of the fuel. A [`CoreChannel`](@ref) does this.
-- `critical = true`: adds the reactivity `rho_critical`, which stays as it is and makes the power steady at the start. `rho` and the feedback then count from there.
+- `critical = true`: adds the reactivity `rho_critical`, which stays as it is and makes the fission power steady at the start, if it is above 0. `rho` and the feedback then count from there.
 - `precursors`: [`PrecursorGroups`](@ref). `Lambda`: the generation time of the prompt neutrons in s.
-- `decay_heat`: a [`DecayHeat`](@ref), or none. `fission_products`: [`FissionProducts`](@ref), or none; they count with the change since the start.
+- `decay_heat`: a [`DecayHeat`](@ref), or none. `fission_products`: [`FissionProducts`](@ref), or none; they count with the change since the start. With `ans_decay_heat` give them its energy of a fission, `w_f`.
 - `Q_external`: the power from a source of neutrons, as `Lambda` times the rate at which it alone would raise the power. A reactor that is shut down for long needs one.
 - `Q_fission`: gives the fission power, a number or an expression in time, and leaves out the balance of the neutrons.
 - `history`: rows of `[time power]` up to the start, with the decay heat. Precursors and decay heat then start as this left them, and the power starts with the last one. Without it all
-  start as after long operation at `Q_start`.
+  start as after long operation at `Q_start`. To change the history or the groups, build the model again.
 
 `Q_total` is the sum of `Q_fission` and `Q_decay`; `rho_total` the reactivity. Inside, all is counted in parts of `Q_nominal`, and each group over its amount at steady nominal power: so the
 absolute tolerance of the solver is one of the power, and a reactor far below its power needs a small one.
@@ -56,8 +56,9 @@ absolute tolerance of the solver is one of the power, and a reactor far below it
         c_start, e_start = fill(power_start, nC), fill(power_start, length(l_decay))
     else
         last_power, amounts = after_history(history, [groups.lambdas; heat === nothing ? [] : heat.lambdas], [zeros(nC); heat === nothing ? [] : heat.fractions])
-        append!(pars, @parameters power_start = last_power / ModelingToolkit.getdefault(Q_nominal) amounts_start[1:length(amounts)] = amounts / ModelingToolkit.getdefault(Q_nominal))
-        c_start, e_start = amounts_start[1:nC], amounts_start[(nC + 1):length(amounts)]
+        append!(pars, @parameters Q_fission_start = last_power [description = "Fission power at the end of the history in W"] amounts_start[1:length(amounts)] = amounts [description = "Steady fission power in W that would hold each group where the history left it"])
+        power_start = Q_fission_start / Q_nominal
+        c_start, e_start = [amounts_start[j] / Q_nominal for j in 1:nC], [amounts_start[j] / Q_nominal for j in (nC + 1):length(amounts)]
     end
     starts = Any[c => collect(c_start)]
 
@@ -105,7 +106,8 @@ absolute tolerance of the solver is one of the power, and a reactor far below it
         steady = []
         for j in 1:nP
             products.parents[j] < j || throw(ArgumentError("a fission product comes after its parent"))
-            push!(steady, source(j, power_start, steady) / (lambdas_products[j] + sigmas[j] * flux_at(power_start)))
+            loss = lambdas_products[j] + sigmas[j] * flux_at(power_start)
+            push!(steady, ifelse(loss > 0, source(j, power_start, steady) / loss, 0)) # one that stays for ever starts with none
             push!(eqs, N[j] ~ unit * x[j], D(x[j]) ~ (source(j, power, N) - (lambdas_products[j] + sigmas[j] * flux) * N[j]) / unit)
         end
         worth(amount) = -sum(sigmas[j] * amount[j] for j in 1:nP) / (nu * Sigma_f * V)
@@ -118,8 +120,8 @@ end
 """
     after_history(history, lambdas, fractions)
 
-What a history of the power leaves behind. `history` has a row `[time power]` for each point, straight lines between them and two rows with the same time for a jump; the power is that with the heat
-`fractions` of the groups. Gives the last fission power, and for each group its amount over that at steady 1 W. All groups start empty, so begin the history early enough.
+What a history of the power leaves behind. `history` has a row `[time power]` for each point and two rows with the same time for a jump; the power is that with the heat
+`fractions` of the groups. The fission power goes in a straight line from one point to the next. Gives the last fission power, and for each group its amount over that at steady 1 W. All groups start empty, so begin the history early enough.
 TRANSFORM: `Initial_powerBased_powerHistory`.
 """
 function after_history(history, lambdas, fractions)

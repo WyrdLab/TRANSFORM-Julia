@@ -47,8 +47,10 @@ end
     @test sol(0.0; idxs = [sys.Q_decay, sys.Q_total]) ≈ [12966.5225236, 22966.5225236] rtol = 1.0e-9
     (; betas, lambdas) = TRACE_PRECURSORS
     @test sol[sys.c][1] .* betas ./ lambdas * 1.0e6 / 1.0e-5 ≈ [43672.15154, 594401.624343, 8496121.85002, 10633602.0875, 43904204.6834, 19862563.6522] rtol = 1.0e-9
-    # The decay heat goes on as it would without a reactor: what the little fission power adds is below 1 %
-    @test final(sol, sys.Q_decay) < 12966.5
+    # The watts of the history stay when the nominal power is changed
+    changed = ODEProblem(sys, [sys.Q_nominal => 2.0e6], (0.0, 1.0))
+    @test solve(changed, FBDF(); reltol = 1.0e-8, abstol = 1.0e-8)(0.0; idxs = [sys.Q_decay, sys.Q_total]) ≈ [12966.5225236, 22966.5225236] rtol = 1.0e-9
+    @test final(sol, sys.Q_decay) ≈ 11436.816 rtol = 1.0e-5 # integrated separately
 end
 
 @testset "xenon after a change of the power and a shutdown, as in Dymola" begin # Xenon_PowerChange
@@ -60,4 +62,11 @@ end
     @test sol(times; idxs = sys.N[2]).u ≈ [5.22028311e22, 4.2480807e22, 2.61163315e22, 8.13719838e21, 7.64428598e19] rtol = 1.0e-5
     @test sol(times; idxs = sys.N[3]).u ≈ [6.97104699e21, 1.0367292e22, 6.3864533e21, 1.39336835e22, 1.19673083e21] rtol = 1.0e-5
     @test sol(times; idxs = sys.rho_products).u .- 0.0242050234 ≈ [-0.0242050234, -0.0359975398, -0.0221751835, -0.048380848, -0.00415531546] rtol = 1.0e-5
+end
+
+@testset "a fission product that stays for ever starts with none, as in TRANSFORM" begin # FissionProducts_DefaultStart
+    stable = FissionProducts(names = [:x], lambdas = [0.0], sigmas = [0.0], yields = [0.05], parents = [0], V = 1.0, Sigma_f = 1.0)
+    @named core = PointKinetics(; Q_nominal = 4.0e8, fission_products = stable)
+    sys, sol = simulate(core, 1000.0)
+    @test sol[sys.N[1]][[1, end]] ≈ [0, 6.2414e20] rtol = 1.0e-4
 end
