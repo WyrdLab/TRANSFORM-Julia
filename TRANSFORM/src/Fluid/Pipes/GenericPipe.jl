@@ -223,8 +223,9 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
         end
     end
 
-    # The search for a steady state begins with a little flow. With none nothing ties the temperatures between two fluids to those at the ends, and the first step went astray
-    fall = start isa SteadyStart ? 1.0e-5 : 0
+    # The search for a steady state begins with a little flow. With none nothing ties the temperatures between two fluids to those at the ends, and the first step went astray.
+    # But where the flow is 0 the search then swings around it, because the flow goes with the root of the pressure loss. So pressures given one by one stay as they are
+    fall = start isa SteadyStart && start.p isa Number ? 1.0e-5 : 0
     start_values = [p => [p_start[i] * (1 - fall * i) for i in 1:n], h => h_start]
     # In units of 10 g/s and 10 kW, see ADR 5
     balances = [[100 * m_b[i] for i in 1:n]; [E_b[i] / 1.0e4 for i in 1:n]]

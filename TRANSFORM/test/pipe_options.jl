@@ -132,6 +132,16 @@ end
     R = 1 / (500 * π * 0.05) + log(0.028 / 0.025) / (2π * 20) + log(0.068 / 0.028) / (2π * 0.05)
     @test final(sol, sum(sys.pipe.heat_port.Q_flow[i] for i in 1:2)) ≈ -3 * 110 * 2 / R rtol = 2.0e-3
     @test final(sol, sys.pipe.wall_2.r_inner) ≈ 0.028
+    # At rest and heated, in a steady state from the start: all volumes as warm as one alone, by hand. From one number for the pressure the search failed for 3 and more
+    still = LinearLiquid(rho_ref = 850.0, cp = 1270.0, lambda = 65.0, kappa_T = 1.0e-10)
+    @named pipe = PipeWithWall(;
+        medium = still, geometry = StraightPipe(diameter = 0.05, length = 2.0), material = (steel, wool), thickness = (0.003, 0.04), n_r = (2, 6), n = 4, n_parallel = 3, heat_transfer = ConstantCoefficient(500.0),
+        Q_gen = 50.0, start = SteadyStart(p = fill(2.0e5, 4), T = 500.0), start_wall = (SteadyStart(T = 500.0), SteadyStart(T = 400.0))
+    )
+    @named outside = FixedTemperature(; T = 300.0, n = 4)
+    sys, sol = in_a_row(pipe, still, 1.0; m_flow = 0.0, T = 500.0, more = [connect(outside.port, pipe.heat_port)], parts = [outside])
+    @test sol(0.0; idxs = sys.pipe.pipe.T) .- 300 ≈ fill(100 * R, 4) rtol = 0.03 # 6 layers of wool
+    @test sol(0.0; idxs = sum(sys.pipe.heat_port.Q_flow[i] for i in 1:4)) ≈ -600 rtol = 1.0e-8
 end
 
 @testset "plug flow, as in Dymola" begin

@@ -91,7 +91,7 @@ The price is that a number can be changed after compiling and an expression cann
 
 - `FixedStart(p = ..., T = ...)`: the run starts there.
 - `SteadyStart(p = ..., T = ...)`: the run starts where nothing changes. The values only say where to search, except the concentrations `C` of traces, which start at the given values.
-  Give `solve` the option `initializealg = newton_start()`: the usual search begins with rougher methods, and may stop with a `SingularException`.
+  Give `solve` the option `initializealg = newton_start()`: the usual search begins with rougher methods, and may stop with a `SingularException`. Where nothing flows, give the pressure of each volume, as in `p = fill(2.0e5, n)`: from one number for all the search begins with a small flow, and may not find back to none.
 
 Each value is a number or a vector with one for each volume. Inside, this is the difference between `initial_conditions` (fixed) and `guesses`; a user can override either in the `ODEProblem`.
 
