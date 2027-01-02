@@ -1,4 +1,4 @@
-export PrecursorGroups, TRACE_PRECURSORS, FLIBE_PRECURSORS, DecayHeat, TRACE_DECAY_HEAT, ans_decay_heat, FissionProducts, iodine_and_xenon, after_history
+export PrecursorGroups, TRACE_PRECURSORS, FLIBE_PRECURSORS, DecayHeat, TRACE_DECAY_HEAT, ans_decay_heat, after_history
 
 """
     PrecursorGroups(; lambdas, betas)
@@ -71,31 +71,3 @@ function ans_decay_heat(; fissions = [1, 0, 0, 0], captures = 0)
         fractions = [reduce(vcat, [s * a ./ l for (s, a, l) in zip(shares, ANS_HEAT, ANS_LAMBDA)]); of_captures] / w_f
     )
 end
-
-"""
-    FissionProducts(; names, lambdas, sigmas, yields, parents, V, Sigma_f, nu = 2.4, w_f = 200e6 * 1.6022e-19)
-
-Fission products that absorb neutrons, spread evenly in the fuel. For each: the decay constant in 1/s, the absorption cross-section in m², the atoms made by a fission, and the place in the list of what it
-comes from by decay (0 for nothing; a parent comes before its product). `V` is the volume of all the fuel in m³ and `Sigma_f` its macroscopic fission cross-section in 1/m: with the power they
-set the neutron flux. `nu` is the number of neutrons and `w_f` the energy of a fission in J. See [`iodine_and_xenon`](@ref).
-"""
-Base.@kwdef struct FissionProducts
-    names::Vector{Symbol}
-    lambdas::Vector{Float64}
-    sigmas::Vector{Float64}
-    yields::Vector{Float64}
-    parents::Vector{Int}
-    V::Float64
-    Sigma_f::Float64
-    nu::Float64 = 2.4
-    w_f::Float64 = 200.0e6 * 1.6022e-19
-end
-
-"""
-    iodine_and_xenon(; V, Sigma_f, options...)
-
-Te-135, I-135 and Xe-135 from the thermal fission of U-235, as [`FissionProducts`](@ref). Data: Stacey, Nuclear Reactor Physics, chapter 6. TRANSFORM: `fissionProducts_TeIXe_U235`.
-"""
-iodine_and_xenon(; options...) = FissionProducts(;
-    names = [:Te135, :I135, :Xe135], lambdas = log(2) ./ [19, 23760, 32760], sigmas = [0, 0, 2.6e-22], yields = [0.061, 0, 0.003], parents = [0, 1, 2], options...
-)

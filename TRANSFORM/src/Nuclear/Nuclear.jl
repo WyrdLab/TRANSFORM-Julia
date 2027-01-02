@@ -3,11 +3,17 @@ module Nuclear
 
 using ModelingToolkit
 using ModelingToolkit: t_nounits as t, D_nounits as D
+using Symbolics: @register_symbolic
 using ..Utilities, ..Media, ..HeatAndMassTransfer, ..Fluid
 
 include("data.jl")
+include("nuclides.jl")
+include("fission_products.jl")
 include("PointKinetics.jl")
+include("FlowingFuel.jl")
 include("FuelRod.jl")
 include("CoreChannel.jl")
+include("FuelSaltChannel.jl")
+include("dose.jl")
 
 end

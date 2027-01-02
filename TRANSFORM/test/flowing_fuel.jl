@@ -1,0 +1,154 @@
+# Fuel that flows, against TRANSFORM's tests, whose references were integrated separately with scipy
+include("setup.jl")
+
+# Volumes of fuel, each with its own atoms, joined by what flows from one to the next
+function volumes_of_fuel(fuel, start, nuclides; flows = (N, i, k) -> 0)
+    n, nN = size(start)
+    @variables (N(t))[1:n, 1:nN]
+    eqs = [
+        [D(N[i, k]) ~ (fuel.made[i, k] + flows(N, i, k)) / 1.0e14 for i in 1:n for k in 1:nN]
+        [fuel.atoms[i, k] ~ 1.0e14 * N[i, k] for i in 1:n for k in 1:nN]
+    ]
+    return System(eqs, t, [N], []; name = :m, systems = [fuel], initial_conditions = [N => start / 1.0e14])
+end
+
+@testset "isotopes and precursors after a step of the reactivity, as in Dymola" begin # SparseMatrix_AtomBased
+    nuclides = merge(Nuclides(TRACE_PRECURSORS), URANIUM_XENON)
+    shares, U, Xe, Q = [0.2, 0.5, 0.3], [2.0e24, 4.0e24, 3.0e24], [4.0e18, 3.0e18, 2.0e18], 5.0e7
+    fissions = shares * Q / (200 * 1.6022e-13)
+    start = hcat((β * 2.43 * fissions / λ for (β, λ) in zip(TRACE_PRECURSORS.betas, TRACE_PRECURSORS.lambdas))..., 0.061 * fissions * 19 / log(2), fill(1.0e20, 3), Xe, U)
+    @named fuel = FlowingFuel(; Q_nominal = Q, nuclides, n = 3, shares, rho = 0.005 - 2.0e-5 * (20 + 5t), Lambda = 2.0e-4, neutron_source = 1.0e16)
+    sys, sol = simulate(volumes_of_fuel(fuel, start, nuclides), 20.0)
+    f = sys.fuel
+    results = [f.Q_fission, sum(f.heat[i] for i in 1:3), f.heat[2], f.rho_total, f.atoms[2, 5], f.made[1, 9], f.made[3, 10]]
+    for (time, values) in (
+            (0.0, [50000000.0, 50037208.0, 25018522.0, 0.00282371882, 8.25312927e16, 1005765380000000.0, -5.47412652e17]),
+            (5.0, [272182560.0, 272238784.0, 136119312.0, 0.00232309336, 1.19996009e17, -7023386610000000.0, -2.97992363e18]),
+            (20.0, [417400320.0, 417552768.0, 208776304.0, 0.000841000758, 3.15717308e17, -1.13482807e16, -4.56980425e18]),
+        )
+        @test sol(time; idxs = results) ≈ values rtol = 1.0e-5
+    end
+end
+
+@testset "captures that release energy, below critical with a neutron source" begin # SparseMatrix_CaptureEnergy
+    (; names, data) = URANIUM_XENON
+    w_capture = (Xe135 = 60 * 1.6022e-13, U235 = 20 * 1.6022e-13)
+    nuclides = merge(Nuclides(TRACE_PRECURSORS), Nuclides(names, [(; entry..., w_capture = get(w_capture, name, 0.0)) for (name, entry) in zip(names, data)]))
+    start = [zeros(2, 8) [6.0e20, 1.0e20] [2.0e25, 3.0e25]]
+    @named fuel = FlowingFuel(; Q_nominal = 1.0e8, nuclides, n = 2, shares = [0.3, 0.7], Lambda = 1.0e-3, neutron_source = 2.0e17)
+    sys, sol = simulate(volumes_of_fuel(fuel, start, nuclides), 30.0)
+    f = sys.fuel
+    results = [f.Q_fission, f.atoms[1, 6], f.atoms[2, 6], f.atoms[2, 3], f.made[1, 10]]
+    for (time, values) in (
+            (0.0, [1.0e8, 0, 0, 0, -9.46437756e17]),
+            (1.0, [118342840.0, 553846099000000.0, 1333118250000000.0, 1.23490714e16, -1.12004989e18]),
+            (30.0, [142247728.0, 1.6492931e16, 3.9694135e16, 5.68490934e16, -1.34664418e18]),
+        )
+        @test sol(time; idxs = results) ≈ values rtol = 1.0e-5
+        @test sol(time; idxs = results[2:3]) ≈ values[2:3] rtol = 1.0e-5 atol = 1.0e-3
+    end
+end
+
+@testset "fuel that flows through volumes whose neutrons are worth different amounts" begin # PointKinetics_NeutronWorth
+    shares, taus, tau_loop, Q = [0.2, 0.5, 0.3], [2.0, 3.0, 1.5], 10.0, 1.0e3
+    (; lambdas, betas) = TRACE_PRECURSORS
+    xenon = Nuclides(Xe135 = (sigma = 2.6e6barn,))
+    # Three volumes of the core and one for the rest of the loop. Xenon stays in place
+    flowing = ifelse(t < 5, 0.0, 1.0)
+    from(N, i, k) = i == 1 ? N[4, k] / tau_loop : N[i - 1, k] / taus[i - 1]
+    precursors(nu, w_f) = [β * nu / w_f * Q * s / λ for s in shares, (β, λ) in zip(betas, lambdas)]
+    function run(fuel, start, nX; loop = [fuel.atoms[i, k] ~ nothing for i in 1:0, k in 1:0])
+        @variables (N(t))[1:4, 1:6] (X(t))[1:3, 1:nX]
+        decay(k) = lambdas[k] * N[4, k]
+        eqs = [
+            [D(N[i, k]) ~ fuel.made[i, k] / 1.0e10 + flowing * (from(N, i, k) - N[i, k] / taus[i]) for i in 1:3 for k in 1:6]
+            [D(N[4, k]) ~ flowing * (N[3, k] / taus[3] - N[4, k] / tau_loop) - decay(k) for k in 1:6]
+            [fuel.atoms[i, k] ~ 1.0e10 * N[i, k] for i in 1:3 for k in 1:6]
+            [D(X[i, k]) ~ (nX == 1 ? 0 : fuel.made[i, 6 + k] / 1.0e20) for i in 1:3 for k in 1:nX]
+            [fuel.atoms[i, 6 + k] ~ 1.0e20 * X[i, k] for i in 1:3 for k in 1:nX]
+        ]
+        m = System(eqs, t, [N, X], []; name = :m, systems = [fuel], initial_conditions = [N => [start[1]; zeros(1, 6)] / 1.0e10, X => start[2] / 1.0e20])
+        sys = mtkcompile(m)
+        sol = solve(ODEProblem(sys, [], (0.0, 40.0)), FBDF(); reltol = 1.0e-9, abstol = 1.0e-9, tstops = [5.0])
+        @test SciMLBase.successful_retcode(sol)
+        return sol(TIMES; idxs = sys.fuel.Q_fission).u / Q
+    end
+    TIMES = [4.0, 6.0, 10.0, 20.0, 40.0]
+    w_f = 200.0e6 * 1.6022e-19
+    @named fuel = FlowingFuel(; Q_nominal = Q, nuclides = merge(Nuclides(TRACE_PRECURSORS), xenon), n = 3, V = 1, fissile = (; Sigma_f = 1.0), shares, importance = [0.4, 1.6, 0.7], critical = true, Lambda = 2.0e-4)
+    @test run(fuel, (precursors(2.4, w_f), reshape(2.4 * [0.02, 0.005, 0.01] / 2.6e-22, 3, 1)), 1) ≈ [1, 0.849775493, 0.434893847, 0.209733337, 0.112602592] rtol = 1.0e-4
+    (; names, data) = URANIUM_XENON
+    w_capture = (Xe135 = 60 * 1.6022e-13, U235 = 20 * 1.6022e-13)
+    list = Nuclides(names, [(; entry..., w_capture = get(w_capture, name, 0.0)) for (name, entry) in zip(names, data)])
+    atoms = [0 0 3.0e21 2.0e25; 0 0 2.0e20 3.0e25; 0 0 1.0e21 4.0e25]
+    energy = [(200 * 1.6022e-13 * 587.3e-28 * U + 60 * 1.6022e-13 * 2.6e-22 * Xe + 20 * 1.6022e-13 * 686.8e-28 * U) / (2.43 * 587.3e-28 * U) for (Xe, U) in eachrow(atoms[:, 3:4])]
+    start = [β / energy[i] * Q * shares[i] / λ for i in 1:3, (β, λ) in zip(betas, lambdas)]
+    @named fuel = FlowingFuel(; Q_nominal = Q, nuclides = merge(Nuclides(TRACE_PRECURSORS), list), n = 3, shares, importance = [3, 8, 2], rho = 0.042266, Lambda = 2.0e-4)
+    @test run(fuel, (start, atoms), 4) ≈ [1.00063968, 0.828499794, 0.411332011, 0.206631035, 0.11251948] rtol = 1.0e-4
+end
+
+@testset "tritium from $what" for (what, Q, shares, V, Sigma_f, Li6, Li7, Be9, more, t_end, expected) in (
+        ("beryllium", 1.0e9, [0.25, 0.75], [1.0, 0.5], 2.0, [0, 0], [0, 0], [2.0e27, 1.5e27], 5.0e-4, 2.0e8, [5.57817888e22, 4.17693949e22, 1.49710286e27, 347.591919e22]), # Tritium_FromBeryllium
+        ("lithium", 5.0e8, [0.3, 0.7], [0.4, 0.6], 20.0, [1.0e24, 1.0e24], [1.0e26, 1.0e26], [5.0e25, 5.0e25], 0, 2.0e7, [1.60520007e24, 4.21499779e23]), # Tritium_FromLithium
+    )
+    (; names, data) = FLIBE_ACTIVATION
+    # The first test raises the cross-section of Be-9
+    activation = Nuclides(names, [name == :Be9 ? (; entry..., sigma = entry.sigma + more * barn, captures_to = (; He6 = entry.sigma + more * barn)) : entry for (name, entry) in zip(names, data)])
+    nuclides = merge(activation, TRITIUM)
+    start = [Li6 Li7 Be9 [0, 0] [0, 0]]
+    @named fuel = FlowingFuel(; Q_nominal = Q, Q_fission = Q, nuclides, n = 2, shares, V, fissile = (; Sigma_f))
+    sys, sol = simulate(volumes_of_fuel(fuel, start, nuclides), t_end)
+    N(k) = [final(sol, sys.fuel.atoms[i, k]) for i in 1:2]
+    if what == "beryllium"
+        @test [N(1); N(3)[2]; sum(N(5))] ≈ expected rtol = 1.0e-5
+        @test N(1) ≈ expected[1:2] rtol = 1.0e-5
+    else
+        @test sum(N(1)) ≈ expected[1] rtol = 1.0e-5
+        @test sum(N(5)) ≈ expected[2] rtol = 1.0e-5
+        others = (1.0e26 * 1.0e-3 + 5.0e25 * 3.63e-3) * barn / (2.4 * Sigma_f) * sum(shares ./ V) # the result there is for Li-6 alone
+        @test final(sol, sys.fuel.rho_nuclides) ≈ -0.000469465333 - others rtol = 1.0e-5
+    end
+end
+
+@testset "uranium that burns up in fuel that stays" begin # SparseMatrix_DecayChain
+    Q = ifelse(t < 20000, 1.0, ifelse(t < 80000, 0.5, 0.0)) * 5.0e7
+    at_rest(; options...) = PointKinetics(; name = :core, Q_nominal = 5.0e7, Q_fission = Q, nuclides = URANIUM_XENON, options...)
+    function run(core)
+        sys = mtkcompile(core)
+        sol = solve(ODEProblem(sys, [], (0.0, 200000.0)), FBDF(); reltol = 1.0e-9, abstol = 1.0e-9, tstops = [20000.0, 80000.0])
+        @test SciMLBase.successful_retcode(sol)
+        return sys, sol
+    end
+    times = [20000.0, 80000.0, 200000.0]
+    sys, sol = run(at_rest(atoms = (; Te135 = 0, I135 = 0, Xe135 = 0, U235 = 2.0e25)))
+    @test sol(times; idxs = sys.N[4]).u ≈ [1.99635069e25, 1.99087638e25, 1.99087638e25] rtol = 1.0e-6
+    # From equilibrium, with the fuel held
+    sys, sol = run(at_rest(atoms = (; U235 = 2.0e25), held = (:U235,)))
+    @test sol([0.0; times]; idxs = sys.N[3]).u ≈ [2.7244255e20, 2.7244255e20, 3.07812625e20, 3.64480399e20] rtol = 1.0e-5
+    @test sol(times; idxs = sys.rho_products).u .- 0.0248171575 ≈ [-0.0248171575, -0.0280390624, -0.033201009] rtol = 1.0e-5
+    near_and_far = sum(λ * sys.N[j] * (near + 2far) for (j, (λ, near, far)) in enumerate(((e.lambda, e.w_near, e.w_far) for e in URANIUM_XENON.data)))
+    @test sol([0.0; times[2:3]]; idxs = near_and_far).u ≈ [102486.391, 56350.8086, 1952.82312] rtol = 1.0e-5
+end
+
+@testset "amounts after long operation" begin # EquilibriumAmounts_Loop: two nuclides that turn into each other
+    for (time, expected) in ((0.0, (8.99999983e20, 1.12499996e19)), (1.0, (1.61999996e22, 3.6449999e21)))
+        loop = Nuclides(fuel = (; captures_to = (; a = 0.06 * 500barn)), a = (lambda = 1.0e-6, sigma = 5.0e-24, captures_to = (; b = 5.0e-24)), b = (lambda = 4.0e-5, decays_to = (; a = 1)))
+        N = equilibrium(loop; flux = 1.0e17 + 1.7e18 * time, atoms = (; fuel = 3.0e24))
+        @test N ≈ [3.0e24, expected...] rtol = 1.0e-6
+        @test N[3] ≈ expected[2] rtol = 1.0e-6
+    end
+end
+
+@testset "data" begin # DataRecords_Sources
+    half_life(nuclides, name) = log(2) / nuclides.data[findfirst(==(name), nuclides.names)].lambda
+    @test half_life(fission_products_91(), :Sb125) ≈ 87098976.0 rtol = 1.0e-6
+    @test half_life(TRITIUM, :H3) ≈ 388789632.0 rtol = 1.0e-6
+    @test half_life(FLIBE_ACTIVATION, :He6) ≈ 0.8
+    # Decay heat after long operation over the power of 200 MeV per fission
+    heat(nuclides) = (N = equilibrium(nuclides; fissions = 1.0, flux = 0.0); sum((e.w_near + e.w_far) * e.lambda * N[j] for (j, e) in enumerate(nuclides.data)) / (200 * 1.6022e-13))
+    @test heat(fission_products_lumped()) ≈ sum(ans_decay_heat().fractions) * 189 / 200 rtol = 0.03
+    @test heat(fission_products_lumped(U235 = 0)) ≈ sum(ans_decay_heat(fissions = [0, 0, 1, 0]).fractions) * 198.5 / 200 rtol = 0.05
+    @test heat(iodine_and_xenon()) * 200000 ≈ 188.049744 + 135.555984 rtol = 1.0e-4
+    @test_throws ArgumentError merge(TRITIUM, TRITIUM)
+    @test_throws ArgumentError Nuclides(x = (half_life = 1,))
+end

@@ -55,7 +55,7 @@ end
 
 @testset "xenon after a change of the power and a shutdown, as in Dymola" begin # Xenon_PowerChange
     Q = ifelse(t < 4000, 1.0, ifelse(t < 260000, 0.5, 0.0)) * 8.0e8
-    @named core = PointKinetics(; Q_nominal = 8.0e8, Q_fission = Q, fission_products = iodine_and_xenon(V = 3.12, Sigma_f = 10.0))
+    @named core = PointKinetics(; Q_nominal = 8.0e8, Q_fission = Q, nuclides = iodine_and_xenon(), fissile = (V = 3.12, Sigma_f = 10.0))
     sys = mtkcompile(core)
     sol = solve(ODEProblem(sys, [], (0.0, 460000.0)), FBDF(); reltol = 1.0e-9, abstol = 1.0e-9, tstops = [4000.0, 260000.0])
     times = [0.0, 20000.0, 260000.0, 300000.0, 460000.0]
@@ -65,8 +65,7 @@ end
 end
 
 @testset "a fission product that stays for ever starts with none, as in TRANSFORM" begin # FissionProducts_DefaultStart
-    stable = FissionProducts(names = [:x], lambdas = [0.0], sigmas = [0.0], yields = [0.05], parents = [0], V = 1.0, Sigma_f = 1.0)
-    @named core = PointKinetics(; Q_nominal = 4.0e8, fission_products = stable)
+    @named core = PointKinetics(; Q_nominal = 4.0e8, nuclides = Nuclides(x = (yield = 0.05,)), fissile = (V = 1.0, Sigma_f = 1.0))
     sys, sol = simulate(core, 1000.0)
     @test sol[sys.N[1]][[1, end]] ≈ [0, 6.2414e20] rtol = 1.0e-4
 end
