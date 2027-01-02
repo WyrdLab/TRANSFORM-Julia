@@ -19,8 +19,8 @@ a [`Pump`](@ref), which then needs neither `efficiency` nor `power`. TRANSFORM: 
 - `power`: a [`PowerCurve`](@ref) of this pump, in place of the `efficiency`. A `curve` with flows below 0 needs it.
 
 Between two points a curve of this pump never leaves the range of their values. In TRANSFORM one that both rises and falls may (3 % less torque at one place of its `Pump_FourQuadrant_CurveSweep`),
-and it takes the nominal torque from a straight line between two points of a power curve. The `:westinghouse` set has only one point between speeds of 0 and -1 times the flow. What lies between is a guess, and up to
-twice the torque that TRANSFORM's guess gives.
+and it takes the nominal torque from a straight line between two points of a power curve. The `:westinghouse` set has only one point between speeds of 0 and -1 times the flow. What lies between is a guess, and
+the torque there can be several times that of TRANSFORM's guess.
 
 In a pump on a [`Shaft`](@ref) the torque is that of the map, also at rest.
 """
