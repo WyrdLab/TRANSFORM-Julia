@@ -61,7 +61,9 @@ end
 level(s::Sequence, t::Real) = t < s.start ? s.offset : s.offset + s.levels[searchsortedlast(s.times, mod(t - s.start + 1.0e-12 * s.period, s.period))]
 @register_symbolic level(s::Sequence, t)
 (s::Sequence)(t) = level(s, t)
-Symbolics.@register_derivative level(s, t) 2 0
+no_slope(t::Real) = zero(t)
+@register_symbolic no_slope(t)
+Symbolics.@register_derivative level(s, t) 2 no_slope(t)
 
 "    switch_times(s::Sequence, t_end)\n\nThe times up to `t_end` at which a [`Sequence`](@ref) jumps, for `solve(...; tstops = ...)`."
 switch_times(s::Sequence, t_end) = [x for n in 0:max(0, ceil(Int, (t_end - s.start) / s.period)) for x in s.start + n * s.period .+ s.times if 0 <= x <= t_end]

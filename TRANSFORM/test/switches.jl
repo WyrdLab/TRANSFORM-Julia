@@ -53,7 +53,7 @@ end
 
 @testset "what remembers" begin
     pulse = ifelse(t < 4, t - 3.3, t - 7)
-    early = ifelse(t < 1.5, 1.5 - t, ifelse(t < 5, (t - 3) * (3.9 - t), t - 8))
+    early = ifelse(t < 1.5, 1.5 - t, ifelse(t < 5, (t - 3) * (4.4 - t), t - 8))
     @named latch = Hysteresis(; signal = pulse, low = -Inf, high = 0)
     @named hold = TrackHold(; signal = 2t - 0.1t^2, trigger = pulse)
     @named switch = SwitchHold(; at_rise = 2t - 0.1t^2, at_fall = 3 - 0.7t, trigger = pulse)
@@ -62,7 +62,7 @@ end
     @test y[:, 1] == [0, 1, 1, 1, 1]
     @test y[:, 2] ≈ [0, 5.511, 7.5, 9.1, 9.1] rtol = 1.0e-5
     @test y[:, 3] ≈ [3, 5.511, 0.2, 9.1, 9.1] rtol = 1.0e-5
-    @test y[:, 4] ≈ [0, 2, 2.4, 2.4, 4.4] rtol = 1.0e-3
+    @test y[:, 4] ≈ [0, 2, 2.9, 2.9, 4.9] rtol = 1.0e-3
 
     input = min(1, max(-1, 10 * ifelse(t < 5, (t - 1) * (3 - t), (t - 7) * (9 - t))))
     slope = cos(2π * t / 8)
@@ -70,4 +70,43 @@ end
     @named falling = Stopwatch(; signal = max(input, slope))
     y = outputs(Equation[], [rising, falling], [rising.y, falling.y], [1, 3.5, 7, 9.5, 13, 16]; dtmax = 0.1)
     @test y ≈ [1 1; 3.5 0.5; 1 4; 0.5 6.5; 4 3; 2 6] rtol = 1.0e-5
+end
+
+@testset "when a switch changes" begin
+    @variables x(t) = 0.0
+    time_on(part, parts, span; options...) = (
+        @named m = System([D(x) ~ part.y], t, [x], []; systems = parts);
+        sol = solve(ODEProblem(mtkcompile(m), [], span), FBDF(); reltol = 1.0e-8, abstol = 1.0e-8, options...);
+        @test sol.retcode == ReturnCode.Success;
+        @test length(sol.t) < 300;
+        sol[x][end]
+    )
+    # A signal that comes to a threshold and stays there changes nothing
+    @named a = Hysteresis(; signal = min(t, 1), low = 0, high = 1)
+    @named b = Hysteresis(; signal = max(2 - t, 1), low = 1, high = 1.5)
+    @test time_on(a, [a, b], (0.0, 3.0); tstops = [1]) == 0
+    @test time_on(b, [a, b], (0.0, 3.0); tstops = [1]) ≈ 3
+    # The rest counts from when it went off, or from the start of the run
+    @named a = Hysteresis(; signal = ifelse(t < 10, 1, ifelse(t < 11, -1, 3)), low = 0, high = 2, min_off = 5)
+    @test time_on(a, [a], (0.0, 20.0); tstops = [10, 11]) ≈ 9 rtol = 1.0e-6
+    @named a = Hysteresis(; signal = 3, low = 0, high = 2, min_off = 5)
+    @test time_on(a, [a], (10.0, 20.0)) ≈ 5 rtol = 1.0e-6
+    # Switches that hang on each other change together, in any order
+    @named a = Hysteresis(; signal = ifelse(t < 1, 0, 2), low = 0.5, high = 1)
+    @named b = Hysteresis(; signal = a.y, low = 0.2, high = 0.8)
+    @named c = Hysteresis(; signal = b.y, low = 0.2, high = 0.8)
+    for parts in ([a, b, c], [c, b, a])
+        @test time_on(c, parts, (0.0, 5.0); tstops = [1]) ≈ 4 rtol = 1.0e-6
+    end
+    # What a switch turns on at the start starts as if it had been on; the second run of a problem is like the first
+    @named a = Hysteresis(; signal = 2 - t, low = 0, high = 1)
+    @named pi = Controller(; setpoint = 1, measurement = 0, k = 2, Ti = 4, y_start = 0.5, on = a.y)
+    @named m = System([D(x) ~ pi.y], t, [x], []; systems = [a, pi])
+    sys = mtkcompile(m)
+    problem = ODEProblem(sys, [], (0.0, 3.0))
+    for _ in 1:2
+        sol = solve(problem, FBDF(); reltol = 1.0e-8, abstol = 1.0e-8)
+        @test sol[sys.pi.y][1] ≈ 0.5 && sol[sys.a.y][1] == 1 && sol[sys.a.y][end] == 0
+        @test sol[x][end] ≈ 0.5 * 2 + 2 * 2^2 / 8 rtol = 1.0e-5
+    end
 end

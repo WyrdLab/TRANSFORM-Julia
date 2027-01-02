@@ -148,15 +148,32 @@ eqs_p = [
     pid.measurement ~ tank.p / 1.0e5, valve.opening ~ pid.y,
 ]
 @named kept = System(eqs_p, t, [], []; systems = [supply, valve, tank, leak, drain, pid])
-sys_p = mtkcompile(kept)
-sol_p = solve(ODEProblem(sys_p, [], (0.0, 100.0)), FBDF(); reltol = 1.0e-6, abstol = 1.0e-6, tstops = [50.0])
-sol_p[sys_p.tank.p][end]                      # 5 bar
+sys_kept = mtkcompile(kept)
+sol_kept = solve(ODEProblem(sys_kept, [], (0.0, 100.0)), FBDF(); reltol = 1.0e-6, abstol = 1.0e-6, tstops = [50.0])
+sol_kept[sys_kept.tank.p][end]                      # 5 bar
 ```
 
 - One `Controller` does P, PI, PID, limits, feed forward, a negative gain and a reset. Without `Ti` or `Td` it has no such part.
 - `Hysteresis(signal = ..., low = ..., high = ...)` is a switch. Put `on = switch.y` into a controller, or use `switch.y` (0 or 1) in any equation. `TrackHold`, `SwitchHold` and `Stopwatch` remember a value or a time.
 - Signals are functions of `t`: `rounded_ramp`, `ease`, `exponential_decay`, `pulse_sine`, `Table`. `binary_sequence`, `ternary_sequence` and `cosine_sequence` are test signals.
 - The solver does not know when a signal jumps. Give it the times: `tstops = [50.0]`, or `tstops = switch_times(sequence, t_end)`. Without them it can step over a short pulse, and over a switch that goes on and off within one step; `dtmax` helps too.
+
+## Other fluids and solids
+
+```julia
+salt = FLiBe()                                # also FLiNaK, KClMgCl2, SolarSalt, Sodium, NaK, Lithium, PbLi, Therminol66 and more
+coolant = HeliumXenon(0.72)                   # mole fraction of helium; IdealGas(...) for any gas by numbers
+own = Liquid(rho = (1020.0, -0.6), cp = 1900.0, mu = T -> 2.0e-5 * exp(1500 / T), lambda = 0.12, T_ref = 400.0, kappa_T = 8.0e-10) # rho = 1020 - 0.6 T
+steel = SS304()                               # also Inconel690, HT9, Graphite, B4C, Concrete, UN, UZr and more
+@named loop = GenericPipe(medium = salt, geometry = StraightPipe(diameter = 0.05, length = 2.0), n = 5, start = FixedStart(p = 2.0e5, T = 850.0))
+```
+
+Carbon dioxide, helium, nitrogen, hydrogen, R134a and a hundred more come from CoolProp. Install it with `] add CoolProp`; then `using CoolProp` switches on `CoolPropFluid("CarbonDioxide")`.
+
+- TRANSFORM gives most liquids one heat capacity. Here it depends on the temperature wherever the source says so: for Therminol 66 it rises by half from 20 to 250 °C.
+- The density of a solid is one number, so that a wall keeps its mass. `SS304_TRACE`, `SS316_TRACE` and the fuels take it at `T_density`, by default 298.15 K. In TRANSFORM it follows the temperature of the wall, or with `use_constantDensity = true` it is that at one temperature, for most in the middle of the range.
+- No medium stops a run because a liquid freezes.
+- `DIFFUSION`, `SIEVERTS` and `HENRY` hold data for hydrogen and tritium in metals and salts: `DIFFUSION[:H2_SS316](900.0)` is in m²/s.
 
 ## Trace substances
 

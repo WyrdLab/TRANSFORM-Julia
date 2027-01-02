@@ -3,7 +3,7 @@ module Controls
 
 using ModelingToolkit
 using ModelingToolkit: t_nounits as t, D_nounits as D, SymbolicContinuousCallback, SymbolicDiscreteCallback, ImperativeAffect
-using Symbolics: @register_symbolic
+using Symbolics: @register_symbolic, @register_derivative, Num
 using ForwardDiff: ForwardDiff
 using ModelingToolkit: SciMLBase
 using ModelingToolkit.ModelingToolkitBase.DiffEqBase: BrownFullBasicInit
@@ -223,6 +223,9 @@ The opening from 0 to 1 at which a [`Valve`](@ref) with this `characteristic` pa
 valve_opening(part::PlainReal, characteristic = identity) = plain(part) <= 0 ? zero(part) : plain(part) >= 1 ? one(part) : solve_rising(x -> characteristic(x) - part, 0.0, 1.0)
 @register_symbolic valve_opening(part, characteristic::Function)
 valve_opening(part::Num) = valve_opening(part, identity)
+opening_slope(part::Real, characteristic) = ForwardDiff.derivative(x -> valve_opening(x, characteristic), part)
+@register_symbolic opening_slope(part, characteristic::Function)
+@register_derivative valve_opening(part, characteristic) 1 opening_slope(part, characteristic)
 
 # The x at which a rising function is 0. The last step is a Newton step, which carries the derivatives
 function solve_rising(f, low, high)

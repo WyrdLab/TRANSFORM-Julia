@@ -4,6 +4,7 @@ Small numerical functions shared by the closures. They take numbers; the symboli
 module Math
 
 using Symbolics: @register_symbolic, @register_derivative, Num
+using ForwardDiff: ForwardDiff
 
 export ease, ease_sine, ease_power, ease_circle, ease_back, ease_expo, ease_elastic, ease_elastic_slow
 export splice_tanh, cubic_hermite, signed_root, ramp, one_way, smooth_slopes, smooth_max, smooth_min, Table
@@ -63,6 +64,7 @@ end
 "    ramp(x, width)\n\n0 for `x < 0`, `x - width / 2` for `x > width`, and a parabola between."
 ramp(x, width) = x <= 0 ? zero(x) : x < width ? x^2 / 2width : x - width / 2
 @register_symbolic ramp(x, width)
+@register_derivative ramp(x, width) 1 clamp(x / width, 0, 1)
 
 "    one_way(x, width)\n\n0 for `x < 0`, `x` for `x > width`, and a smooth cubic between."
 one_way(x, width) = x <= 0 ? zero(x) : x < width ? x^2 * (2width - x) / width^2 : x

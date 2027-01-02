@@ -2,9 +2,9 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 213 ported, 189 replaced, 122 left out, 763 not yet.
+1287 classes: 293 ported, 216 replaced, 129 left out, 649 not yet.
 
-Materials ported: `Media.Solids.SS316` as `SS316`, `UO2` as `UO2`, `ZrNb_E125` as `ZrNb`, `Helium` as `HeliumGap`; trace substances as `WithTraces`; water of the Modelica Standard Library as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
+Materials ported, by the name of their package in `Media`. Solids: all with the same name, except `UO2`, `ZrNb_E125` as `ZrNb`, `Helium` as `HeliumGap`, `Hastelloy_N_Haynes` as `HastelloyN`, `Copper.OFHC_RRR200` as `Copper`, `FiberGlassGeneric` as `FiberGlass`, `Graphite_0` to `Graphite_4` as `Graphite(fluence = ...)`, `Sodium` as `SodiumSolid`, `Lambda_fT_d_7763_cp_fT` as `GenericSolid`; those with constant values as `ConstantSolid`. Fluids: see `Liquid` and the liquids below it in `Liquids/Liquid.jl`, each with the TRANSFORM name in its description; carbon dioxide, helium, hydrogen, nitrogen and R134a as `CoolPropFluid`; `HeXe` as `HeliumXenon`; trace substances as `WithTraces`; water, also `LinearWaterHot` and `Water_ph`, as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
 ## Dymola results that are missing
 
@@ -912,135 +912,135 @@ To be recorded when a license is free:
 
 | Class | Here |
 |:--|:--|
-| `BaseProperties1Phase` | not yet |
+| `BaseProperties1Phase` | replaced by `fluid_state` |
 | `BaseProperties2Phase` | replaced by `saturation_state` |
-| `MediaProps1Phase` | not yet |
-| `ClosureModels.HenrysLawCoefficient.Models.ArrheniusEquation` | not yet |
-| `ClosureModels.HenrysLawCoefficient.Models.ExponentialInverseTemperature` | not yet |
-| `ClosureModels.HenrysLawCoefficient.Models.ExponentialTemperature` | not yet |
-| `ClosureModels.HenrysLawCoefficient.Models.ExponentialTemperature_withT_reference` | not yet |
-| `ClosureModels.HenrysLawCoefficient.Models.GenericCoefficient` | not yet |
-| `ClosureModels.HenrysLawCoefficient.Models.PartialHenrysLawCoefficient` | not yet |
-| `ClosureModels.MassDiffusionCoefficient.Models.ArrheniusEquation` | not yet |
-| `ClosureModels.MassDiffusionCoefficient.Models.GenericCoefficient` | not yet |
-| `ClosureModels.MassDiffusionCoefficient.Models.PartialMassDiffusionCoefficient` | not yet |
-| `ClosureModels.MassDiffusionCoefficient.Models.PowerLawTemperature` | not yet |
-| `ClosureModels.SievertsLawCoefficient.Models.ArrheniusEquation` | not yet |
-| `ClosureModels.SievertsLawCoefficient.Models.GenericCoefficient` | not yet |
-| `ClosureModels.SievertsLawCoefficient.Models.PartialSievertsLawCoefficient` | not yet |
-| `Fluids.DOWTHERM.Utilities_DOWTHERM_A.cp_T` | not yet |
-| `Fluids.DOWTHERM.Utilities_DOWTHERM_A.d_T` | not yet |
-| `Fluids.DOWTHERM.Utilities_DOWTHERM_A.eta_T` | not yet |
-| `Fluids.DOWTHERM.Utilities_DOWTHERM_A.lambda_T` | not yet |
-| `Fluids.EthyleneGlycol.Utilities_EthyleneGlycol_50_Water.cp_T` | not yet |
-| `Fluids.EthyleneGlycol.Utilities_EthyleneGlycol_50_Water.d_T` | not yet |
-| `Fluids.EthyleneGlycol.Utilities_EthyleneGlycol_50_Water.eta_T` | not yet |
-| `Fluids.EthyleneGlycol.Utilities_EthyleneGlycol_50_Water.lambda_T` | not yet |
-| `Fluids.FLiBe.Utilities_12Th_05U.cp_T` | not yet |
-| `Fluids.FLiBe.Utilities_12Th_05U.d_T` | not yet |
-| `Fluids.FLiBe.Utilities_12Th_05U.eta_T` | not yet |
-| `Fluids.FLiBe.Utilities_12Th_05U.lambda_T` | not yet |
-| `Fluids.FLiBe.Utilities_64LiF_30BeF2_5ZrF4_1UF4_CrFeNi.cp_T` | not yet |
-| `Fluids.FLiBe.Utilities_64LiF_30BeF2_5ZrF4_1UF4_CrFeNi.d_T` | not yet |
-| `Fluids.FLiBe.Utilities_64LiF_30BeF2_5ZrF4_1UF4_CrFeNi.eta_T` | not yet |
-| `Fluids.FLiBe.Utilities_64LiF_30BeF2_5ZrF4_1UF4_CrFeNi.lambda_T` | not yet |
-| `Fluids.FLiBe.Utilities_9999Li7.cp_T` | not yet |
-| `Fluids.FLiBe.Utilities_9999Li7.d_T` | not yet |
-| `Fluids.FLiBe.Utilities_9999Li7.eta_T` | not yet |
-| `Fluids.FLiBe.Utilities_9999Li7.lambda_T` | not yet |
-| `Fluids.FLiBe.Utilities_FLiBe.cp_T` | not yet |
-| `Fluids.FLiBe.Utilities_FLiBe.d_T` | not yet |
-| `Fluids.FLiBe.Utilities_FLiBe.eta_T` | not yet |
-| `Fluids.FLiBe.Utilities_FLiBe.lambda_T` | not yet |
-| `Fluids.FLiNaK.Utilities.cp_T` | not yet |
-| `Fluids.FLiNaK.Utilities.d_T` | not yet |
-| `Fluids.FLiNaK.Utilities.eta_T` | not yet |
-| `Fluids.FLiNaK.Utilities.lambda_T` | not yet |
-| `Fluids.KClMgCl2.Utilities_67_33.cp_T` | not yet |
-| `Fluids.KClMgCl2.Utilities_67_33.d_T` | not yet |
-| `Fluids.KClMgCl2.Utilities_67_33.eta_T` | not yet |
-| `Fluids.KClMgCl2.Utilities_67_33.lambda_T` | not yet |
-| `Fluids.KFZrF4.Utilities.cp_T` | not yet |
-| `Fluids.KFZrF4.Utilities.d_T` | not yet |
-| `Fluids.KFZrF4.Utilities.eta_T` | not yet |
-| `Fluids.KFZrF4.Utilities.lambda_T` | not yet |
-| `Fluids.NaClKClMgCl2.Utilities_30_20_50.cp_T` | not yet |
-| `Fluids.NaClKClMgCl2.Utilities_30_20_50.d_T` | not yet |
-| `Fluids.NaClKClMgCl2.Utilities_30_20_50.eta_T` | not yet |
-| `Fluids.NaClKClMgCl2.Utilities_30_20_50.lambda_T` | not yet |
-| `Fluids.NaFZrF4.Utilities.cp_T` | not yet |
-| `Fluids.NaFZrF4.Utilities.d_T` | not yet |
-| `Fluids.NaFZrF4.Utilities.eta_T` | not yet |
-| `Fluids.NaFZrF4.Utilities.lambda_T` | not yet |
-| `Fluids.NaK.Utilities_22_78.cp_T` | not yet |
-| `Fluids.NaK.Utilities_22_78.d_T` | not yet |
-| `Fluids.NaK.Utilities_22_78.eta_T` | not yet |
-| `Fluids.NaK.Utilities_22_78.lambda_T` | not yet |
-| `Fluids.NaNO3KNO3.Utilities_NaNO3KNO3_6040mass.cp_T` | not yet |
-| `Fluids.NaNO3KNO3.Utilities_NaNO3KNO3_6040mass.d_T` | not yet |
-| `Fluids.NaNO3KNO3.Utilities_NaNO3KNO3_6040mass.eta_T` | not yet |
-| `Fluids.NaNO3KNO3.Utilities_NaNO3KNO3_6040mass.lambda_T` | not yet |
-| `Fluids.Sodium.Utilities.cp_T` | not yet |
-| `Fluids.Sodium.Utilities.d_T` | not yet |
-| `Fluids.Sodium.Utilities.eta_T` | not yet |
-| `Fluids.Sodium.Utilities.lambda_T` | not yet |
-| `Fluids.Therminol_66.Utilities_Therminol_66.cp_T` | not yet |
-| `Fluids.Therminol_66.Utilities_Therminol_66.d_T` | not yet |
-| `Fluids.Therminol_66.Utilities_Therminol_66.eta_T` | not yet |
-| `Fluids.Therminol_66.Utilities_Therminol_66.lambda_T` | not yet |
-| `Fluids.Therminol_66.Utilities_Therminol_66.vaporPressure_T` | not yet |
-| `Fluids.Water.Utilities_WaterHot.cp_T` | not yet |
-| `Fluids.Water.Utilities_WaterHot.d_T` | not yet |
-| `Fluids.Water.Utilities_WaterHot.eta_T` | not yet |
-| `Fluids.Water.Utilities_WaterHot.lambda_T` | not yet |
-| `IdealGases.Common.Functions.thermalConductivity_HeXe` | not yet |
-| `Interfaces.Fluids.PartialLinearFluid.T_ph` | not yet |
-| `Interfaces.Fluids.PartialLinearFluid.T_ps` | not yet |
-| `Interfaces.Fluids.PartialMedium.MassFlowRate` | not yet |
-| `Interfaces.Fluids.PartialMedium.beta` | not yet |
-| `Interfaces.Fluids.PartialMedium.heatCapacity_cp` | not yet |
-| `Interfaces.Fluids.PartialMedium.heatCapacity_cv` | not yet |
-| `Interfaces.Fluids.PartialMedium.kappa` | not yet |
-| `Interfaces.Fluids.PartialSimpleMedium_other.density_T` | not yet |
+| `MediaProps1Phase` | replaced by `fluid_state` |
+| `ClosureModels.HenrysLawCoefficient.Models.ArrheniusEquation` | ported as `Arrhenius`, its data as `HENRY` |
+| `ClosureModels.HenrysLawCoefficient.Models.ExponentialInverseTemperature` | replaced by a function of the temperature |
+| `ClosureModels.HenrysLawCoefficient.Models.ExponentialTemperature` | replaced by a function of the temperature, its data in `HENRY` |
+| `ClosureModels.HenrysLawCoefficient.Models.ExponentialTemperature_withT_reference` | replaced by a function of the temperature |
+| `ClosureModels.HenrysLawCoefficient.Models.GenericCoefficient` | replaced by a function of the temperature |
+| `ClosureModels.HenrysLawCoefficient.Models.PartialHenrysLawCoefficient` | replaced by a function of the temperature |
+| `ClosureModels.MassDiffusionCoefficient.Models.ArrheniusEquation` | ported as `Arrhenius`, its data as `DIFFUSION` |
+| `ClosureModels.MassDiffusionCoefficient.Models.GenericCoefficient` | replaced by a function of the temperature |
+| `ClosureModels.MassDiffusionCoefficient.Models.PartialMassDiffusionCoefficient` | replaced by a function of the temperature |
+| `ClosureModels.MassDiffusionCoefficient.Models.PowerLawTemperature` | replaced by a function of the temperature, its data in `DIFFUSION` |
+| `ClosureModels.SievertsLawCoefficient.Models.ArrheniusEquation` | ported as `Arrhenius`, its data as `SIEVERTS` |
+| `ClosureModels.SievertsLawCoefficient.Models.GenericCoefficient` | replaced by a function of the temperature |
+| `ClosureModels.SievertsLawCoefficient.Models.PartialSievertsLawCoefficient` | replaced by a function of the temperature |
+| `Fluids.DOWTHERM.Utilities_DOWTHERM_A.cp_T` | ported in `DowthermA` |
+| `Fluids.DOWTHERM.Utilities_DOWTHERM_A.d_T` | ported in `DowthermA` |
+| `Fluids.DOWTHERM.Utilities_DOWTHERM_A.eta_T` | ported in `DowthermA` |
+| `Fluids.DOWTHERM.Utilities_DOWTHERM_A.lambda_T` | ported in `DowthermA` |
+| `Fluids.EthyleneGlycol.Utilities_EthyleneGlycol_50_Water.cp_T` | ported in `EthyleneGlycol50` |
+| `Fluids.EthyleneGlycol.Utilities_EthyleneGlycol_50_Water.d_T` | ported in `EthyleneGlycol50` |
+| `Fluids.EthyleneGlycol.Utilities_EthyleneGlycol_50_Water.eta_T` | ported in `EthyleneGlycol50` |
+| `Fluids.EthyleneGlycol.Utilities_EthyleneGlycol_50_Water.lambda_T` | ported in `EthyleneGlycol50` |
+| `Fluids.FLiBe.Utilities_12Th_05U.cp_T` | ported in `FLiBe(fuel = :thorium)` |
+| `Fluids.FLiBe.Utilities_12Th_05U.d_T` | ported in `FLiBe(fuel = :thorium)` |
+| `Fluids.FLiBe.Utilities_12Th_05U.eta_T` | ported in `FLiBe(fuel = :thorium)` |
+| `Fluids.FLiBe.Utilities_12Th_05U.lambda_T` | ported in `FLiBe(fuel = :thorium)` |
+| `Fluids.FLiBe.Utilities_64LiF_30BeF2_5ZrF4_1UF4_CrFeNi.cp_T` | ported in `FLiBe(fuel = :MSRE)` |
+| `Fluids.FLiBe.Utilities_64LiF_30BeF2_5ZrF4_1UF4_CrFeNi.d_T` | ported in `FLiBe(fuel = :MSRE)` |
+| `Fluids.FLiBe.Utilities_64LiF_30BeF2_5ZrF4_1UF4_CrFeNi.eta_T` | ported in `FLiBe(fuel = :MSRE)` |
+| `Fluids.FLiBe.Utilities_64LiF_30BeF2_5ZrF4_1UF4_CrFeNi.lambda_T` | ported in `FLiBe(fuel = :MSRE)` |
+| `Fluids.FLiBe.Utilities_9999Li7.cp_T` | ported in `FLiBe(fuel = :none_TM3832)` |
+| `Fluids.FLiBe.Utilities_9999Li7.d_T` | ported in `FLiBe(fuel = :none_TM3832)` |
+| `Fluids.FLiBe.Utilities_9999Li7.eta_T` | ported in `FLiBe(fuel = :none_TM3832)` |
+| `Fluids.FLiBe.Utilities_9999Li7.lambda_T` | ported in `FLiBe(fuel = :none_TM3832)` |
+| `Fluids.FLiBe.Utilities_FLiBe.cp_T` | ported in `FLiBe` |
+| `Fluids.FLiBe.Utilities_FLiBe.d_T` | ported in `FLiBe` |
+| `Fluids.FLiBe.Utilities_FLiBe.eta_T` | ported in `FLiBe` |
+| `Fluids.FLiBe.Utilities_FLiBe.lambda_T` | ported in `FLiBe` |
+| `Fluids.FLiNaK.Utilities.cp_T` | ported in `FLiNaK` |
+| `Fluids.FLiNaK.Utilities.d_T` | ported in `FLiNaK` |
+| `Fluids.FLiNaK.Utilities.eta_T` | ported in `FLiNaK` |
+| `Fluids.FLiNaK.Utilities.lambda_T` | ported in `FLiNaK` |
+| `Fluids.KClMgCl2.Utilities_67_33.cp_T` | ported in `KClMgCl2` |
+| `Fluids.KClMgCl2.Utilities_67_33.d_T` | ported in `KClMgCl2` |
+| `Fluids.KClMgCl2.Utilities_67_33.eta_T` | ported in `KClMgCl2` |
+| `Fluids.KClMgCl2.Utilities_67_33.lambda_T` | ported in `KClMgCl2` |
+| `Fluids.KFZrF4.Utilities.cp_T` | ported in `KFZrF4` |
+| `Fluids.KFZrF4.Utilities.d_T` | ported in `KFZrF4` |
+| `Fluids.KFZrF4.Utilities.eta_T` | ported in `KFZrF4` |
+| `Fluids.KFZrF4.Utilities.lambda_T` | ported in `KFZrF4` |
+| `Fluids.NaClKClMgCl2.Utilities_30_20_50.cp_T` | ported in `NaClKClMgCl2` |
+| `Fluids.NaClKClMgCl2.Utilities_30_20_50.d_T` | ported in `NaClKClMgCl2` |
+| `Fluids.NaClKClMgCl2.Utilities_30_20_50.eta_T` | ported in `NaClKClMgCl2` |
+| `Fluids.NaClKClMgCl2.Utilities_30_20_50.lambda_T` | ported in `NaClKClMgCl2` |
+| `Fluids.NaFZrF4.Utilities.cp_T` | ported in `NaFZrF4` |
+| `Fluids.NaFZrF4.Utilities.d_T` | ported in `NaFZrF4` |
+| `Fluids.NaFZrF4.Utilities.eta_T` | ported in `NaFZrF4` |
+| `Fluids.NaFZrF4.Utilities.lambda_T` | ported in `NaFZrF4` |
+| `Fluids.NaK.Utilities_22_78.cp_T` | ported in `NaK` |
+| `Fluids.NaK.Utilities_22_78.d_T` | ported in `NaK` |
+| `Fluids.NaK.Utilities_22_78.eta_T` | ported in `NaK` |
+| `Fluids.NaK.Utilities_22_78.lambda_T` | ported in `NaK` |
+| `Fluids.NaNO3KNO3.Utilities_NaNO3KNO3_6040mass.cp_T` | ported in `SolarSalt` |
+| `Fluids.NaNO3KNO3.Utilities_NaNO3KNO3_6040mass.d_T` | ported in `SolarSalt` |
+| `Fluids.NaNO3KNO3.Utilities_NaNO3KNO3_6040mass.eta_T` | ported in `SolarSalt` |
+| `Fluids.NaNO3KNO3.Utilities_NaNO3KNO3_6040mass.lambda_T` | ported in `SolarSalt` |
+| `Fluids.Sodium.Utilities.cp_T` | ported in `Sodium` |
+| `Fluids.Sodium.Utilities.d_T` | ported in `Sodium` |
+| `Fluids.Sodium.Utilities.eta_T` | ported in `Sodium` |
+| `Fluids.Sodium.Utilities.lambda_T` | ported in `Sodium` |
+| `Fluids.Therminol_66.Utilities_Therminol_66.cp_T` | ported in `Therminol66` |
+| `Fluids.Therminol_66.Utilities_Therminol_66.d_T` | ported in `Therminol66` |
+| `Fluids.Therminol_66.Utilities_Therminol_66.eta_T` | ported in `Therminol66` |
+| `Fluids.Therminol_66.Utilities_Therminol_66.lambda_T` | ported in `Therminol66` |
+| `Fluids.Therminol_66.Utilities_Therminol_66.vaporPressure_T` | ported as `vapor_pressure_therminol66` |
+| `Fluids.Water.Utilities_WaterHot.cp_T` | replaced by `Water` |
+| `Fluids.Water.Utilities_WaterHot.d_T` | replaced by `Water` |
+| `Fluids.Water.Utilities_WaterHot.eta_T` | replaced by `Water` |
+| `Fluids.Water.Utilities_WaterHot.lambda_T` | replaced by `Water` |
+| `IdealGases.Common.Functions.thermalConductivity_HeXe` | ported in `HeliumXenon` |
+| `Interfaces.Fluids.PartialLinearFluid.T_ph` | ported in `Liquid`, by `fluid_state` and `enthalpy` |
+| `Interfaces.Fluids.PartialLinearFluid.T_ps` | replaced by `isentropic_enthalpy`: no component needs the entropy itself |
+| `Interfaces.Fluids.PartialMedium.MassFlowRate` | left out: a type |
+| `Interfaces.Fluids.PartialMedium.beta` | replaced by `rho_h` and `rho_p` of `fluid_state` |
+| `Interfaces.Fluids.PartialMedium.heatCapacity_cp` | ported in `Liquid`, by `fluid_state` and `enthalpy` |
+| `Interfaces.Fluids.PartialMedium.heatCapacity_cv` | left out: nothing uses it |
+| `Interfaces.Fluids.PartialMedium.kappa` | replaced by `rho_h` and `rho_p` of `fluid_state` |
+| `Interfaces.Fluids.PartialSimpleMedium_other.density_T` | ported in `Liquid`, by `fluid_state` and `enthalpy` |
 | `Interfaces.Fluids.PartialSimpleMedium_other.density_T_der` | replaced by automatic differentiation |
-| `Interfaces.Fluids.PartialSimpleMedium_other.dynamicViscosity_T` | not yet |
+| `Interfaces.Fluids.PartialSimpleMedium_other.dynamicViscosity_T` | ported in `Liquid`, by `fluid_state` and `enthalpy` |
 | `Interfaces.Fluids.PartialSimpleMedium_other.dynamicViscosity_T_der` | replaced by automatic differentiation |
-| `Interfaces.Fluids.PartialSimpleMedium_other.specificHeatCapacityCp_T` | not yet |
+| `Interfaces.Fluids.PartialSimpleMedium_other.specificHeatCapacityCp_T` | ported in `Liquid`, by `fluid_state` and `enthalpy` |
 | `Interfaces.Fluids.PartialSimpleMedium_other.specificHeatCapacityCp_T_der` | replaced by automatic differentiation |
-| `Interfaces.Fluids.PartialSimpleMedium_other.specificHeatCapacityCp_h` | not yet |
+| `Interfaces.Fluids.PartialSimpleMedium_other.specificHeatCapacityCp_h` | ported in `Liquid`, by `fluid_state` and `enthalpy` |
 | `Interfaces.Fluids.PartialSimpleMedium_other.specificHeatCapacityCp_h_der` | replaced by automatic differentiation |
-| `Interfaces.Fluids.PartialSimpleMedium_other.specificHeatCapacityCv_T` | not yet |
+| `Interfaces.Fluids.PartialSimpleMedium_other.specificHeatCapacityCv_T` | left out: nothing uses it |
 | `Interfaces.Fluids.PartialSimpleMedium_other.specificHeatCapacityCv_T_der` | replaced by automatic differentiation |
-| `Interfaces.Fluids.PartialSimpleMedium_other.temperature_s` | not yet |
+| `Interfaces.Fluids.PartialSimpleMedium_other.temperature_s` | replaced by `isentropic_enthalpy`: no component needs the entropy itself |
 | `Interfaces.Fluids.PartialSimpleMedium_other.temperature_s_der` | replaced by automatic differentiation |
-| `Interfaces.Fluids.PartialSimpleMedium_other.thermalConductivity_T` | not yet |
+| `Interfaces.Fluids.PartialSimpleMedium_other.thermalConductivity_T` | ported in `Liquid`, by `fluid_state` and `enthalpy` |
 | `Interfaces.Fluids.PartialSimpleMedium_other.thermalConductivity_T_der` | replaced by automatic differentiation |
-| `Interfaces.Fluids.PartialSimpleMedium_other.velocityOfSound_T` | not yet |
+| `Interfaces.Fluids.PartialSimpleMedium_other.velocityOfSound_T` | left out: nothing uses it |
 | `Interfaces.Fluids.PartialSimpleMedium_other.velocityOfSound_T_der` | replaced by automatic differentiation |
-| `Interfaces.Fluids.TableBased.T_ph` | not yet |
-| `Interfaces.Fluids.TableBased.T_ps` | not yet |
-| `Interfaces.Fluids.TableBased.density_T` | not yet |
-| `Interfaces.Fluids.TableBased.h_T` | not yet |
+| `Interfaces.Fluids.TableBased.T_ph` | ported in `Liquid`, by `fluid_state` and `enthalpy` |
+| `Interfaces.Fluids.TableBased.T_ps` | replaced by `isentropic_enthalpy`: no component needs the entropy itself |
+| `Interfaces.Fluids.TableBased.density_T` | ported in `Liquid`, by `fluid_state` and `enthalpy` |
+| `Interfaces.Fluids.TableBased.h_T` | ported in `Liquid`, by `fluid_state` and `enthalpy` |
 | `Interfaces.Fluids.TableBased.h_T_der` | replaced by automatic differentiation |
-| `Interfaces.Fluids.TableBased.h_pT` | not yet |
-| `Interfaces.Fluids.TableBased.invertTemp` | not yet |
-| `Interfaces.Fluids.TableBased.s_T` | not yet |
+| `Interfaces.Fluids.TableBased.h_pT` | ported in `Liquid`, by `fluid_state` and `enthalpy` |
+| `Interfaces.Fluids.TableBased.invertTemp` | left out: it is for tables over 1/T |
+| `Interfaces.Fluids.TableBased.s_T` | replaced by `isentropic_enthalpy`: no component needs the entropy itself |
 | `Interfaces.Fluids.TableBased.s_T_der` | replaced by automatic differentiation |
-| `Interfaces.Fluids.TableBased.setState_pT` | not yet |
-| `Interfaces.Fluids.TableBased.setState_ph` | not yet |
-| `Interfaces.Fluids.TableBased.setState_ps` | not yet |
-| `Interfaces.Solids.Polynomials_Temp.derivative` | not yet |
-| `Interfaces.Solids.Polynomials_Temp.derivativeValue` | not yet |
+| `Interfaces.Fluids.TableBased.setState_pT` | ported in `Liquid`, by `fluid_state` and `enthalpy` |
+| `Interfaces.Fluids.TableBased.setState_ph` | ported in `Liquid`, by `fluid_state` and `enthalpy` |
+| `Interfaces.Fluids.TableBased.setState_ps` | replaced by `isentropic_enthalpy`: no component needs the entropy itself |
+| `Interfaces.Solids.Polynomials_Temp.derivative` | replaced by automatic differentiation |
+| `Interfaces.Solids.Polynomials_Temp.derivativeValue` | replaced by automatic differentiation |
 | `Interfaces.Solids.Polynomials_Temp.derivativeValue_der` | replaced by automatic differentiation |
-| `Interfaces.Solids.Polynomials_Temp.evaluate` | not yet |
-| `Interfaces.Solids.Polynomials_Temp.evaluateWithRange` | not yet |
-| `Interfaces.Solids.Polynomials_Temp.evaluateWithRange_der` | replaced by automatic differentiation |
+| `Interfaces.Solids.Polynomials_Temp.evaluate` | replaced by `evalpoly` |
+| `Interfaces.Solids.Polynomials_Temp.evaluateWithRange` | left out: it goes on along the tangent outside its range. The solids here keep the value at the end of their range, the liquids use `evalpoly` |
+| `Interfaces.Solids.Polynomials_Temp.evaluateWithRange_der` | left out, as the function |
 | `Interfaces.Solids.Polynomials_Temp.evaluate_der` | replaced by automatic differentiation |
-| `Interfaces.Solids.Polynomials_Temp.fitting` | not yet |
-| `Interfaces.Solids.Polynomials_Temp.integral` | not yet |
-| `Interfaces.Solids.Polynomials_Temp.integralValue` | not yet |
+| `Interfaces.Solids.Polynomials_Temp.fitting` | replaced by `\\` on a matrix of powers, as in `EngineOil` |
+| `Interfaces.Solids.Polynomials_Temp.integral` | ported in `Liquid`, for the enthalpy |
+| `Interfaces.Solids.Polynomials_Temp.integralValue` | ported in `Liquid`, for the enthalpy |
 | `Interfaces.Solids.Polynomials_Temp.integralValue_der` | replaced by automatic differentiation |
-| `Interfaces.Solids.Polynomials_Temp.secondDerivativeValue` | not yet |
+| `Interfaces.Solids.Polynomials_Temp.secondDerivativeValue` | replaced by automatic differentiation |
 
 ## Nuclear
 
@@ -1144,37 +1144,37 @@ To be recorded when a license is free:
 | `integral_TrapezoidalRule` | replaced by `sum(diff(x) .* (y[1:end-1] .+ y[2:end]) ./ 2)` |
 | `interpolate2D` | ported as `Table` |
 | `interpolate_wLimit` | ported as `Table` |
-| `isMonotonic` | replaced by `issorted` |
-| `linspaceRepeat_1D` | replaced by `range`; the components take one value for all cells or an array |
-| `linspaceRepeat_1D_multi` | replaced by `range`; the components take one value for all cells or an array |
-| `linspaceRepeat_2Dedge` | replaced by `range` and broadcasting |
-| `linspaceRepeat_3Dface` | replaced by `range` and broadcasting |
-| `linspace_1D` | replaced by `range`; the components take one value for all cells or an array |
-| `linspace_2Dcorner` | replaced by `range` and broadcasting |
-| `linspace_2Dedge` | replaced by `range` and broadcasting |
-| `linspace_3Dface` | replaced by `range` and broadcasting |
-| `logspace` | replaced by `exp10.(range(a, b; length = n))` and `diff` |
-| `logspace_dx` | replaced by `exp10.(range(a, b; length = n))` and `diff` |
+| `isMonotonic` | replaced by `issorted(x) \|\| issorted(x; rev = true)` |
+| `linspaceRepeat_1D` | replaced by `range`, for more than one point; the components take one value for all cells or an array |
+| `linspaceRepeat_1D_multi` | replaced by `range`, for more than one point; the components take one value for all cells or an array |
+| `linspaceRepeat_2Dedge` | replaced by `range` and broadcasting, for more than one point |
+| `linspaceRepeat_3Dface` | replaced by `range` and broadcasting, for more than one point |
+| `linspace_1D` | replaced by `range`, for more than one point; the components take one value for all cells or an array |
+| `linspace_2Dcorner` | replaced by `range` and broadcasting, for more than one point |
+| `linspace_2Dedge` | replaced by `range` and broadcasting, for more than one point |
+| `linspace_3Dface` | replaced by `range` and broadcasting, for more than one point |
+| `logspace` | replaced by `exp10.(range(log10(a), log10(b); length = n))`, for ends above 0 |
+| `logspace_dx` | replaced by `diff` of that |
 | `max_len_seq` | ported in `binary_sequence` |
 | `max_len_seq__sine_time` | ported in `cosine_sequence` |
-| `max_len_seq_sine` | ported in `cosine_sequence` |
+| `max_len_seq_sine` | ported in `cosine_sequence`, to be sampled; where the sum only touches 0 it stays high |
 | `max_len_seq_ternary` | ported in `ternary_sequence` |
 | `mean` | replaced by `mean` of Statistics |
 | `meanFactor` | not yet |
 | `pochhammer` | replaced by `prod(x + i for i in 0:(n - 1))` |
 | `psi` | replaced by the package SpecialFunctions.jl: `digamma` |
 | `quadraticCoefficients` | replaced by `\\` on a matrix of powers |
-| `quadraticCurve` | replaced by `evalpoly` |
-| `quadraticCurveMaximum` | replaced by `-b^2 / 4a + c` |
+| `quadraticCurve` | replaced by `evalpoly`, without TRANSFORM's tangents outside and its lower limit of 0 |
+| `quadraticCurveMaximum` | replaced by `c - b^2 / 4a`, where that lies between the points |
 | `radialspace` | replaced by `sqrt.(range(r_inner^2, r_outer^2; length = n))` |
 | `regExponent_cinterp` | not yet |
 | `regExponent_cinterp_der` | replaced by automatic differentiation |
 | `regFun3` | not yet |
-| `regRoot_cinterp` | ported as `signed_root` |
+| `regRoot_cinterp` | ported as `signed_root`, with another curve near 0 |
 | `regRoot_cinterp_der` | replaced by automatic differentiation |
-| `regStep` | replaced by `cubic_hermite(x, -w, w, a, b, 0, 0)[1]` or `ease` |
+| `regStep` | replaced by `cubic_hermite(clamp(x, -w, w), -w, w, below, above, 0, 0)[1]` or `ease` |
 | `replaceArrayValues` | replaced by `x[i] = y` |
-| `sigmoid` | replaced by `1 / (1 + exp(-x))` |
+| `sigmoid` | replaced by `1 / (1 + exp(-k * x))` |
 | `sigmoid_der` | replaced by automatic differentiation |
 | `smoothMax_cubic` | replaced by `smooth_max`, another rounding |
 | `smoothMax_exponential` | replaced by `smooth_max`, another rounding |
@@ -1228,7 +1228,7 @@ To be recorded when a license is free:
 
 | Class | Here |
 |:--|:--|
-| `LimPID` | ported as `Controller` |
+| `LimPID` | ported as `Controller`; its description names the other defaults |
 | `LimPID_Hysteresis` | ported as `Controller(on = ...)` with `Hysteresis` |
 | `LimPID_HysteresisTimer` | ported as `Controller(on = ...)` with `Hysteresis` |
 | `LimPIDold` | left out: old version of `LimPID` |
@@ -1245,7 +1245,7 @@ To be recorded when a license is free:
 
 | Class | Here |
 |:--|:--|
-| `ArrayToMatrix` | replaced by `reshape` |
+| `ArrayToMatrix` | replaced by `permutedims(reshape(x, columns, rows))` |
 | `DataTable` | replaced by a Julia array or named tuple |
 | `DataTable_Inputs` | replaced by a Julia array or named tuple |
 | `IntegerTable` | replaced by a Julia array or named tuple |
@@ -1269,7 +1269,7 @@ To be recorded when a license is free:
 | `Sources.EasingRamp` | ported as `rounded_ramp` |
 | `Sources.ExponentialDecay` | ported as `exponential_decay` |
 | `Sources.PulseSine` | ported as `pulse_sine` |
-| `Tables.CombiTable1Ds_start` | ported as `Table` |
+| `Tables.CombiTable1Ds_start` | ported as `Table`, for straight lines between the points |
 
 ## Electrical
 
@@ -1329,9 +1329,9 @@ To be recorded when a license is free:
 | `Diagnostics.AssertInequality` | replaced by `assertions` of a `System`, or `@test` on the solution |
 | `Diagnostics.CheckEquality` | replaced by an expression |
 | `Diagnostics.BaseClasses.PartialInputCheck` | replaced by `assertions` of a `System`, or `@test` on the solution |
-| `ErrorAnalysis.AbsRelRMS` | replaced by `@test x ≈ y rtol = ...` |
-| `ErrorAnalysis.Errors_AbsRelRMSold` | replaced by `@test x ≈ y rtol = ...` |
-| `ErrorAnalysis.UnitTests` | replaced by `@test x ≈ y rtol = ...` |
+| `ErrorAnalysis.AbsRelRMS` | replaced by `@test x ≈ y rtol = ...`, which judges the largest or total error and not the root mean square of each |
+| `ErrorAnalysis.Errors_AbsRelRMSold` | replaced by `@test x ≈ y rtol = ...`, which judges the largest or total error and not the root mean square of each |
+| `ErrorAnalysis.UnitTests` | replaced by `@test x ≈ y rtol = ...`, which judges the largest or total error and not the root mean square of each |
 | `Strings.concatenate` | replaced by Julia strings: `*`, `lpad`, `findfirst` |
 | `Strings.fillNumString` | replaced by Julia strings: `*`, `lpad`, `findfirst` |
 | `Strings.index` | replaced by Julia strings: `*`, `lpad`, `findfirst` |

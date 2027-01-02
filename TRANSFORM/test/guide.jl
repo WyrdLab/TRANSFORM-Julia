@@ -50,6 +50,10 @@ power(time) = sol_p(time; idxs = sys_p.core.kinetics.Q_total)
 # A thicker wall with a cooler outside gives the water less heat
 @test final(sol_thicker, sys.pipe.pipe.T[n]) < final(sol, sys.pipe.pipe.T[n])
 
+# The controller brings the tank to its new pressure
+@test sol_kept(49.0; idxs = sys_kept.tank.p) ≈ 3.0e5 rtol = 1.0e-3
+@test sol_kept[sys_kept.tank.p][end] ≈ 5.0e5 rtol = 1.0e-3
+
 # The tank empties its first content exponentially
 @named with_tank = System([connect(feed.port, tank.port_a), connect(tank.port_b, drain.port)], t, [], []; systems = [feed, tank, drain])
 s, r = simulate(with_tank, 100.0)
