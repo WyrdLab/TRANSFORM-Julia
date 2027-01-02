@@ -6,7 +6,7 @@ export HeatConductance, MassConductance, Radiation, SolubilityInterface, conduct
 
 Heat flows from `port_a` to `port_b` in proportion to the difference of their temperatures. `UA` in W/K is that of all `n` elements together: a
 number, an expression in time, or a vector with one value for each element, for that element alone; with `Inf` both sides are equally warm. Or a function of the two temperatures, as in
-`UA = (T_a, T_b) -> A * free_convection(Air(), 1.0e5, T_a, T_b, 0.5)`. Or give `R = 1 / UA` in K/W, which may fall to 0 during a run. With `counter_flow`, element 1 of `port_a` faces element
+`UA = (T_a, T_b) -> A * free_convection(Air(), 1.0e5, T_a, T_b, 0.5)`. Or give `R = 1 / UA` in K/W, which may fall to 0 during a run; with `Inf` nothing passes. With `counter_flow`, element 1 of `port_a` faces element
 `n` of `port_b`. TRANSFORM: `Resistances.Heat.Specified_Resistance`, with `BoundaryConditions.Heat.CounterFlow`.
 
 `UA` is `alpha * A` at a surface, [`conductance`](@ref)`(geometry, lambda)` through a wall that stores no heat, `alpha *`
@@ -20,15 +20,16 @@ function in_proportion(name, Port, level, flow, symbol, UA, R, n, counter_flow)
     @named port_b = Port(; n)
     q = Quantities()
     given = R === nothing ? UA : R # neither: a parent gives UA, as in HeatExchanger
-    ideal = UA isa Real && !(UA isa Num) && isinf(UA)
+    infinite(x) = x isa Real && !(x isa Num) && isinf(x)
+    limit = [infinite(at(given, i)) for i in 1:n] # no resistance at all, or nothing passes
     each = given isa AbstractArray
     law = given
     if law isa Function
         each = true
         given = only(@variables (UA(t))[1:n])
         push!(q.variables, given)
-    elseif !ideal
-        given = quantity!(q, R === nothing ? symbol : :R, each ? filled(given, n) : given)
+    elseif !all(limit)
+        given = quantity!(q, R === nothing ? symbol : :R, each ? [limit[i] ? 0.0 : x for (i, x) in enumerate(filled(given, n))] : given)
     end
     eqs = Equation[]
     for i in 1:n
@@ -36,7 +37,7 @@ function in_proportion(name, Port, level, flow, symbol, UA, R, n, counter_flow)
         through, a, b = getproperty(port_a, flow)[i], getproperty(port_a, level)[i], getproperty(port_b, level)[k]
         push!(eqs, getproperty(port_b, flow)[k] ~ -through)
         law isa Function && push!(eqs, given[i] ~ law(a, b) / n)
-        push!(eqs, ideal ? a ~ b : R !== nothing ? (each ? given[i] : n * given) * through ~ a - b : through ~ (each ? given[i] : given / n) * (a - b))
+        push!(eqs, limit[i] ? (R === nothing ? a ~ b : through ~ 0) : R !== nothing ? (each ? given[i] : n * given) * through ~ a - b : through ~ (each ? given[i] : given / n) * (a - b))
     end
     return System([q.equations; eqs], t, q.variables, q.parameters; name, systems = [port_a, port_b])
 end
@@ -86,7 +87,8 @@ end
 
 The surface between two phases, such as a gas and a metal, where a dissolved substance has another concentration on each side: `port_a.C / K_a = (port_b.C / K_b)^exponent`. Both sides are the
 partial pressure of the substance, in Pa. `K_a` of an ideal gas is `1 / (R * T)`. A metal goes to `port_b`, with the coefficient of Sieverts' law, [`SIEVERTS`](@ref), and the exponent 2; for
-Henry's law, [`HENRY`](@ref), the exponent is 1. With `kA` in mol/(s·Pa) the substance passes at a limited speed, `kA` times the difference of the two pressures; `n` elements have `kA` together.
+Henry's law, [`HENRY`](@ref), the exponent is 1. With `kA` in mol/(s·Pa) the substance passes at a limited speed, `kA` times the difference of the two pressures; `n` elements have `kA` together. Give a large one where
+there is a resistance on both sides and the concentration rises from 0: without it the slope at 0 is almost infinite, and the solver stops.
 TRANSFORM: `Resistances.Mass.SolubilityInterface` and `SolubilityInterface_finiteRate`.
 """
 @component function SolubilityInterface(; name, K_a = 1, K_b = 1, exponent = 1, kA = nothing, n = 1)
@@ -101,8 +103,8 @@ TRANSFORM: `Resistances.Mass.SolubilityInterface` and `SolubilityInterface_finit
     pressure(x) = exponent == 1 ? x : x * abs(x)^(exponent - 1)
     a = [port_a.C[i] / K_a for i in 1:n]
     b = [port_b.C[i] / K_b for i in 1:n]
-    # Without a limit the other way round, and straight below 1e-16 Pa: the power is flat at 0, where nothing would tell the concentration
-    root(p) = exponent == 1 ? p : p / (p^2 + 1.0e-32)^((1 - 1 / exponent) / 2)
+    # Without a limit the other way round, and straight where the other side is below 1e-10 of its unit, as in TRANSFORM: the power is flat at 0, where nothing would tell the concentration
+    root(p) = exponent == 1 ? p : p / (p^2 + 1.0e-20^exponent)^((1 - 1 / exponent) / 2)
     eqs = [
         [limited ? port_a.n_flow[i] ~ kA / n * (a[i] - pressure(b[i])) : b[i] ~ root(a[i]) for i in 1:n]
         [port_b.n_flow[i] ~ -port_a.n_flow[i] for i in 1:n]

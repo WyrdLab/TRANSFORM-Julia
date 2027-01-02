@@ -130,6 +130,32 @@ end
     @named wall = HeatConductance(UA = 1.0)
     sys, sol = simulate(System([connect(a.port, contact.port_a), connect(contact.port_b, wall.port_a), connect(wall.port_b, b.port)], t, [], []; systems = [a, b, contact, wall], name = :m), 2.0)
     @test sol([0.5, 1.0, 2.0]; idxs = sys.wall.port_a.Q_flow[1]).u ≈ [100 / 1.5, 100, 100] rtol = 1.0e-6
+    # `R` is that of both elements together, or one value for each
+    for (R, heat) in ((0.5, [100.0, 100.0]), ([1.0, 0.25], [100.0, 400.0]))
+        @named a = FixedTemperature(T = 400.0, n = 2)
+        @named b = FixedTemperature(T = 300.0, n = 2)
+        @named wall = HeatConductance(; R, n = 2)
+        sys, sol = simulate(System([connect(a.port, wall.port_a), connect(wall.port_b, b.port)], t, [], []; systems = [a, b, wall], name = :m), 1.0)
+        @test sol(1.0; idxs = [sys.wall.port_a.Q_flow[i] for i in 1:2]) ≈ heat
+    end
+    # Without any resistance, or none that lets heat pass, for one element of two
+    for (given, heat) in ((; UA = [Inf, 1.0]) => [100.0, 50.0], (; UA = [Inf, Inf]) => [100.0, 100.0], (; R = [Inf, 1.0]) => [0.0, 50.0], (; R = Inf) => [0.0, 0.0])
+        @named a = FixedTemperature(T = 400.0, n = 2)
+        @named b = FixedTemperature(T = 300.0, n = 2)
+        @named first = HeatConductance(; given..., n = 2)
+        @named second = HeatConductance(; UA = [1.0, 1.0], n = 2)
+        sys, sol = simulate(System([connect(a.port, first.port_a), connect(first.port_b, second.port_a), connect(second.port_b, b.port)], t, [], []; systems = [a, b, first, second], name = :m), 1.0)
+        @test sol(1.0; idxs = [sys.first.port_a.Q_flow[i] for i in 1:2]) ≈ heat
+    end
+    # Hydrogen from a gas film into a metal, from nothing up: 1 - p = sqrt(p) at the end
+    @named gas = FixedConcentration(C = t)
+    @named film = MassConductance(KA = 1)
+    @named surface = SolubilityInterface(exponent = 2, kA = 1.0e6)
+    @named metal = MassConductance(KA = 1)
+    @named vacuum = FixedConcentration(C = 0)
+    eqs = [connect(gas.port, film.port_a), connect(film.port_b, surface.port_a), connect(surface.port_b, metal.port_a), connect(metal.port_b, vacuum.port)]
+    sys, sol = simulate(System(eqs, t, [], []; systems = [gas, film, surface, metal, vacuum], name = :m), 1.0)
+    @test sol(1.0; idxs = sys.film.port_a.n_flow[1]) ≈ (sqrt(5) - 1) / 2 rtol = 1.0e-5
     # A fin in air whose coefficient changes: tanh(mL) / (mL)
     for fin in (StraightFin(L = 0.02, th = 0.001), PinFin(L = 0.02, D = 0.002), UniformFin(L = 0.02, perimeter = 2.0, cross_area = 0.001))
         @variables y(t)

@@ -208,7 +208,7 @@ end
     # Condenser_WallStartAndCoolant: hot tubes in a shell that gets 5 kg/s of steam, 150 kg/s of cold water in them. A tube wall of one temperature, halfway through
     n, r_i, r_o, L = 1800, 0.008, 0.01, 5.0
     area(r) = n * 2π * r * L
-    half = 0.001 / (GenericSolid().conductivity(340.0) * area(0.009))
+    half = 0.001 / (solid_conductivity(GenericSolid(), 340.0) * area(0.009))
     @named shell = EquilibriumVessel(medium = water, shape = LyingCylinder(diameter = 3, length = L, V_inside = n * π * r_o^2 * L), level_start = 0.4, p_start = 1.2e4, heat_port = true)
     @named outside = HeatConductance(R = 1 / (3000 * area(r_o)) + half)
     @named steel = HeatCapacitor(C = 7763 * solid_heat_capacity(GenericSolid(), 340.0) * n * π * (r_o^2 - r_i^2) * L, start = FixedStart(T = 380.0))

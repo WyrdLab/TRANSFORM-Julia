@@ -112,7 +112,8 @@ function line_matrix(area, edges; closed = false, open_a = false, open_b = false
     passes = [k for k in 1:(n + 1) if 1 < k <= n || k == 1 && (open_a || closed) || k == n + 1 && open_b]
     G = zeros(n + 1, n + 1)
     isempty(passes) || (G[passes, passes] = inv(M[passes, passes]))
-    G[abs.(G) .< 1.0e-13 * maximum(abs, G; init = 0.0)] .= 0 # far away cells
+    far = abs.(G) .< 1.0e-13 .* min.(maximum(abs, G; dims = 1), maximum(abs, G; dims = 2)) # of its row and its column: the cells may differ by orders of magnitude
+    G[far] .= 0
     closed && (G[n + 1, :] = G[1, :])
     return G
 end

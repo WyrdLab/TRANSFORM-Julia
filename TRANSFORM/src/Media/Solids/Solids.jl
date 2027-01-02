@@ -13,9 +13,12 @@ function solid_heat_capacity end
 function solid_conductivity end
 "    solid_enthalpy(s, T)\n\nHeat in J/kg that the solid takes up from 298.15 K to `T`: the integral of its heat capacity."
 function solid_enthalpy(s::AbstractSolid, T)
-    points, step = (0.06943184420297371, 0.33000947820757187, 0.6699905217924281, 0.9305681557970262), (T - 298.15) / 8
-    weights = (0.17392742256872692, 0.32607257743127307, 0.32607257743127307, 0.17392742256872692)
-    return step * sum(w * solid_heat_capacity(s, 298.15 + step * (k + x)) for k in 0:7 for (x, w) in zip(points, weights))
+    # Steps of 1 K that stay where they are: with steps that move with T the enthalpy fell where the heat capacity has a narrow peak
+    step = T < 298.15 ? -1.0 : 1.0
+    whole = floor(Int, (T - 298.15) / step)
+    integral(T_0, dT) = dT * (5 * solid_heat_capacity(s, T_0 + dT * (0.5 - sqrt(0.15))) + 8 * solid_heat_capacity(s, T_0 + dT / 2) + 5 * solid_heat_capacity(s, T_0 + dT * (0.5 + sqrt(0.15)))) / 18
+    last = 298.15 + step * whole
+    return sum(integral(298.15 + step * k, step) for k in 0:(whole - 1); init = 0.0) + integral(last, T - last)
 end
 @register_symbolic solid_enthalpy(s::AbstractSolid, T)
 @register_derivative solid_enthalpy(s, T) 2 solid_heat_capacity(s, T)
