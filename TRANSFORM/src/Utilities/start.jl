@@ -46,3 +46,12 @@ starting(::SteadyStart, values, balances) = (; guesses = values, initialization_
 
 # One row for each volume, one column for each substance
 start_traces(C, n, traces) = C isa AbstractVector && length(C) == length(traces) ? [C[k] for i in 1:n, k in traces] : C
+
+# Seen in a test on GitHub's machines, for an exchanger with one volume; here Broyden's method got there in 118 steps. It comes last, for a start where the others get stuck in a dip, see test/sensors.jl
+"""
+    newton_start()
+
+For models with a [`SteadyStart`](@ref): `solve(problem, FBDF(); initializealg = newton_start())` searches for the start with Newton's method first. Without it two rougher methods have their turn before. Of those one may
+stop the run with a `SingularException`, and whether it does depends on the last digits that the processor computes.
+"""
+newton_start() = OverrideInit(; nlsolve = NonlinearSolvePolyAlgorithm((NewtonRaphson(), TrustRegion(), LevenbergMarquardt(), Broyden())))

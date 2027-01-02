@@ -14,7 +14,7 @@ function cells_between(tspan; faces = (;), geometry, n, options...)
     end
     @named m = System(eqs, t, [], []; systems = parts)
     sys = mtkcompile(m)
-    sol = solve(ODEProblem(sys, [], (0.0, tspan)), FBDF(); reltol = 1.0e-9, abstol = 1.0e-9)
+    sol = solve(ODEProblem(sys, [], (0.0, tspan)), FBDF(); initializealg = newton_start(), reltol = 1.0e-9, abstol = 1.0e-9)
     @test sol.retcode == ReturnCode.Success
     return sys.cells, sol
 end
