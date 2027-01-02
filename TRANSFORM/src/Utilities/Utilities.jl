@@ -7,7 +7,8 @@ using ModelingToolkit
 using ModelingToolkit: t_nounits as t
 using Symbolics: Symbolics, Num, unwrap
 using SciMLBase: OverrideInit
-using NonlinearSolve: NonlinearSolvePolyAlgorithm, NewtonRaphson, TrustRegion, LevenbergMarquardt, Broyden
+using NonlinearSolve: NonlinearSolvePolyAlgorithm, NewtonRaphson, TrustRegion, LevenbergMarquardt, Broyden, AutoForwardDiff
+using ForwardDiff: Tag
 
 export Input, semi_linear, at, filled, Quantities, quantity!, closure_system, FixedStart, SteadyStart, newton_start, starting, start_traces, with_traces
 

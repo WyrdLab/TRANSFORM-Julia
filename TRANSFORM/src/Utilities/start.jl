@@ -54,4 +54,7 @@ start_traces(C, n, traces) = C isa AbstractVector && length(C) == length(traces)
 For models with a [`SteadyStart`](@ref): `solve(problem, FBDF(); initializealg = newton_start())` searches for the start with Newton's method first. Without it two rougher methods have their turn before. Of those one may
 stop the run with a `SingularException`, and whether it does depends on the last digits that the processor computes.
 """
-newton_start() = OverrideInit(; nlsolve = NonlinearSolvePolyAlgorithm((NewtonRaphson(), TrustRegion(), LevenbergMarquardt(), Broyden())))
+function newton_start()
+    autodiff = AutoForwardDiff(; tag = Tag(newton_start, Float64)) # a tag that ForwardDiff can order: `solve_rising` takes derivatives inside of these
+    return OverrideInit(; nlsolve = NonlinearSolvePolyAlgorithm((NewtonRaphson(; autodiff), TrustRegion(; autodiff), LevenbergMarquardt(; autodiff), Broyden())))
+end
