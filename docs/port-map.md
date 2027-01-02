@@ -322,7 +322,7 @@ To be recorded when a license is free:
 | `Machines.MultiStageTurbine` | ported as `MultiStageTurbine`; the design temperature of each stage follows from the stage before |
 | `Machines.Pump` | ported as `Pump`, for a given speed and impeller, with the density at the inlet; with a `MixingVolume` behind it for its volume |
 | `Machines.Pump_Controlled` | ported as `Pump`, for a given speed and impeller; for a given flow as `MassFlowPump`, or as `Pump` with `speed = Input()` and an equation for the flow or a pressure, which finds the speed |
-| `Machines.Pump_FourQuadrant` | ported as `Pump` with a `PumpMap`; a set point is an equation with `speed = Input()`, the friction of the shaft a part of its own on it |
+| `Machines.Pump_FourQuadrant` | ported as `Pump` with a `PumpMap`; a set point is an equation with `speed = Input()`, the friction of the shaft a part of its own on it, `eta_curve` a vector as `efficiency`. The density is that before the pump, as in `TurboPump` (0.9 % less pressure rise for a feed pump of 10 MPa); the slot for two-phase degradation, in which TRANSFORM has no model, is left out |
 | `Machines.Pump_Mechanical` | ported as `Pump` with `speed = Shaft(...)` |
 | `Machines.Pump_PressureBooster` | ported as `PressurePump` |
 | `Machines.Pump_SimpleMassFlow` | ported as `MassFlowPump` |
@@ -334,7 +334,7 @@ To be recorded when a license is free:
 | `Machines.Turbine_SinglePhase_Stodola` | ported as `Turbine` |
 | `Machines.TurboPump` | ported as `Pump` with a `PumpMap` |
 | `Machines.TurboPump_homologouscurves` | ported as `Pump` with a `PumpMap` |
-| `Machines.BaseClasses.PartialCompressor` | ported as `Compressor` |
+| `Machines.BaseClasses.PartialCompressor` | ported as `Compressor`; gas that flows back takes no power |
 | `Machines.BaseClasses.PartialPump` | replaced by the options of `Pump` |
 | `Machines.BaseClasses.PartialPumpVolume` | replaced by the options of `Pump`, with a `MixingVolume` behind it |
 | `Machines.BaseClasses.PartialPump_Simple` | replaced by the options of `Pump` |

@@ -3,7 +3,7 @@ include("setup.jl")
 using ModelingToolkitStandardLibrary.Mechanical.Rotational: Flange, Inertia, Torque
 constant = LinearLiquid(rho_ref = 995.586, kappa_T = 1.0e-15) # Modelica.Media.Water.ConstantPropertyLiquidWater
 water = Water()
-rated(rho; efficiency = 0.8, options...) = PumpMap(:radial; V_flow = 50 / rho, head = 3.0e5 / (rho * 9.80665), rho, efficiency, options...)
+rated(rho; options...) = PumpMap(:radial; V_flow = 50 / rho, head = 3.0e5 / (rho * 9.80665), rho, options...)
 
 "A part without storage; `law` gives its equation from the flow and the pressure loss"
 function part(law, medium; name)
@@ -125,6 +125,51 @@ end
     end
 end
 
+@testset "a curve with efficiencies, as in Dymola" begin
+    # TRANSFORMTest.Fluid.Machines.Pump_FourQuadrant_FallingEfficiency: a feed pump from 0.2 to 1.9 times the nominal flow. TRANSFORM takes the density behind the pump
+    h = enthalpy(water, 5.0e6, 300.0)
+    rho = fluid_state(water, 1.5e7, h).rho
+    V, H = 50 / rho, 1.0e7 / (rho * 9.80665)
+    map = PumpMap(; V_flow = V, head = H, rho, curve = HeadCurve(V .* [0, 0.5, 1, 1.5], H .* [1.3, 1.2, 1, 0.6]), efficiency = [0.3, 0.75, 0.8, 0.6])
+    for (flow, head, W) in ((0.2, 1284.95825, 319825.875), (1.9, 164.142929, 699343.688))
+        density = fluid_state(water, 5.0e6 + 9.80665 * rho * head, h).rho # of which the pressure rise is in turn made, a small matter
+        @test pump_head(map, 50flow / density, 1.0) ≈ head rtol = 2.0e-4
+        @test pump_torque(map, 50flow / density, 1.0) * density / rho ≈ W rtol = 1.0e-4
+    end
+    # Pump_FourQuadrant_Efficiency: 0.8 everywhere, and the torque of the set without flow
+    V, H = 50 / 995.586, 3.0e5 / (995.586 * 9.80665)
+    map = rated(995.586; curve = HeadCurve(V .* [0, 1, 1.5], H .* [2, 1, 0.4]))
+    @test pump_torque(map, 0.1V, 1.0) ≈ 9395.53516 rtol = 1.0e-4
+    @test pump_torque(map, 1.4V, 1.0) ≈ 13752.7041 rtol = 1.0e-5
+    @test pump_torque(map, 0.0, 1.0) ≈ pump_torque(rated(995.586), 0.0, 1.0)
+    @test_throws ArgumentError rated(995.586; curve = HeadCurve(V .* [-1, 1], H .* [2, 1]))
+    # Of a pump with a power curve the rest of the map goes with the power at the nominal flow, here for an efficiency of 0.7
+    map = rated(995.586; power = PowerCurve(V .* [0, 1, 1.5], 3.0e5 * V / 0.7 .* [0.5, 1, 1.2]; rho = 995.586))
+    @test pump_torque(map, 0.0, -1.0) ≈ 0.8 / 0.7 * pump_torque(rated(995.586), 0.0, -1.0)
+end
+
+@testset "slow" begin
+    # Affinity: the map gives a thousandth of the speed a thousandth of the flow and a millionth of the head
+    for head in (rated(1000.0), QuadraticHead(V_flow = 0.05, head = 30.0), HeadCurve([0.0, 0.05, 0.075], [60.0, 30.0, 12.0])), speed in (0.1, 0.01, 0.001)
+        @test pump_head(head, 0.05 * speed, speed) ≈ speed^2 * pump_head(head, 0.05, 1.0) rtol = 1.0e-3
+    end
+end
+
+@testset "around all quadrants: $set, as in Dymola" for (set, points) in (
+        # TRANSFORMTest.Fluid.Machines.PumpSets_{BinghamWestinghouse, MixedAxial}, whose water is 1.25 times as dense as the nominal: speed and flow, head and torque.
+        # Not the Westinghouse set turning backward: it has one point between -1 and 0 of speed over flow, and there the slope at the end counts, which is the same on both sides here
+        :bingham => ((1, -0.8, 2.15321541, 2.49997568), (1, 0.47, 1.29692602, 1.15077317), (-0.15, 1, -1.24058235, -1.96430528), (-1, 0.4, -0.845468581, -1.94080448), (0.3, -1, 1.48921025, 2.01254869)),
+        :westinghouse => ((1, -0.8, 3.07404208, 2.93123245), (1, 0.47, 1.23654819, 1.12737501), (0.3, -1, 1.90444171, 2.31644201)),
+        :mixed => ((1, 0.1, 1.83139229, 1.67079592), (-0.97, 1, -3.71008325, -5.97148609), (-1, 0.97, -3.64400363, -5.86800385)),
+        :axial => ((1, 0.1, 2.49163437, 2.23792863), (-0.97, 1, -5.67615032, -7.0922761), (-1, 0.97, -5.76917171, -7.21541405)),
+    )
+    map = PumpMap(set; V_flow = 1.0, head = 1.0, rho = 1 / 9.80665, efficiency = 1.0)
+    for (speed, flow, head, torque) in points
+        @test pump_head(map, flow, speed) ≈ head atol = 2.0e-5
+        @test 1.25 * pump_torque(map, flow, speed) ≈ torque atol = 2.0e-5
+    end
+end
+
 @testset "sets" begin
     for set in keys(TRANSFORM.Fluid.PUMP_SETS)
         map = PumpMap(set; V_flow = 0.05, head = 30.0, rho = 1000.0, efficiency = 0.75)
@@ -195,6 +240,17 @@ end
     @named turner = Turned(w = 800)
     sys, sol = simulate(System([connect(a.port, machine.port_a), connect(machine.port_b, b.port), connect(turner.flange, machine.shaft)], t, [], []; systems = [a, b, machine, turner], name = :m), 1.0)
     @test sol(0.0; idxs = sys.machine.W) ≈ 800 * sol(0.0; idxs = sys.machine.shaft.tau)
-    @test sol(0.0; idxs = sys.machine.W) ≈ 0.8 * 92544.9453 rtol = 1.0e-4
+    @test sol(0.0; idxs = sys.machine.W) ≈ 92544.9453 rtol = 1.0e-4
     @test final(sol, sys.machine.W) == 0
+    # TRANSFORMTest.Fluid.Machines.Compressor_StartFromRest: 1500 N m start it, 500 do not, and without a drive a rotor that turns backward slows down
+    @named b = PressureBoundary(; medium = air, p = 2.2e5, T = 290.0)
+    @named a = PressureBoundary(; medium = air, p = 1.0e5, T = 290.0)
+    for (drive, w_0, speeds) in ((1500, 0.0, (175.807449, 290.488251, 541.684937, 895.103027)), (500, 0.0, (55.1437874, 79.9753723, 98.4585876, 103.489662)), (0, -500.0, (-384.425812, -243.675049, -54.8276825, -8.74454498)))
+        @named machine = Compressor(; medium = air, efficiency = 0.8, efficiency_mech = 0.9, m_flow = 3.0, shaft = Shaft(400.0), w_small = 400.0)
+        @named rotor = Inertia(; J = 6.0, phi = 0.0, w = w_0)
+        @named motor = Torque()
+        sys, sol = simulate(System([connect(a.port, machine.port_a), connect(machine.port_b, b.port), connect(rotor.flange_b, machine.shaft), connect(motor.flange, rotor.flange_a), motor.tau.u ~ drive], t, [], []; systems = [a, b, machine, rotor, motor], name = :m), 6.0)
+        @test sol([1.0, 2.0, 4.0, 6.0]; idxs = sys.rotor.w).u ≈ collect(speeds) rtol = 1.0e-4
+        drive == 1500 && @test final(sol, 0.9 * sys.machine.W) ≈ 276034.188 rtol = 1.0e-4
+    end
 end
