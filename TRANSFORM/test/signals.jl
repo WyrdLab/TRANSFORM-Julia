@@ -24,12 +24,17 @@ using ModelingToolkit: t_nounits as t, D_nounits as D
     @test [exponential_decay(x; value = 5, rate = 0.4, rest = 0.2, start = 2.5) for x in (0, 3.5, 5, 10)] ≈ [5, 3.68128014, 2.4715178, 1.1991483] rtol = 1.0e-7
     @test [pulse_sine(x; amplitude = 2, f = 0.25, offset = 1, start = 1) for x in (0.5, 2, 4)] ≈ [1, 3, 1]
     @test rounded_ramp(5; height = 10^10, duration = 10) ≈ 5.0e9 # whole numbers
+    late = binary_sequence(3; step = 0.1, start = 10000) # each period begins with the level 1 also where rounding is coarse
+    @test all(late(x) == 1 for x in switch_times(late, 10010)[1:7:end])
+    @test Sequence([0, 1 - 5.0e-13], [0, 1], 1)(1 - 5.0e-13) == 1
+    short = Sequence([0, 1 - 2.0^-22], [0, 1], 1; start = 1.0e9) # its last level is two roundings long
+    @test short.(switch_times(short, 1.0e9 + 1)) == [0, 1, 0]
     # In a model, with the derivative
     @variables x(t) = 0.0 y(t) v(t)
     table = Table([0, 1, 9], [0, 2, 0])
     for (signal, slope) in (
             (rounded_ramp(t; height = 3, duration = 5, start = 1), 0.7374088), # in the middle the line that touches both arcs, by hand
-            (ease(ease_sine, 1, 0, t - 3.5), π / 4), (table(t), -0.25), (binary_sequence(2; step = 1)(t), 0), (smooth_max(t, 3.5, 1.0), 0.5), (valve_opening(t / 10), 0.1),
+            (ease(ease_sine, 1, 0, t - 3.5), π / 4), (table(t), -0.25), (binary_sequence(2; step = 1)(t), 0), (smooth_max(t, 3.5, 1.0), 0.5), (smooth_max(t, t, 1 + t), 1.25), (valve_opening(t / 10), 0.1),
         )
         @named changed = System([y ~ signal, v ~ D(y), D(x) ~ v], t, [x, y, v], [])
         sol = solve(ODEProblem(mtkcompile(changed), [], (0.0, 3.5)), FBDF(); reltol = 1.0e-8, abstol = 1.0e-8, tstops = [1, 2, 3])

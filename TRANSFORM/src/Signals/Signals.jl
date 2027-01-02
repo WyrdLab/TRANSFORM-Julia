@@ -58,7 +58,16 @@ struct Sequence <: Function
     offset::Float64
     Sequence(times, levels, period; start = 0, offset = 0) = new(times, levels, period, start, offset)
 end
-level(s::Sequence, t::Real) = t < s.start ? s.offset : s.offset + s.levels[searchsortedlast(s.times, mod(t - s.start + 1.0e-12 * s.period, s.period))]
+function level(s::Sequence, t::Real)
+    n = max(0, floor((t - s.start) / s.period)) + 1
+    while n >= 0 # the same sums as in `switch_times`, so that rounding moves no jump
+        i = searchsortedlast(switch_time.(Ref(s), n, eachindex(s.times)), t)
+        i > 0 && return s.offset + s.levels[i]
+        n -= 1
+    end
+    return s.offset
+end
+switch_time(s, n, i) = s.start + n * s.period + s.times[i]
 @register_symbolic level(s::Sequence, t)
 (s::Sequence)(t) = level(s, t)
 no_slope(t::Real) = zero(t)
@@ -66,7 +75,7 @@ no_slope(t::Real) = zero(t)
 Symbolics.@register_derivative level(s, t) 2 no_slope(t)
 
 "    switch_times(s::Sequence, t_end)\n\nThe times up to `t_end` at which a [`Sequence`](@ref) jumps, for `solve(...; tstops = ...)`."
-switch_times(s::Sequence, t_end) = [x for n in 0:max(0, ceil(Int, (t_end - s.start) / s.period)) for x in s.start + n * s.period .+ s.times if 0 <= x <= t_end]
+switch_times(s::Sequence, t_end) = [x for n in 0:max(0, ceil(Int, (t_end - s.start) / s.period)) for x in switch_time.(Ref(s), n, eachindex(s.times)) if 0 <= x <= t_end]
 
 steps(levels, step; amplitude, bias, options...) = Sequence(step .* (0:(length(levels) - 1)), amplitude .* (levels .+ bias), step * length(levels); options...)
 
