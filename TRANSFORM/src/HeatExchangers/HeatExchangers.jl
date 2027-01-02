@@ -11,6 +11,7 @@ using ..Fluid: Fluid, AbstractPipeGeometry, LinearFriction, passes_through
 include("sizing.jl")
 include("SimpleHX.jl")
 include("HeatExchanger.jl")
+include("PlateHX.jl")
 include("EffectivenessHX.jl")
 
 end
