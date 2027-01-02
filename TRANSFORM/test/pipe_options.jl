@@ -185,6 +185,15 @@ end
         @test leaves(first_run, time) ≈ 1.0e5 # the second run does not change the first
     end
     @test leaves(second, 10.9) ≈ 1.0e5
+    # Flow, a stop and flow again: what stands at the outlet stays there, though the solver lets the fluid drift by rounding. The fluid of the start goes from 100 to 300 kJ/kg
+    @named left = MassFlowSource(; medium, m_flow = ifelse(t < 1, 3.0, ifelse(t < 3, 0.0, 4.25)), h = 1.0e5)
+    @named right = PressureBoundary(; medium, p = 1.0e5, h = 3.0e5)
+    sys = mtkcompile(System([connect(left.port, pipe.port_a), connect(pipe.port_b, right.port)], t, [], []; systems = [pipe, left, right], name = :m))
+    stopped = solve(ODEProblem(sys, [], (0.0, 5.0)), FBDF(); reltol = 1.0e-7, abstol = 1.0e-7, tstops = [1.0, 3.0])
+    for time in [1.5, 2.0, 2.5, 2.9]
+        @test leaves(stopped, time) ≈ 2.4e5 rtol = 1.0e-5
+    end
+    @test leaves(stopped, 4.0) ≈ 1.0e5 + 2.0e5 * (1 - 0.3 - 0.425) rtol = 1.0e-5
     # Stopped from 1 to 3 s, while what stands outside changes: what leaves at 5 s came in before
     path = TRANSFORM.Fluid.PlugPath([[0.0, 0.0, 1.0e5, 7.0], [1.0, 0.3, 1.0e5, 7.0], [3.0, 0.3, 2.0e5, 7.0], [5.0, 1.15, 2.0e5, 7.0]])
     leaving(at_b, now) = TRANSFORM.Fluid.leaving(path, 1, at_b, now)

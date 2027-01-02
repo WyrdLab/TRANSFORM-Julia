@@ -18,7 +18,9 @@ a [`Pump`](@ref), which then needs neither `efficiency` nor `power`. TRANSFORM: 
   `efficiency`, a number or a vector with one for each flow of the curve. From no flow to its second point, or to half the nominal flow if that is less, it goes over from the torque of the set.
 - `power`: a [`PowerCurve`](@ref) of this pump, in place of the `efficiency`. A `curve` with flows below 0 needs it.
 
-Between two points a curve of this pump never leaves the range of their values. In TRANSFORM one that both rises and falls may (3 % less torque at one place of its `Pump_FourQuadrant_CurveSweep`).
+Between two points a curve of this pump never leaves the range of their values. In TRANSFORM one that both rises and falls may (3 % less torque at one place of its `Pump_FourQuadrant_CurveSweep`),
+and it takes the nominal torque from a straight line between two points of a power curve. The `:westinghouse` set has only one point between speeds of 0 and -1 times the flow. What lies between is a guess, and up to
+twice the torque that TRANSFORM's guess gives.
 
 In a pump on a [`Shaft`](@ref) the torque is that of the map, also at rest.
 """
@@ -84,7 +86,7 @@ struct EfficiencyTorque
 end
 function EfficiencyTorque(head, efficiency, nominal, set_torque)
     flows = head[1]
-    flows[1] > 0 && return EfficiencyTorque(head, efficiency, nominal, flows[1], (0.0, 0.0, 0.0, 0.0))
+    flows[1] > 0 && return EfficiencyTorque(head, efficiency, nominal, -Inf, (0.0, 0.0, 0.0, 0.0)) # the curve begins with a flow, and below it `over_squares` goes on from there
     from = min(flows[2], 0.5)
     return EfficiencyTorque(head, efficiency, nominal, from, (spline(set_torque, float(π))..., of_efficiency(head, efficiency, nominal, from)...))
 end
@@ -202,7 +204,7 @@ Compresses a gas from `port_a` to `port_b`. TRANSFORM has only its base model, `
 
 - `efficiency`: the enthalpy rise without losses over the real one. A number or an expression in time, like all that follow.
 - `m_flow` in kg/s, or the pressure ratio `p_ratio`; the other one follows from the circuit. Each may be an expression of the variables of other components, as of a compressor map.
-- `shaft = Shaft(w_nominal)`: the compressor has a port `shaft`, where it takes the torque that gives this power. Below the speed `w_small` in rad/s torque and enthalpy rise go to 0 and turn round with the rotation.
+- `shaft = Shaft(w_nominal)`: the compressor has a port `shaft`, where it takes the torque that gives this power. Below the speed `w_small` in rad/s torque and enthalpy rise go to 0. The torque turns round with the rotation.
   The nominal speed does not count. For a start from rest let the flow or the pressure ratio follow the speed, or set a large `w_small`: with a given flow the torque at 1 rad/s is the whole power.
 - `W`: the power at the shaft; `efficiency_mech` of it reaches the gas. Gas that flows back is not compressed and takes no power.
 """

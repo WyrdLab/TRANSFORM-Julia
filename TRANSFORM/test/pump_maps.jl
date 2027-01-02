@@ -170,6 +170,20 @@ end
     end
 end
 
+@testset "a curve of the maker that begins with a flow" begin
+    head = HeadCurve([0.03, 0.05, 0.075], [36.0, 30.0, 24.0])
+    map = PumpMap(:radial; V_flow = 0.05, head = 30.0, rho = 1000.0, curve = head, efficiency = [0.65, 0.8, 0.7])
+    for (flow, high, efficiency) in ((0.03, 36.0, 0.65), (0.05, 30.0, 0.8), (0.075, 24.0, 0.7))
+        @test pump_torque(map, flow, 1.0) ≈ 1000 * 9.80665 * high * flow / efficiency rtol = 1.0e-9
+    end
+    @test pump_torque(map, 0.0, 1.0) ≈ 9044.7 rtol = 1.0e-3 # TRANSFORM's equations by hand
+    # A power measured with a lighter liquid
+    power = PowerCurve([0.03, 0.05, 0.075], [16000.0, 18000.0, 20000.0]; rho = 800.0)
+    map = PumpMap(:radial; V_flow = 0.05, head = 30.0, rho = 1000.0, curve = head, power)
+    @test pump_torque.(Ref(map), [0.03, 0.05, 0.075], 1.0) ≈ [20000.0, 22500.0, 25000.0]
+    @test pump_torque(map, 0.0, -1.0) ≈ pump_torque(PumpMap(:radial; V_flow = 0.05, head = 30.0, rho = 1000.0, efficiency = 1000 * 9.80665 * 30 * 0.05 / 22500), 0.0, -1.0) rtol = 1.0e-6
+end
+
 @testset "sets" begin
     for set in keys(TRANSFORM.Fluid.PUMP_SETS)
         map = PumpMap(set; V_flow = 0.05, head = 30.0, rho = 1000.0, efficiency = 0.75)
