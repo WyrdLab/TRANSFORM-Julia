@@ -24,6 +24,8 @@ Use its `is_on` in the equations and give the memory an initial condition, an ex
 no consistent state at the threshold. At an event, [`settle!`](@ref) opens all switches of the model: `is_on` then follows from the signals. So switches that hang on each other find their new values
 together, whatever their order, and close with them. Where they form a loop and never agree, the run stops with `InitialFailure`; where both off and on fit at the start of a run, either may come out. A signal in such a loop must not jump at a given time: the solver
 stops there with `Unstable`; use a short ramp. An event of your own that changes a signal is seen at the end of the next step: put a time into `tstops` right after it.
+
+The solution saves each event twice. At both `sol[x]` has the memories after the event; `sol(t; continuity = :left)` has those before it.
 """
 struct Switching
     is_on
@@ -39,14 +41,14 @@ function Switching(memory; rises, rises_if = rises > 0, falls = -rises, falls_if
         if phase == :idle
             settle!(integrator)
         elseif phase == :open
-            return (; memory = now.memory + 2)
-        elseif phase == :decide && jumps || phase == :close && !jumps
+            return now.memory == 4 ? (; memory = 3.0) : now.memory < 2 ? (; memory = now.memory + 2) : (;)
+        elseif phase == :decide && jumps || phase == :close && now.memory > 1.5 && now.memory < 3.5
             now.is_on == now.memory - 2 && return (; memory = now.is_on)
             changed[] = true
             jumps && now.is_on > 0 && (jumping[] += 1; return (; memory = 4.0))
             return merge(now.is_on > 0 ? rise(now) : fall(now), (; memory = now.is_on))
-        elseif now.memory == 4
-            return phase == :jump ? rise(now) : phase == :close ? (; memory = 1.0) : (;)
+        elseif phase == :jump && now.memory == 4
+            return rise(now)
         end
         return (;)
     end
@@ -72,20 +74,26 @@ function settle!(integrator)
         return initialize_dae!(integrator, KEEP_STATES) # the algebraic unknowns
     end
     for _ in 1:100
+        changed[] = false
+        run!(:open)
+        for _ in 1:100 # a jump may cause another; nothing closes before the last
+            jumping[] = 0
+            run!(:decide)
+            jumping[] == 0 && break
+            foreach(_ -> run!(:jump), 1:jumping[]) # as often as there are: one may jump to what another has jumped to
+            run!(:open)
+        end
+        run!(:close)
         if !changed[]
             foreach(event -> SciMLBase.save_discretes!(integrator, event), events)
             return
         end
-        changed[], jumping[] = false, 0
-        run!(:open)
-        run!(:decide)
-        foreach(_ -> run!(:jump), 1:jumping[]) # as often as there are: one may jump to what another has jumped to
-        run!(:close)
     end
     throw(ErrorException("the switches of this model find no state at t = $(integrator.t): each change causes another"))
 end
-# A state that stays 0. Added to an output that hangs on discrete parameters alone: ModelingToolkit can then show it, also where it hangs on the events of several components
-still() = only(@variables still(t) [irreducible = true])
+# For an output that hangs on discrete parameters alone: ModelingToolkit can only show one that also depends on the time or a state, if they change at the events of several components.
+# A state for this purpose drifts to 1e-23, and with it an event that a model writes as an equation fails
+shown(value) = ifelse(t < -1.0e300, 0, value)
 
 """
     Controller(; name, setpoint = Input(), measurement = Input(), k = 1, Ti = nothing, Td = nothing, options...)
@@ -189,16 +197,15 @@ TRANSFORM: in `LimPID_Hysteresis`, `LimPID_HysteresisTimer` and `TankLevelContro
         rested(t), [description = "1 if it was off for long enough"]
         ready_at(t), [description = "Time at which it may go on, s"]
     end
-    zero = still()
     @variables y(t) [description = "1 on, 0 off"]
-    initial_conditions = [zero => 0, above => one_if(start ? (goes_off ? signal >= low : true) : signal > high), rested => one_if(min_off <= 0), ready_at => t + min_off]
+    initial_conditions = [above => one_if(start ? (goes_off ? signal >= low : true) : signal > high), rested => one_if(min_off <= 0), ready_at => t + min_off]
     high_enough = Switching(
         above; rises = signal - high, falls = goes_off ? low - signal : -1, falls_if = goes_off ? signal < low : false,
         others = (; rested, ready_at), read = (; min_off), fall = now -> (; rested = Float64(now.min_off <= 0), ready_at = now.t + now.min_off)
     )
     rest_over = Switching(rested; rises = t - ready_at, rises_if = t >= ready_at, falls = -1, falls_if = false)
     return System(
-        [q.equations; D(zero) ~ 0; y ~ one_if(high_enough.is_on & rest_over.is_on) + zero], t, [q.variables; zero; y], [q.parameters; memory];
+        [q.equations; y ~ shown(one_if(high_enough.is_on & rest_over.is_on))], t, [q.variables; y], [q.parameters; memory];
         name, initial_conditions, by_kind([high_enough.events; rest_over.events])...
     )
 end
@@ -213,13 +220,12 @@ TRANSFORM's `Blocks.Logical.LatchHold` the one before.
     q = Quantities()
     signal, trigger = quantity!(q, :signal, signal), quantity!(q, :trigger, trigger)
     memory = @discretes above(t) kept(t)
-    zero = still()
     @variables y(t)
     triggered = Switching(above; rises = trigger, others = (; kept), read = (; signal), rise = now -> (; kept = now.signal))
     was_on = (above > 2.5) | ((above > 0.5) & (above < 1.5)) # else the value is not kept yet
     return System(
-        [q.equations; D(zero) ~ 0; y ~ ifelse(was_on, ifelse(triggered.is_on, kept, signal), signal) + zero], t, [q.variables; zero; y], [q.parameters; memory];
-        name, initial_conditions = [zero => 0, above => one_if(trigger > 0), kept => signal], by_kind(triggered.events)...
+        [q.equations; y ~ shown(ifelse(was_on, ifelse(triggered.is_on, kept, signal), signal))], t, [q.variables; y], [q.parameters; memory];
+        name, initial_conditions = [above => one_if(trigger > 0), kept => signal], by_kind(triggered.events)...
     )
 end
 
@@ -233,15 +239,14 @@ jump, in TRANSFORM's `Blocks.Logical.SwitchHold` the one before.
     q = Quantities()
     at_rise, at_fall, trigger = quantity!(q, :at_rise, at_rise), quantity!(q, :at_fall, at_fall), quantity!(q, :trigger, trigger)
     memory = @discretes above(t) kept(t)
-    zero = still()
     @variables y(t)
     value = ifelse(trigger > 0, at_rise, at_fall)
     keep(now) = (; kept = now.value)
     triggered = Switching(above; rises = trigger, others = (; kept), read = (; value), rise = keep, fall = keep)
     changed = ifelse(abs(one_if(triggered.is_on) - (above - 2)) > 0.5, value, kept)
     return System(
-        [q.equations; D(zero) ~ 0; y ~ ifelse(above > 1.5, changed, kept) + zero], t, [q.variables; zero; y], [q.parameters; memory];
-        name, initial_conditions = [zero => 0, above => one_if(trigger > 0), kept => value], by_kind(triggered.events)...
+        [q.equations; y ~ shown(ifelse(above > 1.5, changed, kept))], t, [q.variables; y], [q.parameters; memory];
+        name, initial_conditions = [above => one_if(trigger > 0), kept => value], by_kind(triggered.events)...
     )
 end
 
@@ -255,12 +260,11 @@ TRANSFORM: `Blocks.OffTimer`; for `OffTimer_DerivativeInformed` the signal is an
     q = Quantities()
     signal = quantity!(q, :signal, signal)
     memory = @discretes above(t) from(t)
-    zero = still()
     @variables y(t)
     runs = Switching(above; rises = signal, others = (; from), fall = now -> (; from = now.t))
     return System(
-        [q.equations; D(zero) ~ 0; y ~ ifelse(above > 2.5, ifelse(runs.is_on, t - from, 0), t - from) + zero], t, [q.variables; zero; y], [q.parameters; memory];
-        name, initial_conditions = [zero => 0, above => one_if(signal > 0), from => t], by_kind(runs.events)...
+        [q.equations; y ~ shown(ifelse(above > 2.5, ifelse(runs.is_on, t - from, 0), t - from))], t, [q.variables; y], [q.parameters; memory];
+        name, initial_conditions = [above => one_if(signal > 0), from => t], by_kind(runs.events)...
     )
 end
 

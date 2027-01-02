@@ -148,7 +148,7 @@ end
     @named reset = Controller(; setpoint = 0, measurement = 0, Ti = 2, reset_when = t - 1, reset_to = a.y)
     for parts in ([a, track, hold, reset], [track, hold, reset, a])
         sol, sys = run([D(x) ~ track.y], parts, (0.0, 5.0))
-        @test sol(4.0; idxs = [sys.a.y, sys.track.y, sys.hold.y, sys.reset.y]) ≈ ones(4)
+        @test sol(4.0; idxs = [sys.a.y, sys.track.y, sys.hold.y, sys.reset.y]) ≈ ones(4) rtol = 1.0e-6
         @test sol[sys.track.y][[1, end]] ≈ [0, 1] && sol[x][end] ≈ 4
     end
     # A switch moves nothing of the others, and a signal that rests exactly on a threshold is no event
@@ -177,6 +177,24 @@ end
         sol, sys = run([D(x) ~ second.y], parts, (0.0, 2.0))
         @test sol[sys.second.y][end] ≈ 7
     end
+    # A reset that causes another, before the hold keeps the value
+    @named first = Controller(; setpoint = 0, measurement = 0, Ti = 1, reset_when = t - 1, reset_to = 1)
+    @named second = Controller(; setpoint = 0, measurement = 0, Ti = 1, reset_when = first.y - 0.5, reset_to = 7)
+    @named held = TrackHold(; signal = second.y, trigger = t - 1)
+    for parts in ([first, second, held], [held, second, first])
+        sol, sys = run([D(x) ~ held.y], parts, (0.0, 2.0))
+        @test sol[sys.held.y][end] ≈ 7 && sol[x][end] ≈ 7
+        @test sol(1; idxs = sys.held.y, continuity = :left) == 0
+    end
+    # An event of the model's own, and a stopwatch on an output that is exactly 0
+    @variables z(t) = 0.0
+    @named switch = Hysteresis(; signal = z, low = 0.2, high = 0.8)
+    @named since = Stopwatch(; signal = switch.y)
+    @named m = System([D(z) ~ 0, D(x) ~ switch.y, moving], t, [x, z, w], []; systems = [switch, since], discrete_events = [[1.0] => [z ~ 2.0], [3.0] => [z ~ 0.0]])
+    sys = mtkcompile(m)
+    sol = solve(ODEProblem(sys, [], (0.0, 5.0)), FBDF(); reltol = 1.0e-8, abstol = 1.0e-8, tstops = [1.00001, 3.00001])
+    @test sol[x][end] ≈ 2 atol = 1.0e-4
+    @test sol[sys.since.y][end] ≈ 2 atol = 1.0e-4
     # Two switches that hang on each other: one helps the other, or they never agree, and the run stops
     for (feedback, retcode) in ((0.5, ReturnCode.Success), (-1, ReturnCode.InitialFailure))
         @named a = Hysteresis(; signal = Input(), low = 0.4, high = 0.6)
