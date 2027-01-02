@@ -84,7 +84,13 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
     function segment(i, left, right, parts)
         over(x) = sum(w * at(x, j) for (j, w) in parts)
         mean(x) = sum(at(x, j) for (j, w) in parts) / length(parts)
-        g = (; length = over(geometry.dlength), diameter = mean(geometry.diameter), area = mean(geometry.area), roughness = mean(geometry.roughness), share = over(geometry.dlength) / sum(at(geometry.dlength, j) for j in 1:n))
+        # The one diameter and area that lose as much as the parts in a row, both in laminar flow, with 1 / (D² A), and with a constant friction factor, with 1 / (D A²).
+        # TRANSFORM takes the mean of each, and loses the narrow part: 21.5 in place of 40.9 Pa for 1 m of 40 mm and 1 m of 10 mm in laminar flow
+        resists(f) = sum(w * at(geometry.dlength, j) * f(at(geometry.diameter, j), at(geometry.area, j)) for (j, w) in parts) / over(geometry.dlength)
+        laminar, rough = resists((D, A) -> 1 / (D^2 * A)), resists((D, A) -> 1 / (D * A^2))
+        same = length(parts) == 1 || !(geometry.area isa AbstractArray || Symbolics.symbolic_type(geometry.area) isa Symbolics.ArraySymbolic)
+        diameter, area = same ? (mean(geometry.diameter), mean(geometry.area)) : (cbrt(rough / laminar^2), cbrt(laminar / rough^2))
+        g = (; length = over(geometry.dlength), diameter, area, roughness = mean(geometry.roughness), share = over(geometry.dlength) / sum(at(geometry.dlength, j) for j in 1:n))
         # Each part is as heavy as the fluid of the volume it lies in, whichever way the fluid flows. TRANSFORM takes the density
         # upstream, which makes the static head jump where the flow turns around.
         head = g_n * sum(w * at(geometry.dheight, j) * rho[j] for (j, w) in parts)
@@ -110,11 +116,13 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
             (alpha(t))[1:n], [description = "Heat transfer coefficient in W/(m²·K)"]
         end
         append!(vars, coefficients)
+        from_a(i) = sum(at(geometry.dlength, k) for k in 1:i) - at(geometry.dlength, i) / 2
+        from_inlet(i) = ifelse(m_flow[i] + m_flow[i + 1] >= 0, from_a(i), from_a(n) + at(geometry.dlength, n) / 2 - from_a(i))
         for i in 1:n
             diameter, area = at(geometry.diameter, i), at(geometry.area, i)
             G = abs(m_flow[i] + m_flow[i + 1]) / 2 / area
             f = (;
-                medium, m_flow = abs(m_flow[i] + m_flow[i + 1]) / 2, p = p[i], h = h[i], T = T[i], mu = mu[i], x = sum(at(geometry.dlength, k) for k in 1:i) - at(geometry.dlength, i) / 2, roughness = at(geometry.roughness, i), G, Re = Re[i], Pr = mu[i] * fluid[i].cp / fluid[i].lambda, fluid[i].lambda, diameter,
+                medium, m_flow = abs(m_flow[i] + m_flow[i + 1]) / 2, p = p[i], h = h[i], T = T[i], mu = mu[i], x = from_inlet(i), roughness = at(geometry.roughness, i), G, Re = Re[i], Pr = mu[i] * fluid[i].cp / fluid[i].lambda, fluid[i].lambda, diameter,
                 T_wall = heat_port.T[i], first = (p[1], h[1]), last = (p[n], h[n]),
             )
             push!(eqs, Re[i] ~ diameter * G / mu[i])

@@ -36,7 +36,7 @@ end
 Heat transfer coefficient in W/(m²·K) of a surface in a resting fluid at the pressure `p`. `surface` and the length `L` in m: `:vertical` with its height, `:horizontal_cylinder` and `:sphere` with
 their diameter, `:facing_up` and `:facing_down` with the area over the perimeter. The properties are those at the mean temperature. Within about 0.01 K it goes to a fixed value. For one phase.
 
-    HeatConductance(UA = (T_a, T_b) -> A * free_convection(Air(), 1.0e5, T_a, T_b, 0.5))
+    HeatConductance(UA = (T_a, T_b) -> A * free_convection(CoolPropFluid("Air"), 1.0e5, T_a, T_b, 0.5))
 
 TRANSFORM: `HeatTransfer.Models.FreeConvection`.
 """

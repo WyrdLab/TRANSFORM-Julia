@@ -1,6 +1,9 @@
 # All tests, or those named: `julia --project=test test/runtests.jl media pipe`
 using Test
 files = isempty(ARGS) ? ["media", "liquids", "solids", "friction", "conduction", "conduction_cells", "resistances", "correlations", "pipe", "boiling", "boiling_heat", "traces", "volumes", "tanks", "vessels", "valves", "fittings", "pressure_losses", "sensors", "pumps", "shaft", "turbine", "loop", "heat_exchangers", "heat_exchangers_detailed", "heat_exchangers_steady", "plate_exchangers", "controls", "switches", "signals", "kinetics", "fuel", "core", "dymola", "guide"] : ARGS
+# Each file in a module of its own, so that a name in one does not clash with a name in another
 @testset "$f" for f in files
-    include("$f.jl")
+    own = Module(Symbol(:test_, f))
+    Core.eval(own, :(include(path) = Base.include($own, joinpath($(@__DIR__), path))))
+    Base.include(own, joinpath(@__DIR__, "$f.jl"))
 end

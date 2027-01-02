@@ -2,8 +2,8 @@
 include("setup.jl")
 
 water = LinearLiquid(rho_ref = 995.586, cp = 4184.0, mu = 1.0e-3, lambda = 0.598) # ConstantPropertyLiquidWater
-function plates(sizes, alpha; m_flow, material = ConstantSolid(rho = 7990.0, cp = 500.0, lambda = 20.0), T_start = 350.0, n = 3, t_end = 1000.0, sign = 1, options...)
-    side(k, T) = (; sizes[k]..., medium = water, heat_transfer = ConstantCoefficient(alpha[k]), start = FixedStart(; p = 2.0e5, T))
+function plates(sizes, alpha; m_flow, material = ConstantSolid(rho = 7990.0, cp = 500.0, lambda = 20.0), T_start = 350.0, n = 3, t_end = 1000.0, sign = 1, Start = FixedStart, options...)
+    side(k, T) = (; sizes[k]..., medium = water, heat_transfer = ConstantCoefficient(alpha[k]), start = Start(; p = 2.0e5, T))
     @named hx = PlateHX(; side_1 = side(1, T_start), side_2 = side(2, 300.0), wall = (; geometry = sizes.wall, material), n, n_r = 2, options...)
     @named in_1 = MassFlowSource(medium = water, m_flow = sign * m_flow, T = 350.0)
     @named in_2 = MassFlowSource(medium = water, m_flow = sign * m_flow, T = 300.0)
@@ -30,6 +30,16 @@ function by_hand(sizes, alpha; m_flow, lambda = 20.0, n = 3, n_parallel = 1, cou
     return C * (350 - (A \ b)[n])
 end
 
+@testset "started at rest" begin
+    # The start alone gives the heat by hand. With the temperature of each wall cell taken from its neighbour it failed from 3 volumes on
+    sizes = plate_channels(height_1 = 0.004, width = 0.1, length = 0.5, thickness = 0.0005)
+    for n in (1, 3, 10), sign in (1, -1)
+        x = plates(sizes, (3000.0, 2000.0); m_flow = 0.1, n, sign, Start = SteadyStart, t_end = 10.0)
+        @test x.sol[x.hx.Q_flow][1] ≈ by_hand(sizes, (3000, 2000); m_flow = 0.1, n) rtol = 1.0e-5
+        @test x.sol[x.hx.Q_flow][1] ≈ x.Q rtol = 1.0e-5
+    end
+end
+
 @testset "flat plates" begin
     flat = (height_1 = 0.004, height_2 = 0.006, width = 0.2, length = 0.5, thickness = 1.0e-5)
     for (n_1, n_2, Q, dp_1, dp_2) in ((2, 1, 37.3208809, 8.16416168, nothing), (1, 2, 37.3201637, nothing, 2.46667504), (3, 3, 92.639946, 5.4427743, 1.64444995))
@@ -54,7 +64,8 @@ end
     for sign in (1, -1)
         x = plates(sizes, (3000.0, 2000.0); m_flow = 0.1, n_parallel = 2, n = 20, t_end = 500.0, sign)
         sign == 1 && @test x.Q ≈ effectiveness(CounterFlow(), UA / 418.4, 1) * 418.4 * 50 rtol = 0.02
-        sign == -1 && @test abs(x.Q - x.Q_2) < 1.0e-3 * abs(x.Q)
+        @test x.Q ≈ by_hand(sizes, (3000, 2000); m_flow = 0.1, n_parallel = 2, n = 20) rtol = 1.0e-3
+        @test abs(x.Q - x.Q_2) < 1.0e-3 * abs(x.Q)
     end
 end
 

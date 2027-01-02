@@ -4,7 +4,7 @@ export sherwood_laminar_pipe, sherwood_whitaker, sherwood_packed_spheres, stokes
 # often holds for these: `nusselt_dittus_boelter(Re, Sc)` is TRANSFORM's `Sh_Turbulent_Local_Developed_Circular_DittusBoelter`
 
 "    sherwood_laminar_pipe(Re, Sc, L_D)\n\nSieder and Tate, the mean of a pipe that is `L_D` diameters long, in laminar flow, and not less than the 3.66 of a long one."
-sherwood_laminar_pipe(Re, Sc, L_D) = smooth_max(1.86 * cbrt(max(abs(Re) * Sc / L_D, 1)), 3.66, 0.02)
+sherwood_laminar_pipe(Re, Sc, L_D) = smooth_max(1.86 * cbrt(max(abs(Re) * Sc / L_D, 1)), 3.66, 0.02) # rounded by 0.005 at most, TRANSFORM by 0.0033
 "    sherwood_whitaker(Re, Sc)\n\nWhitaker, flow in a pipe between laminar and turbulent."
 sherwood_whitaker(Re, Sc) = 0.015 * Re^0.83 * Sc^0.42
 "    sherwood_packed_spheres(Re, Sc)\n\nFlow through packed spheres; `Sh = alpha d / D * e / (1 - e)` with their diameter and the free part `e` of the volume. TRANSFORM: `Sh_Overall_Local_Developed_Sphere_Stempien`."

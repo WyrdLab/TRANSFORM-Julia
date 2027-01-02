@@ -4,7 +4,7 @@ export AbstractHeatTransfer, IdealHeatTransfer, ConstantCoefficient, TwoRegionNu
     AbstractHeatTransfer
 
 Heat transfer between the fluid and the wall of a pipe. A new one defines
-`heat_transfer_coefficient(option, parameters, f)` in W/(m²·K), with `f` the fluid in one volume: `Re`, `Pr`, `mu`, `lambda`, `p`, `h`, `T`, the distance `x` of its middle from `port_a`, the `roughness`,
+`heat_transfer_coefficient(option, parameters, f)` in W/(m²·K), with `f` the fluid in one volume: `Re`, `Pr`, `mu`, `lambda`, `p`, `h`, `T`, the distance `x` of its middle from the end where the fluid comes in, the `roughness`,
 the mass flow rate `m_flow` of one pipe and the mass flux `G` in kg/(m²·s), both without their sign, the `medium`, the `diameter`, the temperature `T_wall` of the wall, and `first`
 and `last`, the pressure and enthalpy in the two volumes at the ends of the pipe. `parameters` holds the numbers of the option, as parameters of the model.
 """
@@ -51,13 +51,14 @@ struct Nusselt{F} <: AbstractHeatTransfer
     length::Union{Float64, Nothing}
 end
 Nusselt(correlation; length = nothing) = Nusselt(correlation, length)
-const FLUID = (:p, :h, :T, :mu, :x, :roughness, :G, :Re, :Pr, :lambda, :diameter, :T_wall)
+const FLUID = (:p, :h, :T, :mu, :m_flow, :x, :roughness, :G, :Re, :Pr, :lambda, :diameter, :T_wall)
 heat_transfer_coefficient(option::Nusselt, parameters, f) =
-    nusselt_number(option, f.medium, [f[k] for k in FLUID]) * f.lambda / (option.length === nothing ? f.diameter : parameters.length)
+    nusselt_number(option, f.medium, [[f[k] for k in FLUID]; f.first...; f.last...]) * f.lambda / (option.length === nothing ? f.diameter : parameters.length)
 # With numbers, so that a correlation may have branches and tables
 @noinline function nusselt_number(option::Nusselt, medium, values)
     f = NamedTuple{FLUID}(Tuple(values[1:length(FLUID)]))
-    return option.correlation((; f..., medium, Re = (f.Re^4 + 1)^(1 // 4)))
+    first, last = (values[end - 3], values[end - 2]), (values[end - 1], values[end])
+    return option.correlation((; f..., medium, first, last, Re = (f.Re^4 + 1)^(1 // 4)))
 end
 @register_symbolic nusselt_number(option::Nusselt, medium::AbstractMedium, values::AbstractVector)
 "    at_wall(f)\n\nThe fluid at the temperature of the wall: `T`, `rho`, `cp`, `mu`, `lambda` and `Pr`. For [`Nusselt`](@ref)."

@@ -117,7 +117,7 @@ warmer on one side of its axis or pole than on the other. TRANSFORM: `Discretize
     end
     start_values, given = Any[T => filled3(start.T, sizes)], Any[]
     # In units of 10 W, see ADR 5
-    balances = Any[vec(balances) ./ 10;]
+    balances = Any[as_a_whole.(vec(balances) ./ 10);]
 
     concentrations = NamedTuple(
         substance => only(@variables ($(Symbol(:C_, substance))(t))[1:sizes[1], 1:sizes[2], 1:sizes[3]] [description = "Mean concentration in each cell, mol/m³"]) for substance in keys(diffusing)
@@ -137,3 +137,8 @@ warmer on one side of its axis or pole than on the other. TRANSFORM: `Discretize
 end
 # An array may leave out the directions with one cell
 filled3(x, sizes) = x isa AbstractArray && length(x) == prod(sizes) ? reshape(x, sizes) : filled(x, sizes...)
+
+# So that a steady start solves the balances together. ModelingToolkit would take the temperature of one cell from the balance of its neighbour, where it stands with a tiny factor if the
+# wall is thin: in a `PlateHX` the rounding error then grew by 1e5 from one volume to the next, and the start failed from 3 volumes on
+as_a_whole(x) = x
+@register_symbolic as_a_whole(x)

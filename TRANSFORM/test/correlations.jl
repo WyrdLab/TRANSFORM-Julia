@@ -55,9 +55,11 @@ end
     RP = ((5.0e4, 3.1), (1.2e6, 0.7))
     same("sieder", (nusselt_sieder_tate(r..., 1.7) for r in RP)...)
     same("mccarthy", (nusselt_mccarthy_wolf(r..., 0.6) for r in RP)...)
-    for (k, e) in (("0", 0.0), ("2.5e-5", 0.0), ("3e-4", 3.0e-4))
+    for (k, e) in (("0", 0.0), ("3e-4", 3.0e-4))
         same("turb r=$k", (nusselt_rough_pipe(r..., 20, e / 0.02) for r in RP)...)
     end
+    # Below 90 µm TRANSFORM counts a pipe as smooth; here any roughness has an effect
+    @test nusselt_rough_pipe(5.0e4, 3.1, 20, 2.5e-5 / 0.02) ≈ 272.899 rtol = 1.0e-5
     for b in (true, false)
         same("lam $b", (nusselt_laminar_pipe(r..., 25; given_heat = !b) for r in ((50, 0.7), (1800, 5)))...)
         same("rect $b", nusselt_rectangle(4; given_heat = !b))
@@ -90,6 +92,10 @@ end
     same("K7", g(horizontal = (; D = 0.012, f = 0.02, G = 500, rho_l = 740, rho_v = 36)))
     K8(x) = (400 * groeneveld_downflow_flux(7.0e6, -200, x, 740, 36) - 200 * groeneveld_critical_flux(7.0e6, 200, x)) / 200 / groeneveld_critical_flux(7.0e6, 0, 0)
     same("K8", K8(0.1), K8(0.4))
+    @test groeneveld_downflow_flux(7.0e6, -100, 1.2, 739.7, 36.5) == 0 # steam takes no more, CriticalHeatFlux_AboveSaturation
+    both_ways(Re) = laminar_turbulent(Re, nusselt_laminar_pipe(Re, 5, 30), nusselt_rough_pipe(Re, 5, 30, 0); Re_turbulent = 10000)
+    @test both_ways(-20000) == both_ways(20000)
+    @test both_ways(-20000) ≈ 139.2217 rtol = 1.0e-6
     same("sh lam", sherwood_laminar_pipe(1500, 600, 100), sherwood_laminar_pipe(1, 1, 100))
     same("sh whit", sherwood_whitaker(4000, 600))
     same("sh sphere", sherwood_packed_spheres(40, 600))
@@ -159,6 +165,8 @@ end
         Nusselt(f -> nusselt_grimison(f.Re * 0.005 / f.diameter, f.Pr; D = 0.005, across = 0.01, along = 0.01); length = 0.005) => f -> nusselt_grimison(f.Re / 4, f.Pr; D = 0.005, across = 0.01, along = 0.01) / 0.005,
         # The place along the pipe
         Nusselt(f -> nusselt_rough_pipe(f.Re, f.Pr, f.x / f.diameter, f.roughness / f.diameter)) => f -> nusselt_rough_pipe(f.Re, f.Pr, f.x / 0.02, 1.0e-4 / 0.02) / 0.02,
+        # The flow of a pipe and the pressures at its ends
+        Nusselt(f -> 5 + f.m_flow + f.first[1] / f.last[1]) => f -> (5 + f.m_flow + f.ends) / 0.02,
     )
     for (option, expected) in laws, n in (1, 4)
         @named source = MassFlowSource(; medium = sodium, m_flow = 0.3 * cos(t), T = 700.0)
@@ -170,7 +178,7 @@ end
         for at in (0.5, 1.0, 3.0), i in 1:n
             value(v) = sol(at; idxs = v)
             f = fluid_state(sodium, value(sys.pipe.p[i]), value(sys.pipe.h[i]))
-            fluid = (; Re = value(sys.pipe.Re[i]), Pr = f.mu * f.cp / f.lambda, p = value(sys.pipe.p[i]), f.mu, x = (i - 0.5) / n)
+            fluid = (; Re = value(sys.pipe.Re[i]), Pr = f.mu * f.cp / f.lambda, p = value(sys.pipe.p[i]), f.mu, x = (at < 1.57 ? i - 0.5 : n - i + 0.5) / n, m_flow = abs(value(sys.pipe.m_flow[i]) + value(sys.pipe.m_flow[i + 1])) / 2, ends = value(sys.pipe.p[1]) / value(sys.pipe.p[n]))
             @test fluid.Re > 3000 # far from rest, where Re in the correlation is not that of the flow
             @test value(sys.pipe.alpha[i]) ≈ expected(fluid) * f.lambda rtol = 1.0e-6
         end

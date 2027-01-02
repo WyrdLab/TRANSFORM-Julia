@@ -299,5 +299,14 @@ end
         @test coefficient(p, h, G, diameter, s.T + 200; critical_flux = factor) <= coefficient(p, h, G, diameter, s.T + 200)
         @test coefficient(p, h, G, diameter, s.T + 1; critical_flux = factor) == coefficient(p, h, G, diameter, s.T + 1)
     end
+    # CriticalHeatFlux_EachSurface: it boils on, far beyond the quality at which the film would dry out without the table
+    for (x, alpha) in ((0.7, 105274), (0.8, 107972))
+        @test coefficient(p, mixture(s, x), G, 0.008, s.T + 1.2; critical_flux = 1.0) ≈ alpha rtol = 0.01
+    end
+    # Around the end of the water the coefficient changes without a jump, whether the wall boils or not
+    for above in (1.2, 30.0)
+        alphas = [coefficient(p, mixture(s, x), G, 0.008, s.T + above; critical_flux = 1.0) for x in 0.9:0.0005:1.05]
+        @test maximum(abs, diff(alphas)) < 0.1 * maximum(alphas)
+    end
     @test_nowarn BoilingTube(critical_flux = 1)
 end

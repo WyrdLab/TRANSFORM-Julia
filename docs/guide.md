@@ -390,7 +390,7 @@ One component, `Fitting`, with the pressure loss as an option:
 @named inlet = Fitting(medium = water, loss = FixedLoss(0.5; K_back = 1.0, diameter = 0.05), dheight = 2.0) # from a vessel, 2 m up
 ```
 
-`PipeLoss(diameter = 0.05, length = 3.0, K = 1.5)` is a whole pipe as one resistance, and `MixingVolume(; losses = TeeLosses(diameter = 0.05), ...)` a tee whose losses depend on how the flow divides. `FixedLoss` takes any coefficient K from a handbook. If you know the loss at one flow instead, a `Valve` with `LiquidFlow(flow_area(; m_flow, dp, rho))` has the same square law as TRANSFORM's `NominalLoss`; at small pressure losses each rounds it in its own way. Like a valve, a fitting sets the flow at both ends.
+`PipeLoss(diameter = 0.05, length = 3.0, K = 1.5)` is a whole pipe as one resistance, and `MixingVolume(; n = 3, losses = TeeLosses(diameter = 0.05), ...)` a tee whose losses depend on how the flow divides. `FixedLoss` takes any coefficient K from a handbook. If you know the loss at one flow instead, a `Valve` with `LiquidFlow(flow_area(; m_flow, dp, rho))` has the same square law as TRANSFORM's `NominalLoss`; at small pressure losses each rounds it in its own way. Like a valve, a fitting sets the flow at both ends.
 
 ## Sensors
 
@@ -512,7 +512,7 @@ The fluids are two `GenericPipe`s and may differ. To change the conductance afte
 
 `tube` takes what a `PipeWithWall` takes and describes one tube, `shell` takes what a `GenericPipe` takes. The `Shell` is the empty one: the tubes are taken off its area. `fouling` is the resistance of a layer around the tubes in m²·K/W, the unit of the tables in handbooks. The ports are `port_a_tube`, `port_b_tube`, `port_a_shell` and `port_b_shell`; from a to b the two fluids flow against each other, unless you set `counter_flow = false`. After compiling, `boiler.tube.pipe.geometry.diameter` and the like change the shell with them.
 
-- The correlations are for a flow along the tubes. Baffles make it cross them: give the shell one `BaffledShell(...)` with the sizes of the bundle, both as `friction` and as `heat_transfer`.
+- The correlations are for a flow along the tubes. Baffles make it cross them: give the shell one `BaffledShell(...)` with the sizes of the bundle, both as `friction` and as `heat_transfer`. It keeps these sizes: if you change the tubes of a compiled exchanger, build it again.
 - Each fluid is a row of mixed volumes, so too few of them transfer too little heat. Try `2n`.
 - The wall has two nodes across. With tubes of 20 mm and a wall of 3 mm the heat was 0.4 % above the solution by hand, and 0.03 % with `n_r = 8`.
 
