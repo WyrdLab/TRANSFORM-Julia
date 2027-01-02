@@ -2,7 +2,7 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 488 ported, 386 replaced, 132 left out, 281 not yet.
+1287 classes: 536 ported, 413 replaced, 134 left out, 204 not yet.
 
 Materials ported, by the name of their package in `Media`. Solids: all with the same name, except `UO2`, `ZrNb_E125` as `ZrNb`, `Helium` as `HeliumGap`, `Hastelloy_N_Haynes` as `HastelloyN`, `Copper.OFHC_RRR200` as `Copper`, `FiberGlassGeneric` as `FiberGlass`, `Graphite_0` to `Graphite_4` as `Graphite(fluence = ...)`, `Sodium` as `SodiumSolid`, `Lambda_fT_d_7763_cp_fT` as `GenericSolid`; those with constant values as `ConstantSolid`. Fluids: see `Liquid` and the liquids below it in `Liquids/Liquid.jl`, each with the TRANSFORM name in its description; carbon dioxide, helium, hydrogen, nitrogen and R134a as `CoolPropFluid`; `HeXe` as `HeliumXenon`; trace substances as `WithTraces`; water, also `LinearWaterHot` and `Water_ph`, as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
@@ -75,15 +75,15 @@ To be recorded when a license is free:
 | `ClosureRelations.Geometry.Models.PipeLossResistance.Rectangle` | ported as `CrossSection` in `PipeLoss(; section, ...)` |
 | `ClosureRelations.Geometry.Models.PipeLossResistance.Trapezoid` | ported as `CrossSection` in `PipeLoss(; section, ...)` |
 | `ClosureRelations.Geometry.Models.PipeLossResistance.Triangle` | ported as `CrossSection` in `PipeLoss(; section, ...)` |
-| `ClosureRelations.Geometry.Models.TwoVolume_withLevel.Cylinder` | not yet |
-| `ClosureRelations.Geometry.Models.TwoVolume_withLevel.GenericVolume` | not yet |
-| `ClosureRelations.Geometry.Models.TwoVolume_withLevel.withInternals.Cylinder_wInternalPipe` | not yet |
-| `ClosureRelations.Geometry.Models.TwoVolume_withLevel.withInternals.PartialInternal` | not yet |
-| `ClosureRelations.Geometry.Models.TwoVolume_withLevel.withInternals.PartialWithInternals` | not yet |
-| `ClosureRelations.Geometry.Models.Volume_withLevel.AreaTable` | not yet |
-| `ClosureRelations.Geometry.Models.Volume_withLevel.Cylinder` | not yet |
-| `ClosureRelations.Geometry.Models.Volume_withLevel.Cylinder_hemisphericalHeads` | not yet |
-| `ClosureRelations.Geometry.Models.Volume_withLevel.GenericVolume` | not yet |
+| `ClosureRelations.Geometry.Models.TwoVolume_withLevel.Cylinder` | ported as `UprightCylinder` and `LyingCylinder` |
+| `ClosureRelations.Geometry.Models.TwoVolume_withLevel.GenericVolume` | ported as `VesselShape`; a new shape defines `at_level`, `vessel_height` and `ceiling` |
+| `ClosureRelations.Geometry.Models.TwoVolume_withLevel.withInternals.Cylinder_wInternalPipe` | replaced by the `V_inside` of a `VesselShape` and a bundle of `CylinderWall` and `GenericPipe` |
+| `ClosureRelations.Geometry.Models.TwoVolume_withLevel.withInternals.PartialInternal` | replaced by the `V_inside` of a `VesselShape` |
+| `ClosureRelations.Geometry.Models.TwoVolume_withLevel.withInternals.PartialWithInternals` | replaced by the `V_inside` of a `VesselShape` |
+| `ClosureRelations.Geometry.Models.Volume_withLevel.AreaTable` | ported as `TankShape` |
+| `ClosureRelations.Geometry.Models.Volume_withLevel.Cylinder` | ported as `UprightCylinder` and `LyingCylinder` |
+| `ClosureRelations.Geometry.Models.Volume_withLevel.Cylinder_hemisphericalHeads` | ported as `Drum(; diameter, height)` |
+| `ClosureRelations.Geometry.Models.Volume_withLevel.GenericVolume` | ported as `VesselShape`; a new shape defines `at_level`, `vessel_height` and `ceiling` |
 | `ClosureRelations.Geometry.Records.BaffledShell` | ported as `BaffledShell` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Alphas` | ported as `ConstantCoefficient` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D.Alphas_TwoPhase_3Region` | ported as `BoilingTube`, which is the one with five regions |
@@ -538,78 +538,78 @@ To be recorded when a license is free:
 | `Valves.BaseClasses.ValveCharacteristics.linear` | replaced by `identity`, the default |
 | `Valves.BaseClasses.ValveCharacteristics.one` | replaced by any function, here `x -> 1` |
 | `Valves.BaseClasses.ValveCharacteristics.quadratic` | ported as `quadratic_opening` |
-| `Volumes.BoilerDrum` | not yet |
-| `Volumes.Condenser` | not yet |
-| `Volumes.Condenser2` | not yet |
-| `Volumes.Condenserold` | not yet |
-| `Volumes.Condenseroldnew` | not yet |
-| `Volumes.Deaerator` | not yet |
-| `Volumes.Deaeratorold` | not yet |
-| `Volumes.DumpTank` | not yet |
-| `Volumes.ExpansionTank` | not yet |
-| `Volumes.ExpansionTank_1Port` | not yet |
-| `Volumes.IdealCondenser` | not yet |
+| `Volumes.BoilerDrum` | ported as `TwoRegionVessel` with a `Riser`; its wall is a `HeatCapacitor` at the port `wall` |
+| `Volumes.Condenser` | ported as `EquilibriumVessel`, joined to a bundle of tubes as in the guide |
+| `Volumes.Condenser2` | ported as `EquilibriumVessel`, joined to a bundle of tubes as in the guide |
+| `Volumes.Condenserold` | ported as `EquilibriumVessel`, joined to a bundle of tubes as in the guide |
+| `Volumes.Condenseroldnew` | ported as `EquilibriumVessel`, joined to a bundle of tubes as in the guide |
+| `Volumes.Deaerator` | ported as `EquilibriumVessel`; its wall is a `HeatCapacitor` at the `heat_port` |
+| `Volumes.Deaeratorold` | ported as `EquilibriumVessel`; its wall is a `HeatCapacitor` at the `heat_port` |
+| `Volumes.DumpTank` | ported as `Tank` |
+| `Volumes.ExpansionTank` | ported as `Tank` |
+| `Volumes.ExpansionTank_1Port` | ported as `Tank` |
+| `Volumes.IdealCondenser` | ported |
 | `Volumes.MixingVolume` | ported as `MixingVolume` |
-| `Volumes.MoistureSeparator` | not yet |
-| `Volumes.Pressurizer` | not yet |
-| `Volumes.Pressurizer_Simple` | not yet |
-| `Volumes.Pressurizer_withWall` | not yet |
-| `Volumes.Separator` | not yet |
-| `Volumes.Separator_2phaseOnly` | not yet |
+| `Volumes.MoistureSeparator` | replaced by `MixingVolume(; separator)`: the same in steady flow; it takes the quality of the inflow, not of the volume |
+| `Volumes.Pressurizer` | ported as `TwoRegionVessel` with a `Spray` |
+| `Volumes.Pressurizer_Simple` | ported as `EquilibriumVessel` |
+| `Volumes.Pressurizer_withWall` | ported as `TwoRegionVessel` with a `Spray`; its wall is a `HeatCapacitor` at the port `wall` |
+| `Volumes.Separator` | ported as `MixingVolume(; separator)`, which counts each inflow (`portMixed = false`) |
+| `Volumes.Separator_2phaseOnly` | ported as `MixingVolume(; separator)`, which counts each inflow (`portMixed = false`) |
 | `Volumes.SimpleVolume` | ported as `MixingVolume` with two ports |
 | `Volumes.SimpleVolume_1Port` | ported as `MixingVolume` with one port |
-| `Volumes.Tank` | not yet |
-| `Volumes.Thermocline` | not yet |
-| `Volumes.BaseClasses.Icon_TwoVolume` | not yet |
-| `Volumes.BaseClasses.PartialSimpleVolume` | not yet |
-| `Volumes.BaseClasses.PartialTwoVolume_wlevel` | not yet |
-| `Volumes.BaseClasses.PartialTwoVolume_wlevelnew` | not yet |
-| `Volumes.BaseClasses.PartialVolume` | not yet |
-| `Volumes.BaseClasses.PartialVolume_wlevel` | not yet |
-| `Volumes.BaseClasses.PartialVolume_wlevelold` | not yet |
-| `Volumes.BaseClasses.Summary_Deaerator` | not yet |
+| `Volumes.Tank` | ported as `Tank` |
+| `Volumes.Thermocline` | ported; here `port_upper` sets the pressure, so it needs no flow given at both ends |
+| `Volumes.BaseClasses.Icon_TwoVolume` | left out: an icon or a list of results |
+| `Volumes.BaseClasses.PartialSimpleVolume` | replaced by the vessels themselves and their shared `balances.jl` |
+| `Volumes.BaseClasses.PartialTwoVolume_wlevel` | replaced by the vessels themselves and their shared `balances.jl` |
+| `Volumes.BaseClasses.PartialTwoVolume_wlevelnew` | replaced by the vessels themselves and their shared `balances.jl` |
+| `Volumes.BaseClasses.PartialVolume` | replaced by the vessels themselves and their shared `balances.jl` |
+| `Volumes.BaseClasses.PartialVolume_wlevel` | replaced by the vessels themselves and their shared `balances.jl` |
+| `Volumes.BaseClasses.PartialVolume_wlevelold` | replaced by the vessels themselves and their shared `balances.jl` |
+| `Volumes.BaseClasses.Summary_Deaerator` | left out: an icon or a list of results |
 | `Volumes.BaseClasses.BaseDrum.PartialDrum2Phase` | not yet |
-| `Volumes.BaseClasses.BaseDrum.Condensation.ConstantTimeDelay` | not yet |
-| `Volumes.BaseClasses.BaseDrum.Condensation.PartialBulkCondensation` | not yet |
-| `Volumes.BaseClasses.BaseDrum.DrumTypes.Integral` | not yet |
-| `Volumes.BaseClasses.BaseDrum.DrumTypes.PartialDrumType` | not yet |
-| `Volumes.BaseClasses.BaseDrum.DrumTypes.SimpleCylinder` | not yet |
-| `Volumes.BaseClasses.BaseDrum.DrumTypes.Traditional` | not yet |
-| `Volumes.BaseClasses.BaseDrum.DrumTypes.Traditional_topcap` | not yet |
-| `Volumes.BaseClasses.BaseDrum.Evaporation.ConstantTimeDelay` | not yet |
-| `Volumes.BaseClasses.BaseDrum.Evaporation.PartialBulkEvaporation` | not yet |
-| `Volumes.BaseClasses.BaseDrum.HeatTransfer.ConstantHeatTransferCoefficient` | not yet |
-| `Volumes.BaseClasses.BaseDrum.HeatTransfer.PartialHeatTransfer` | not yet |
-| `Volumes.BaseClasses.BaseDrum.PhaseInterface.ConstantHeatTransferCoefficient` | not yet |
-| `Volumes.BaseClasses.BaseDrum.PhaseInterface.ConstantMassTransportCoefficient` | not yet |
-| `Volumes.BaseClasses.BaseDrum.PhaseInterface.PartialPhase_alpha` | not yet |
-| `Volumes.BaseClasses.BaseDrum.PhaseInterface.PartialPhase_m_flow` | not yet |
-| `Volumes.ClosureModels.Geometry.DrumTypes.Integral` | not yet |
-| `Volumes.ClosureModels.Geometry.DrumTypes.PartialDrumType` | not yet |
-| `Volumes.ClosureModels.Geometry.DrumTypes.SimpleCylinder` | not yet |
-| `Volumes.ClosureModels.Geometry.DrumTypes.Traditional` | not yet |
-| `Volumes.ClosureModels.Geometry.DrumTypes.Traditional_topcap` | not yet |
-| `Volumes.ClosureModels.Geometry.Models.Flow.Generic` | not yet |
-| `Volumes.ClosureModels.Geometry.Models.Flow.PartialGeometry` | not yet |
-| `Volumes.ClosureModels.Geometry.Models.Flow.StraightPipe` | not yet |
-| `Volumes.ClosureModels.Geometry.Models.Volume.Generic` | not yet |
-| `Volumes.ClosureModels.Geometry.Models.Volume.PartialGeometry` | not yet |
-| `Volumes.ClosureModels.Geometry.Models.Volume.PlateHX` | not yet |
-| `Volumes.ClosureModels.Geometry.Models.Volume.ShellSide_STHX` | not yet |
-| `Volumes.ClosureModels.Geometry.Models.Volume.StraightPipe` | not yet |
-| `Volumes.ClosureModels.MassTransfer.Condensation.ConstantTimeDelay` | not yet |
-| `Volumes.ClosureModels.MassTransfer.Condensation.PartialBulkCondensation` | not yet |
-| `Volumes.ClosureModels.MassTransfer.Condensation.PhaseSeparation_TerminalVelocity` | not yet |
-| `Volumes.ClosureModels.MassTransfer.Evaporation.ConstantTimeDelay` | not yet |
-| `Volumes.ClosureModels.MassTransfer.Evaporation.PartialBulkEvaporation` | not yet |
-| `Volumes.ClosureModels.MassTransfer.Evaporation.PhaseSeparationHypothesis` | not yet |
-| `Volumes.ClosureModels.MassTransfer.Evaporation.Functions.BubbleVelocity` | not yet |
-| `Volumes.ClosureModels.MassTransfer.Evaporation.Functions.v_Stokes` | not yet |
-| `Volumes.ClosureModels.MassTransfer.PhaseInterface.ConstantHeatTransferCoefficient` | not yet |
-| `Volumes.ClosureModels.MassTransfer.PhaseInterface.ConstantMassTransportCoefficient` | not yet |
-| `Volumes.ClosureModels.MassTransfer.PhaseInterface.GasKineticTheory` | not yet |
-| `Volumes.ClosureModels.MassTransfer.PhaseInterface.PartialPhase_alpha` | not yet |
-| `Volumes.ClosureModels.MassTransfer.PhaseInterface.PartialPhase_m_flow` | not yet |
+| `Volumes.BaseClasses.BaseDrum.Condensation.ConstantTimeDelay` | ported as a number for `evaporation` or `condensation`, the delay in s |
+| `Volumes.BaseClasses.BaseDrum.Condensation.PartialBulkCondensation` | replaced by a method of `evaporating`, `condensing` or `surface_condensing` |
+| `Volumes.BaseClasses.BaseDrum.DrumTypes.Integral` | ported as `Drum(; parts)` |
+| `Volumes.BaseClasses.BaseDrum.DrumTypes.PartialDrumType` | ported as `VesselShape` |
+| `Volumes.BaseClasses.BaseDrum.DrumTypes.SimpleCylinder` | ported as `UprightCylinder` |
+| `Volumes.BaseClasses.BaseDrum.DrumTypes.Traditional` | ported as `Drum(; parts)` |
+| `Volumes.BaseClasses.BaseDrum.DrumTypes.Traditional_topcap` | ported as `Drum(; parts)` |
+| `Volumes.BaseClasses.BaseDrum.Evaporation.ConstantTimeDelay` | ported as a number for `evaporation` or `condensation`, the delay in s |
+| `Volumes.BaseClasses.BaseDrum.Evaporation.PartialBulkEvaporation` | replaced by a method of `evaporating`, `condensing` or `surface_condensing` |
+| `Volumes.BaseClasses.BaseDrum.HeatTransfer.ConstantHeatTransferCoefficient` | ported as the `wall` of a `TwoRegionVessel` |
+| `Volumes.BaseClasses.BaseDrum.HeatTransfer.PartialHeatTransfer` | replaced by a method of `evaporating`, `condensing` or `surface_condensing` |
+| `Volumes.BaseClasses.BaseDrum.PhaseInterface.ConstantHeatTransferCoefficient` | ported as `SurfaceExchange` |
+| `Volumes.BaseClasses.BaseDrum.PhaseInterface.ConstantMassTransportCoefficient` | ported as `SurfaceExchange` |
+| `Volumes.BaseClasses.BaseDrum.PhaseInterface.PartialPhase_alpha` | replaced by a method of `evaporating`, `condensing` or `surface_condensing` |
+| `Volumes.BaseClasses.BaseDrum.PhaseInterface.PartialPhase_m_flow` | replaced by a method of `evaporating`, `condensing` or `surface_condensing` |
+| `Volumes.ClosureModels.Geometry.DrumTypes.Integral` | ported as `Drum(; parts)` |
+| `Volumes.ClosureModels.Geometry.DrumTypes.PartialDrumType` | ported as `VesselShape` |
+| `Volumes.ClosureModels.Geometry.DrumTypes.SimpleCylinder` | ported as `UprightCylinder` |
+| `Volumes.ClosureModels.Geometry.DrumTypes.Traditional` | ported as `Drum(; parts)` |
+| `Volumes.ClosureModels.Geometry.DrumTypes.Traditional_topcap` | ported as `Drum(; parts)` |
+| `Volumes.ClosureModels.Geometry.Models.Flow.Generic` | replaced by `FlowChannel` |
+| `Volumes.ClosureModels.Geometry.Models.Flow.PartialGeometry` | replaced by `FlowChannel` |
+| `Volumes.ClosureModels.Geometry.Models.Flow.StraightPipe` | replaced by `StraightPipe` |
+| `Volumes.ClosureModels.Geometry.Models.Volume.Generic` | replaced by `FlowChannel` |
+| `Volumes.ClosureModels.Geometry.Models.Volume.PartialGeometry` | replaced by `FlowChannel` |
+| `Volumes.ClosureModels.Geometry.Models.Volume.PlateHX` | replaced by `plate_channels` |
+| `Volumes.ClosureModels.Geometry.Models.Volume.ShellSide_STHX` | replaced by the `ShellSide` of `HeatExchanger` |
+| `Volumes.ClosureModels.Geometry.Models.Volume.StraightPipe` | replaced by `StraightPipe` |
+| `Volumes.ClosureModels.MassTransfer.Condensation.ConstantTimeDelay` | ported as a number for `evaporation` or `condensation`, the delay in s |
+| `Volumes.ClosureModels.MassTransfer.Condensation.PartialBulkCondensation` | replaced by a method of `evaporating`, `condensing` or `surface_condensing` |
+| `Volumes.ClosureModels.MassTransfer.Condensation.PhaseSeparation_TerminalVelocity` | ported as `FallingDrops` |
+| `Volumes.ClosureModels.MassTransfer.Evaporation.ConstantTimeDelay` | ported as a number for `evaporation` or `condensation`, the delay in s |
+| `Volumes.ClosureModels.MassTransfer.Evaporation.PartialBulkEvaporation` | replaced by a method of `evaporating`, `condensing` or `surface_condensing` |
+| `Volumes.ClosureModels.MassTransfer.Evaporation.PhaseSeparationHypothesis` | ported as `RisingBubbles` |
+| `Volumes.ClosureModels.MassTransfer.Evaporation.Functions.BubbleVelocity` | ported as `RisingBubbles` |
+| `Volumes.ClosureModels.MassTransfer.Evaporation.Functions.v_Stokes` | ported as `RisingBubbles` |
+| `Volumes.ClosureModels.MassTransfer.PhaseInterface.ConstantHeatTransferCoefficient` | ported as `SurfaceExchange` |
+| `Volumes.ClosureModels.MassTransfer.PhaseInterface.ConstantMassTransportCoefficient` | ported as `SurfaceExchange` |
+| `Volumes.ClosureModels.MassTransfer.PhaseInterface.GasKineticTheory` | ported as `KineticExchange` |
+| `Volumes.ClosureModels.MassTransfer.PhaseInterface.PartialPhase_alpha` | replaced by a method of `evaporating`, `condensing` or `surface_condensing` |
+| `Volumes.ClosureModels.MassTransfer.PhaseInterface.PartialPhase_m_flow` | replaced by a method of `evaporating`, `condensing` or `surface_condensing` |
 
 ## HeatAndMassTransfer
 
