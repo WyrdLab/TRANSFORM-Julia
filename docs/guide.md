@@ -403,7 +403,8 @@ sol_r[sys_r.rod.T[1, 1, 5]][end]   # near the axis, at half height
 - `q` may be a number, an expression in time, a function of the temperature or an array of these.
 - A full circle, as in `n = (5, 12, 1)`, is closed.
 - `diffusing = (hydrogen = DIFFUSION[:H2_SS316],)` lets a substance move through the same cells. It has ports of its own, `hydrogen_a1` and so on; `FixedConcentration`, `MassConductance` and `SolubilityInterface` connect to them.
-- For a steady wall with a constant conductivity and the same heat source everywhere one cell is exact. The default scheme of TRANSFORM needs more cells; to compare, choose its `ParabolicFlux`.
+- For a steady wall with heat flow in one direction, a constant conductivity and the same heat source everywhere one cell is exact. The default scheme of TRANSFORM needs more cells.
+- After a sudden change at a surface, a coarse cell next to it can at first move a little the wrong way. Make the cells at that surface thin, and each next one at most about three times as thick.
 
 A wall that stores no heat is a `HeatConductance(UA = conductance(Cylinder(r_inner = 0.01, r_outer = 0.012, length = 2.0), 15.0))`. Surfaces far apart in temperature exchange heat by `Radiation`, and `fin_efficiency(StraightFin(L = 0.02, th = 0.001), alpha, lambda)` tells how much a fin helps. `SharedArea` lays zones of changing size, such as water and steam in a tank, along a wall.
 
