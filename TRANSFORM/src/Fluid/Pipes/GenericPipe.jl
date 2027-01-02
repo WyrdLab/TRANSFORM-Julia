@@ -81,8 +81,10 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
     # The fluid that would come in at each end
     h_a, h_b = instream(port_a.h_outflow), instream(port_b.h_outflow)
     inside(i) = (; medium, p = p[i], rho = rho[i], mu = mu[i], T_wall = heat === nothing ? T[i] : heat_port.T[i])
-    outside(port, h, i) = (; medium, p = port.p, fluid_state(medium, port.p, slips ? held_enthalpy(slip, medium, port.p, h) : h)..., inside(i).T_wall)
+    outside(port, h, i) = (; medium, p = port.p, fluid_state(medium, port.p, slips ? held_enthalpy(slip, medium, port.p, h) : h)..., fluid_state(medium, port.p, h).mu, inside(i).T_wall)
     fluid = [fluid_state(medium, p[i], h[i]) for i in 1:n]
+    # The density is that of what the volume holds. For friction and at the wall the other properties are those of what moves, as in TRANSFORM
+    moves = slips ? [fluid_state(medium, p[i], h_moving[i]) for i in 1:n] : fluid
 
     eqs = Equation[
         port_a.m_flow ~ n_parallel * m_flow[1]
@@ -132,7 +134,7 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
         diameter, G = at(geometry.diameter, i), abs(m_flow[i] + m_flow[i + 1]) / 2 / at(geometry.area, i)
         return (;
             medium, m_flow = abs(m_flow[i] + m_flow[i + 1]) / 2, p = p[i], h = h_moving[i], T = T[i], mu = mu[i], x = from_inlet(i), roughness = at(geometry.roughness, i), G, Re = diameter * G / mu[i],
-            Pr = mu[i] * fluid[i].cp / fluid[i].lambda, fluid[i].lambda, diameter, T_wall = inside(i).T_wall, first = (p[1], h_moving[1]), last = (p[n], h_moving[n]),
+            Pr = mu[i] * moves[i].cp / moves[i].lambda, moves[i].lambda, diameter, T_wall = inside(i).T_wall, first = (p[1], h_moving[1]), last = (p[n], h_moving[n]),
         )
     end
     if heat === nothing
@@ -164,12 +166,12 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
 
     # Mass and energy balances
     # From volume i to the next, through half of each: in a row, as in the wall of a pipe
-    half(i) = at(geometry.dlength, i) / (2 * (fluid[i].lambda + axial_conduction) * at(geometry.area, i))
+    half(i) = at(geometry.dlength, i) / (2 * (fluid[i].lambda + at(axial_conduction, i)) * at(geometry.area, i))
     conducted(i) = axial_conduction !== nothing && 1 <= i < n ? (T[i] - T[i + 1]) / (half(i) + half(i + 1)) : 0
     for i in 1:n
         V = at(geometry.area, i) * at(geometry.dlength, i)
         lift = (m_flow[i] + m_flow[i + 1]) / 2 * g_n * at(geometry.dheight, i)
-        push!(eqs, rho[i] ~ fluid[i].rho, T[i] ~ fluid[i].T, mu[i] ~ fluid[i].mu)
+        push!(eqs, rho[i] ~ fluid[i].rho, T[i] ~ fluid[i].T, mu[i] ~ moves[i].mu)
         push!(eqs, m_b[i] ~ m_flow[i] - m_flow[i + 1])
         push!(eqs, E_b[i] ~ H_flow[i] - H_flow[i + 1] + Q_flow[i] + at(Q_gen, i) + conducted(i - 1) - conducted(i) - lift - h[i] * m_b[i])
         append!(eqs, mass_and_energy(fluid[i], p[i], h[i], rho[i], V, m_b[i], E_b[i]))
@@ -198,7 +200,7 @@ Flow through a pipe, divided along its length into `n` volumes with their own pr
         push!(systems, port)
         for i in 1:n
             # Concentrations in mol/m³
-            inflow = mass_transfer_coefficient(law, fluid_at_wall(i)) * at(geometry.perimeter, i) * at(geometry.dlength, i) * (port.C[i] - C[i, k] * rho[i] / law.per_mole)
+            inflow = mass_transfer_coefficient(law, fluid_at_wall(i)) * at(geometry.perimeter, i) * at(geometry.dlength, i) * (port.C[i] - C[i, k] * moves[i].rho / law.per_mole)
             push!(eqs, port.n_flow[i] ~ n_parallel * inflow)
         end
         through_wall[substance] = [law.per_mole * port.n_flow[i] / n_parallel for i in 1:n]

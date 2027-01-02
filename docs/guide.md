@@ -468,7 +468,7 @@ wanted = regulated.port_b.p ~ 6.0e5                            # among the equat
 
 ## More that a pipe can do
 
-Steam runs ahead of the water it is mixed with. `slip` says by how much, as a number, an expression, or a function of both densities. The pipe then holds more water than the flow through it would suggest; at the same flow and heat what leaves is the same. `Q_gen` is heat made in the fluid itself, in W, one value or one for each volume.
+Steam runs ahead of the water it is mixed with. `slip` says by how much, as a number, an expression, or a function of both densities. The pipe then holds more water than the flow through it would suggest; once nothing changes any more, what leaves at the same flow and heat is the same. `Q_gen` is heat made in the fluid itself, in W, one value or one for each volume.
 
 ```julia
 @named riser = GenericPipe(medium = water, geometry = StraightPipe(diameter = 0.05, length = 4.0), n = 4, slip = (rho_l, rho_v) -> cbrt(rho_l / rho_v), Q_gen = 4.0e4, start = FixedStart(p = 7.0e6, h = 1.27e6))

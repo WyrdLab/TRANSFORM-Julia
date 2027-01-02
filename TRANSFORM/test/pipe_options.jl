@@ -47,6 +47,22 @@ end
     end
 end
 
+@testset "what moves and what is held" begin
+    # By hand, with the quality x = (h - h_l) / (h_v - h_l) of what moves: held is x / (x + 2 (1 - x)). Viscosity and the substance at the wall go with what moves, in TRANSFORM's equations too
+    s = TRANSFORM.saturation_state(water, 7.0e6)
+    x = (1.5e6 - s.h_l) / (s.h_v - s.h_l)
+    held = s.h_l + x / (x + 2 * (1 - x)) * (s.h_v - s.h_l)
+    @test TRANSFORM.Fluid.held_enthalpy(2.0, water, 7.0e6, 1.5e6) ≈ held rtol = 1.0e-9
+    medium = WithTraces(water; tritium = 1.0e-6)
+    @named pipe = GenericPipe(; medium, geometry = StraightPipe(diameter = 0.05, length = 4.0), slip = 2.0, mass_transfer = (tritium = MassTransfer(alpha = 1.0e-4),), start = FixedStart(p = 7.0e6, h = held, C = 1.0e-6))
+    @named wall = FixedConcentration(; C = 0.00023, n = 1)
+    sys, sol = in_a_row(pipe, medium, 1.0e-3; m_flow = 2.0, h = 1.5e6, p = 7.0e6, C = 1.0e-6, more = [connect(wall.port, pipe.mole_tritium)], parts = [wall], tol = 1.0e-6)
+    of(i, h) = getproperty(fluid_state(water, 7.0e6, h), i)
+    @test final(sol, sys.pipe.rho[1]) ≈ of(:rho, held) rtol = 1.0e-3
+    @test final(sol, sys.pipe.mu[1]) ≈ of(:mu, 1.5e6) rtol = 1.0e-3
+    @test final(sol, sys.pipe.mole_tritium.n_flow[1]) ≈ 1.0e-4 * π * 0.05 * 4 * (0.00023 - 1.0e-6 * of(:rho, 1.5e6)) rtol = 1.0e-2
+end
+
 @testset "heat and substances made in the fluid" begin
     medium = WithTraces(liquid; iodine = 1.0e-6, xenon = 1.0e-6)
     made(v) = [1.0e-6 * v.V * 1000 - 0.01 * v.C[1] * v.mass, (0.01 * v.C[1] - 0.002 * v.C[2]) * v.mass] # a chain
@@ -72,13 +88,13 @@ end
     medium = WithTraces(liquid; salt = 1.0e-3, tritium = 1.0e-3)
     geometry = StraightPipe(diameter = 0.02, length = 3.0)
     f_alpha = MassTransfer(sherwood = f -> laminar_turbulent(f.Re, 4.36, nusselt_dittus_boelter(f.Re, f.Sc)), diffusion = T -> 1.0e-9 * T / 300)
-    for (law, m_flow, n_parallel, per_mole) in ((MassTransfer(alpha = 1.0e-4), 0.02, 2, 1.0), (MassTransfer(alpha = 1.0e-4, per_mole = 0.003), -0.01, 1, 0.003), (f_alpha, 0.5, 1, 1.0))
+    for (law, m_flow, n_parallel, per_mole) in ((MassTransfer(alpha = 1.0e-4), 0.02, 2, 1.0), (MassTransfer(alpha = 1.0e-4, per_mole = 0.003), -0.01, 1, 0.003), (f_alpha, 0.5, 1, 1.0), (MassTransfer(alpha = 1.0e4), 0.02, 1, 1.0))
         @named pipe = GenericPipe(; medium, geometry, n = 4, mass_transfer = (tritium = law,), n_parallel, start = FixedStart(p = 2.0e5, T = 300.0))
         @named wall = FixedConcentration(; C = 2.0, n = 4)
         C_in = 10.0e-3 * per_mole
         sys, sol = in_a_row(pipe, medium, 2000.0; m_flow, C = [1.0e-3, C_in], C_back = [1.0e-3, C_in], more = [connect(wall.port, pipe.mole_tritium)], parts = [wall])
         one = abs(m_flow) / n_parallel
-        alpha = law === f_alpha ? (mu = final(sol, sys.pipe.mu[1]); 0.023 * (4one / (π * 0.02 * mu))^0.8 * (mu / 1000 / 1.0e-9)^0.4 * 1.0e-9 / 0.02) : 1.0e-4
+        alpha = law === f_alpha ? (mu = final(sol, sys.pipe.mu[1]); 0.023 * (4one / (π * 0.02 * mu))^0.8 * (mu / 1000 / 1.0e-9)^0.4 * 1.0e-9 / 0.02) : law.coefficient(nothing)
         ntu = alpha * π * 0.02 * 3 / (one / 1000)
         C_out = 2.0e-3 * per_mole + 8.0e-3 * per_mole * (1 + ntu / 4)^-4
         @test final(sol, sys.pipe.C[m_flow > 0 ? 4 : 1, 2]) ≈ C_out rtol = 1.0e-4
@@ -97,6 +113,11 @@ end
         rate = (65 + added) / (850 * 1270) * 2 * (1 - cos(π / 5)) / 0.1^2
         @test final(sol, sys.pipe.T[1]) - 600 ≈ (T[1] - 600) * exp(-100rate) rtol = 2.0e-3
     end
+    # One value for each volume: two halves in a row
+    still = LinearLiquid(rho_ref = 1000.0, cp = 4000.0, lambda = 0.6)
+    @named pipe = GenericPipe(; medium = still, geometry = StraightPipe(diameter = 0.05, length = 0.2), n = 2, axial_conduction = [0.0, 35.0], start = FixedStart(; p = 2.0e5, T = [320.0, 300.0]))
+    sys, sol = in_a_row(pipe, still, 1.0e-3; m_flow = 0.0)
+    @test sol(0.0; idxs = sys.pipe.E_b[2]) ≈ 20 / (0.05 / 0.6 + 0.05 / 35.6) * π / 4 * 0.05^2 rtol = 1.0e-3
 end
 
 @testset "a wall of several layers" begin
@@ -134,6 +155,31 @@ end
             @test sol(time; idxs = outflow_traces(sys.pipe.port_b, medium)[1]) ≈ C_b atol = 1.0e-3
         end
     end
+end
+
+@testset "plug flow, one way and at rest" begin
+    # 10 kg, 1 kg/s: what comes in at 1.5 s leaves at 11.5 s, also when a solution is asked for a time that it has stored
+    medium = LinearLiquid(rho_ref = 1000.0, kappa_T = 1.0e-15)
+    @parameters h_new = 1.0e5
+    @named pipe = PlugFlowPipe(; medium, V = 0.01)
+    @named left = MassFlowSource(; medium, m_flow = 1.0, h = ifelse(t < 1.5, 1.0e5, h_new))
+    @named right = PressureBoundary(; medium, p = 1.0e5, h = 1.0e5)
+    sys = mtkcompile(System([connect(left.port, pipe.port_a), connect(pipe.port_b, right.port)], t, [], [h_new]; systems = [pipe, left, right], name = :m))
+    prob = ODEProblem(sys, [], (0.0, 25.0))
+    run(prob) = solve(prob, FBDF(); reltol = 1.0e-8, abstol = 1.0e-8, dtmax = 1.0, tstops = [1.0, 2.0])
+    leaves(sol, time) = sol(time; idxs = sys.pipe.port_b.h_outflow)
+    first_run = run(prob)
+    second = run(remake(prob; p = [h_new => 2.0e5]))
+    for time in [13.0; 13.01; 20.0; 25.0; second.t[second.t .> 12.1]]
+        @test leaves(second, time) ≈ 2.0e5
+        @test leaves(first_run, time) ≈ 1.0e5 # the second run does not change the first
+    end
+    @test leaves(second, 10.9) ≈ 1.0e5
+    # Stopped from 1 to 3 s, while what stands outside changes: what leaves at 5 s came in before
+    path = TRANSFORM.Fluid.PlugPath([[0.0, 0.0, 1.0e5, 7.0], [1.0, 0.3, 1.0e5, 7.0], [3.0, 0.3, 2.0e5, 7.0], [5.0, 1.15, 2.0e5, 7.0]])
+    leaving(at_b, now) = TRANSFORM.Fluid.leaving(path, 1, at_b, now)
+    @test leaving(true, [5.0, 1.15, 2.0e5, 7.0]) ≈ 1.0e5
+    @test leaving(false, [2.0, 0.3, 1.5e5, 7.0]) ≈ 1.0e5 # at rest, just behind the entry
 end
 
 @testset "one of several equal flows" begin
