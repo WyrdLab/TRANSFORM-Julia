@@ -71,11 +71,15 @@ zone without area sees the place where it would be. TRANSFORM: `DiscretizedModel
     @named port_b = HeatPort(; n = m)
     ends(x, k) = sum(x[i] for i in 1:k; init = 0)
     wall = ends(areas, m)
-    # Each zone is taken a billionth of the wall wider, so that an empty one covers something
-    common(i, j) = max(0, min(ends(zones, i) + 1.0e-9 * wall, ends(areas, j)) - max(ends(zones, i - 1) - 1.0e-9 * wall, ends(areas, j - 1)))
+    # An empty zone lies on the area where it begins: each zone is at least a billionth of the wall wide
+    from(i) = min(ends(zones, i - 1), (1 - 1.0e-9) * wall)
+    common(i, j) = max(0, min(max(ends(zones, i), from(i) + 1.0e-9 * wall), ends(areas, j)) - max(from(i), ends(areas, j - 1)))
     @variables (share(t))[1:n, 1:m] [description = "Part of each zone on each area"]
     eqs = [share[i, j] ~ common(i, j) / sum(common(i, k) for k in 1:m) for i in 1:n for j in 1:m]
-    append!(eqs, [port_a.T[i] ~ sum(share[i, j] * port_b.T[j] for j in 1:m) for i in 1:n])
-    append!(eqs, [port_b.Q_flow[j] ~ -sum(share[i, j] * port_a.Q_flow[i] for i in 1:n) for j in 1:m])
+    append!(eqs, [port_a.T[i] ~ total_of([[share[i, j] for j in 1:m]; [port_b.T[j] for j in 1:m]]) for i in 1:n])
+    append!(eqs, [port_b.Q_flow[j] ~ -total_of([[share[i, j] for i in 1:n]; [port_a.Q_flow[i] for i in 1:n]]) for j in 1:m])
     return System([q.equations; eqs], t, [q.variables; [share]], q.parameters; name, systems = [port_a, port_b])
 end
+# Shares times values. A function of its own: ModelingToolkit would else solve such a sum for one of the values and divide by its share, which may be 0
+total_of(x) = (n = length(x) ÷ 2; sum(x[i] * x[n + i] for i in 1:n))
+@register_symbolic total_of(x::AbstractVector)

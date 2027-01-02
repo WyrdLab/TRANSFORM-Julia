@@ -7,7 +7,7 @@ using ModelingToolkit
 using ModelingToolkit: t_nounits as t
 using Symbolics: Symbolics, Num, unwrap
 
-export Input, semi_linear, at, filled, Quantities, quantity!, closure_system, FixedStart, SteadyStart, starting, start_traces
+export Input, semi_linear, at, filled, Quantities, quantity!, closure_system, FixedStart, SteadyStart, starting, start_traces, with_traces
 
 include("start.jl")
 
@@ -91,6 +91,12 @@ as `model.pipe.heat_transfer.alpha` and can change them without compiling again.
 function closure_system(option; name)
     pars = [only(@parameters $f = getfield(option, f)) for f in fieldnames(typeof(option)) if getfield(option, f) isa Real]
     return System(Equation[], t, [], pars; name)
+end
+
+# The concentrations start at their values also in a steady start: ModelingToolkit 11.50 fails (NaN or BoundsError) when it
+# has to find them together with the rest
+function with_traces(conditions, values)
+    return (; conditions..., initial_conditions = [get(conditions, :initial_conditions, Any[]); Any[values...]])
 end
 
 end

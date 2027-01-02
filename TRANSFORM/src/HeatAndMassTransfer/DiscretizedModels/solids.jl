@@ -45,7 +45,8 @@ limits(g::Sphere) = ((g.r_inner, g.r_outer), (0.0, g.angle), g.polar)
 area_along(::Box, d) = one
 area_along(::Cylinder, d) = d == 1 ? identity : one
 area_along(::Sphere, d) = d == 1 ? abs2 : d == 3 ? (x -> max(0, sin(x))) : one
-# The factor, from the edges of the cell in the other two directions. Around a cylinder it is exact but for the innermost ring of a full one
+cos_drop(a, b) = 2 * sin((a + b) / 2) * sin((b - a) / 2) # cos(a) - cos(b), also for a thin slice
+# The factor, from the edges of the cell in the other two directions. Around an axis it is exact but for the cells that touch it
 line_factor(::Box, d, a, b, c) = prod(x[2] - x[1] for (k, x) in enumerate((a, b, c)) if k != d)
 function line_factor(::Cylinder, d, r, angle, z)
     width(x) = x[2] - x[1]
@@ -55,8 +56,8 @@ function line_factor(::Cylinder, d, r, angle, z)
 end
 function line_factor(::Sphere, d, r, angle, polar)
     width(x) = x[2] - x[1]
-    d == 1 && return width(angle) * (cos(polar[1]) - cos(polar[2]))
-    d == 2 && return width(r) * width(polar) / sin(sum(polar) / 2)
+    d == 1 && return width(angle) * cos_drop(polar...)
+    d == 2 && return width(r) * (any(x -> sin(x) < 1.0e-9, polar) ? width(polar) / sin(sum(polar) / 2) : log(tan(polar[2] / 2) / tan(polar[1] / 2)))
     return width(r) * width(angle)
 end
 
@@ -76,7 +77,7 @@ passed, from Φ1 to Φ2: that is exact for a steady wall with the same heat sour
 function cell_resistances(area, x1, x2)
     x = x1 .+ (x2 - x1) .* GAUSS[1]
     w = (x2 - x1) .* GAUSS[2]
-    passed(x) = area === identity ? (x^2 - x1^2) / (x2^2 - x1^2) : area === abs2 ? (x^3 - x1^3) / (x2^3 - x1^3) : area === one ? (x - x1) / (x2 - x1) : (cos(x1) - cos(x)) / (cos(x1) - cos(x2))
+    passed(x) = area === identity ? (x^2 - x1^2) / (x2^2 - x1^2) : area === abs2 ? (x^3 - x1^3) / (x2^3 - x1^3) : area === one ? (x - x1) / (x2 - x1) : cos_drop(x1, x) / cos_drop(x1, x2)
     s, A = passed.(x), area.(x)
     return (first = sum(w .* (1 .- s) .^ 2 ./ A), cross = sum(w .* s .* (1 .- s) ./ A), last = sum(w .* s .^ 2 ./ A))
 end
@@ -84,20 +85,29 @@ end
 """
 The matrix `G` of a line of cells: the heat flow through face `k` is `sum(G[k, j] * drop[j])`, with `drop[j]` the conductivity times the fall of temperature across face `j`, from the mean of
 one cell to that of the next or to the face itself at an end. `closed`: a ring. `open_a`, `open_b`: whether heat can pass the ends. Rows and columns of faces without heat flow are 0.
+
+Between two cells the heat flow is a line in the volume passed, and its slope comes from the faces next to it. Not from a port if there is another: the flow there may jump, and then the cell after the
+first would at once move the wrong way, as `parabolicFluxWeights` in TRANSFORM explains.
 """
 function line_matrix(area, edges; closed = false, open_a = false, open_b = false)
     n = length(edges) - 1
     cells = [cell_resistances(area, edges[i], edges[i + 1]) for i in 1:n]
+    V = [area === identity ? (b^2 - a^2) / 2 : area === abs2 ? (b^3 - a^3) / 3 : area === one ? b - a : cos_drop(a, b) for (a, b) in zip(edges[1:n], edges[2:end])]
     M = zeros(n + 1, n + 1)
-    for (i, c) in enumerate(cells)
-        M[i, i] += c.first
-        M[i, i + 1] += c.cross
-        M[i + 1, i] += c.cross
-        M[i + 1, i + 1] += c.last
+    if !closed
+        M[1, 1], M[1, 2] = cells[1].first, cells[1].cross
+        M[n + 1, n], M[n + 1, n + 1] = cells[n].cross, cells[n].last
     end
-    if closed # the last face is the first one
-        M[1, :] .+= M[n + 1, :]
-        M[:, 1] .+= M[:, n + 1]
+    for k in (closed ? 1 : 2):n
+        before, after = cells[mod1(k - 1, n)], cells[k]
+        V_before, V_after = V[mod1(k - 1, n)], V[k]
+        M[k, k] += before.cross + before.last + after.first + after.cross
+        # Two faces for the slope: those on both sides, without the ports if one is left
+        use_before, use_after = closed || k > 2 || !open_a, closed || k < n || !open_b
+        use_before || use_after || (use_before = use_after = true)
+        slope = (after.cross * V_after - before.cross * V_before) / (use_before * V_before + use_after * V_after)
+        M[k, use_after ? (closed ? mod1(k + 1, n) : k + 1) : k] += slope
+        M[k, use_before ? (closed ? mod1(k - 1, n) : k - 1) : k] -= slope
     end
     passes = [k for k in 1:(n + 1) if 1 < k <= n || k == 1 && (open_a || closed) || k == n + 1 && open_b]
     G = zeros(n + 1, n + 1)

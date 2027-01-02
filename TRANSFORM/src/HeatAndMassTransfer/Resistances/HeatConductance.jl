@@ -2,26 +2,33 @@ export HeatConductance, MassConductance, Radiation, SolubilityInterface, conduct
 
 """
     HeatConductance(; name, UA, n = 1, counter_flow = false)
+    HeatConductance(; name, R, n = 1, counter_flow = false)
 
 Heat flows from `port_a` to `port_b` in proportion to the difference of their temperatures. `UA` in W/K is that of all `n` elements together: a
-number, an expression in time, or a vector with one value for each element, for that element alone; with `Inf` both sides are equally warm. With `counter_flow`, element 1 of `port_a` faces element
+number, an expression in time, or a vector with one value for each element, for that element alone; with `Inf` both sides are equally warm. Or give `R = 1 / UA` in K/W, which may fall to 0 during
+a run. With `counter_flow`, element 1 of `port_a` faces element
 `n` of `port_b`. TRANSFORM: `Resistances.Heat.Specified_Resistance`, with `BoundaryConditions.Heat.CounterFlow`.
 
-`UA` is `alpha * A` at a surface, [`conductance`](@ref)`(geometry, lambda)` through a wall that stores no heat, `A / R` at a contact with the resistance `R` in m²·K/W, `alpha *`
-[`fin_efficiency`](@ref)`(...) * A` for fins, and `lambda * A / sqrt(π * a * t)` for a solid without end, with the thermal diffusivity `a`, whose surface temperature changed at 0 s.
+`UA` is `alpha * A` at a surface, [`conductance`](@ref)`(geometry, lambda)` through a wall that stores no heat, `alpha *`
+[`fin_efficiency`](@ref)`(...) * A` for fins, and `lambda * A / sqrt(π * a * (t + 0.001))` for a solid without end, with the thermal diffusivity `a`, whose surface temperature changed at 0 s. `R` is
+`r / A` at a contact with the resistance `r` in m²·K/W.
 """
-@component function HeatConductance(; name, UA, n = 1, counter_flow = false)
-    @named port_a = HeatPort(; n)
-    @named port_b = HeatPort(; n)
+@component HeatConductance(; name, UA = nothing, R = nothing, n = 1, counter_flow = false) = in_proportion(name, HeatPort, :T, :Q_flow, :UA, UA, R, n, counter_flow)
+function in_proportion(name, Port, level, flow, symbol, UA, R, n, counter_flow)
+    R === nothing || UA === nothing || throw(ArgumentError("give either $symbol or R"))
+    @named port_a = Port(; n)
+    @named port_b = Port(; n)
     q = Quantities()
+    given = R === nothing ? UA : R # neither: a parent gives UA, as in HeatExchanger
     ideal = UA isa Real && !(UA isa Num) && isinf(UA)
-    each = UA isa AbstractArray
-    ideal || (UA = quantity!(q, :UA, each ? filled(UA, n) : UA))
+    each = given isa AbstractArray
+    ideal || (given = quantity!(q, R === nothing ? symbol : :R, each ? filled(given, n) : given))
     eqs = Equation[]
     for i in 1:n
         k = counter_flow ? n + 1 - i : i
-        push!(eqs, port_b.Q_flow[k] ~ -port_a.Q_flow[i])
-        push!(eqs, ideal ? port_a.T[i] ~ port_b.T[k] : port_a.Q_flow[i] ~ (each ? UA[i] : UA / n) * (port_a.T[i] - port_b.T[k]))
+        through, drop = getproperty(port_a, flow)[i], getproperty(port_a, level)[i] - getproperty(port_b, level)[k]
+        push!(eqs, getproperty(port_b, flow)[k] ~ -through)
+        push!(eqs, ideal ? getproperty(port_a, level)[i] ~ getproperty(port_b, level)[k] : R !== nothing ? (each ? given[i] : n * given) * through ~ drop : through ~ (each ? given[i] : given / n) * drop)
     end
     return System([q.equations; eqs], t, q.variables, q.parameters; name, systems = [port_a, port_b])
 end
@@ -35,29 +42,18 @@ the middle and the surface for heat made uniformly inside. With a diffusion coef
 function conductance(g::Solid3D, lambda)
     a, b = limits(g)[1]
     factor = line_factor(g, 1, limits(g)...)
-    along = g isa Box ? 1 / (b - a) : g isa Cylinder ? (a > 0 ? 1 / log(b / a) : 2) : (a > 0 ? 1 / (1 / a - 1 / b) : 2b)
+    along = g isa Box ? 1 / max(b - a, 0) : g isa Cylinder ? (a > 0 ? 1 / log(max(b / a, 1)) : 2) : (a > 0 ? 1 / max(1 / a - 1 / b, 0) : 2b)
     return lambda * factor * along
 end
 
 """
     MassConductance(; name, KA, n = 1, counter_flow = false)
+    MassConductance(; name, R, n = 1, counter_flow = false)
 
-A substance flows from `port_a` to `port_b`, see [`MolePort`](@ref), in proportion to the difference of its concentrations. `KA` in m³/s as `UA` of a [`HeatConductance`](@ref): `alpha * A` with a
-mass transfer coefficient in m/s, or [`conductance`](@ref)`(geometry, diffusion_coefficient)`. TRANSFORM: `Resistances.Mass`.
+A substance flows from `port_a` to `port_b`, see [`MolePort`](@ref), in proportion to the difference of its concentrations. `KA` in m³/s and `R` as `UA` and `R` of a [`HeatConductance`](@ref): `alpha * A`
+with a mass transfer coefficient in m/s, or [`conductance`](@ref)`(geometry, diffusion_coefficient)`. TRANSFORM: `Resistances.Mass`.
 """
-@component function MassConductance(; name, KA, n = 1, counter_flow = false)
-    @named port_a = MolePort(; n)
-    @named port_b = MolePort(; n)
-    q = Quantities()
-    each = KA isa AbstractArray
-    KA = quantity!(q, :KA, each ? filled(KA, n) : KA)
-    eqs = Equation[]
-    for i in 1:n
-        k = counter_flow ? n + 1 - i : i
-        push!(eqs, port_b.n_flow[k] ~ -port_a.n_flow[i], port_a.n_flow[i] ~ (each ? KA[i] : KA / n) * (port_a.C[i] - port_b.C[k]))
-    end
-    return System([q.equations; eqs], t, q.variables, q.parameters; name, systems = [port_a, port_b])
-end
+@component MassConductance(; name, KA = nothing, R = nothing, n = 1, counter_flow = false) = in_proportion(name, MolePort, :C, :n_flow, :KA, KA, R, n, counter_flow)
 
 """
     Radiation(; name, epsilon, A, n = 1)
@@ -93,11 +89,14 @@ TRANSFORM: `Resistances.Mass.SolubilityInterface` and `SolubilityInterface_finit
     K_a, K_b = quantity!(q, :K_a, K_a), quantity!(q, :K_b, K_b)
     limited = kA !== nothing
     limited && (kA = quantity!(q, :kA, kA))
-    # The same for a concentration a little below 0, where the solver may try it
+    # Both signs: the solver may try a concentration a little below 0
     pressure(x) = exponent == 1 ? x : x * abs(x)^(exponent - 1)
-    a, b = [port_a.C[i] / K_a for i in 1:n], [pressure(port_b.C[i] / K_b) for i in 1:n]
+    a = [port_a.C[i] / K_a for i in 1:n]
+    b = [port_b.C[i] / K_b for i in 1:n]
+    # Without a limit the other way round, and straight below 1e-16 Pa: the power is flat at 0, where nothing would tell the concentration
+    root(p) = exponent == 1 ? p : p / (p^2 + 1.0e-32)^((1 - 1 / exponent) / 2)
     eqs = [
-        [limited ? port_a.n_flow[i] ~ kA / n * (a[i] - b[i]) : a[i] ~ b[i] for i in 1:n]
+        [limited ? port_a.n_flow[i] ~ kA / n * (a[i] - pressure(b[i])) : b[i] ~ root(a[i]) for i in 1:n]
         [port_b.n_flow[i] ~ -port_a.n_flow[i] for i in 1:n]
     ]
     return System([q.equations; eqs], t, q.variables, q.parameters; name, systems = [port_a, port_b])
