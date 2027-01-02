@@ -65,7 +65,7 @@ function leaving(path::PlugPath, k::Real, at_b::Bool, now::AbstractVector)
     points, x = path.points, now[2]
     i = searchsortedlast(points, now; by = first, lt = (u, v) -> plain(u) < plain(v))
     isempty(points) && return now[here]
-    later, place, moved = now, x, false
+    later, place, moved = now, x, false # `place`: x where the last rest ended, so that no step of the path is left out behind it
     while i >= 1
         earlier = points[i]
         i -= 1
@@ -76,8 +76,8 @@ function leaving(path::PlugPath, k::Real, at_b::Bool, now::AbstractVector)
         end
         # It flows in at this end, or did so before it stopped
         !moved && (plain(x) > plain(earlier[2])) != at_b && return later[here]
-        passed(target) = (plain(earlier[2]) - plain(target)) * (plain(later[2]) - plain(target)) <= 0
-        between(target, j) = earlier[j] + (later[j] - earlier[j]) * (target - earlier[2]) / (later[2] - earlier[2])
+        passed(target) = (plain(earlier[2]) - plain(target)) * (plain(place) - plain(target)) <= 0
+        between(target, j) = earlier[j] + (later[j] - earlier[j]) * (target - earlier[2]) / (place - earlier[2])
         # One filling away: it entered at the other end. Or it came in here and has turned round on its way
         passed(x + filling) && return between(x + filling, there)
         moved && passed(x) && return between(x, here)

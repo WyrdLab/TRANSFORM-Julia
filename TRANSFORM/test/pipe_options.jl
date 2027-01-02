@@ -194,6 +194,11 @@ end
         @test leaves(stopped, time) ≈ 2.4e5 rtol = 1.0e-5
     end
     @test leaves(stopped, 4.0) ≈ 1.0e5 + 2.0e5 * (1 - 0.3 - 0.425) rtol = 1.0e-5
+    # The same with a drift given by hand, and a second stop just one filling behind the first: what leaves came in where the solver drifted
+    at_outlet(points, now) = TRANSFORM.Fluid.leaving(TRANSFORM.Fluid.PlugPath(points), 1, true, now)
+    @test at_outlet([[0.0, 0.0, 1.0e5, 3.0e5], [1.0, 0.3, 1.0e5, 3.0e5], [2.0, 0.3 - 1.0e-9, 1.0e5, 3.0e5]], [2.5, 0.3 - 2.0e-9, 1.0e5, 3.0e5]) ≈ 2.4e5 rtol = 1.0e-6
+    first_stop = [[0.0, 0.0, 1.0e5, 3.0e5], [100.0, 0.1, 2.0e5, 3.0e5], [200.0, 0.2 - 1.4e-8, 2.0e5, 3.0e5], [200.1, 0.2 - 1.1e-8, 2.0e5, 3.0e5], [400.0, 0.2, 2.0e5, 3.0e5]]
+    @test at_outlet([first_stop; [[1399.0, 1.199, 2.0e5, 3.0e5]]], [1400.0, 1.2 - 1.2e-8, 2.0e5, 3.0e5]) ≈ 2.0e5
     # Stopped from 1 to 3 s, while what stands outside changes: what leaves at 5 s came in before
     path = TRANSFORM.Fluid.PlugPath([[0.0, 0.0, 1.0e5, 7.0], [1.0, 0.3, 1.0e5, 7.0], [3.0, 0.3, 2.0e5, 7.0], [5.0, 1.15, 2.0e5, 7.0]])
     leaving(at_b, now) = TRANSFORM.Fluid.leaving(path, 1, at_b, now)
