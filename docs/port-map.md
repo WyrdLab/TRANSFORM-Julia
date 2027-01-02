@@ -2,7 +2,7 @@
 
 One row for each class of TRANSFORM (commit `ebe12139`) in the parts that are to be ported. Not listed: `Examples`, `Icons`, `PeriodicTable`, `Units` and `Obsolete`, which are left out, packages, and the materials in `Media`, which are packages in Modelica.
 
-1287 classes: 227 ported, 119 replaced, 105 left out, 836 not yet.
+1287 classes: 293 ported, 216 replaced, 129 left out, 649 not yet.
 
 Materials ported, by the name of their package in `Media`. Solids: all with the same name, except `UO2`, `ZrNb_E125` as `ZrNb`, `Helium` as `HeliumGap`, `Hastelloy_N_Haynes` as `HastelloyN`, `Copper.OFHC_RRR200` as `Copper`, `FiberGlassGeneric` as `FiberGlass`, `Graphite_0` to `Graphite_4` as `Graphite(fluence = ...)`, `Sodium` as `SodiumSolid`, `Lambda_fT_d_7763_cp_fT` as `GenericSolid`; those with constant values as `ConstantSolid`. Fluids: see `Liquid` and the liquids below it in `Liquids/Liquid.jl`, each with the TRANSFORM name in its description; carbon dioxide, helium, hydrogen, nitrogen and R134a as `CoolPropFluid`; `HeXe` as `HeliumXenon`; trace substances as `WithTraces`; water, also `LinearWaterHot` and `Water_ph`, as `Water`, up to 1073.15 K and except near the critical point. New here: `HeatCapacitor` (in place of the one in the Modelica Standard Library), `LinearLiquid`, `ConstantSolid`, `LinearFriction`.
 
@@ -1112,164 +1112,164 @@ To be recorded when a license is free:
 
 | Class | Here |
 |:--|:--|
-| `PerformanceCurve` | not yet |
+| `PerformanceCurve` | ported in `HeadCurve` |
 | `PerformanceCurve_der` | replaced by automatic differentiation |
-| `arrheniusEquation` | not yet |
-| `besselI` | not yet |
+| `arrheniusEquation` | ported as `Arrhenius` |
+| `besselI` | replaced by the package SpecialFunctions.jl: `besseli` |
 | `besselI_der` | replaced by automatic differentiation |
-| `besselJ` | not yet |
-| `besselK` | not yet |
+| `besselJ` | replaced by the package SpecialFunctions.jl: `besselj` |
+| `besselK` | replaced by the package SpecialFunctions.jl: `besselk` |
 | `besselK_der` | replaced by automatic differentiation |
-| `besselY` | not yet |
-| `clamp` | not yet |
-| `cosineSum_signChanges` | not yet |
-| `cspline` | not yet |
-| `csplineIntegral` | not yet |
+| `besselY` | replaced by the package SpecialFunctions.jl: `bessely` |
+| `clamp` | replaced by `clamp` |
+| `cosineSum_signChanges` | ported in `cosine_sequence` |
+| `cspline` | replaced by the package DataInterpolations.jl: `CubicHermiteSpline` and `integral`, with slopes from `smooth_slopes` |
+| `csplineIntegral` | replaced by the package DataInterpolations.jl: `CubicHermiteSpline` and `integral`, with slopes from `smooth_slopes` |
 | `csplineIntegral_der` | replaced by automatic differentiation |
-| `cubicHermiteSpline` | not yet |
-| `cubicHermiteSplineLinearExtrapolation` | not yet |
-| `cubicRoots_Real` | not yet |
-| `cubicRoots_SingleReal` | not yet |
-| `cumulativeSum` | not yet |
-| `diff` | not yet |
-| `exists` | not yet |
-| `factorial` | not yet |
-| `fillArray_1D` | not yet |
-| `fillArray_2D` | not yet |
-| `fillArray_3D` | not yet |
-| `findPlace` | not yet |
-| `gamma_Lanczos` | not yet |
-| `hypergeometric2F1` | not yet |
-| `indexFilter` | not yet |
-| `integral_TrapezoidalRule` | not yet |
-| `interpolate2D` | not yet |
-| `interpolate_wLimit` | not yet |
-| `isMonotonic` | not yet |
-| `linspaceRepeat_1D` | not yet |
-| `linspaceRepeat_1D_multi` | not yet |
-| `linspaceRepeat_2Dedge` | not yet |
-| `linspaceRepeat_3Dface` | not yet |
-| `linspace_1D` | not yet |
-| `linspace_2Dcorner` | not yet |
-| `linspace_2Dedge` | not yet |
-| `linspace_3Dface` | not yet |
-| `logspace` | not yet |
-| `logspace_dx` | not yet |
-| `max_len_seq` | not yet |
-| `max_len_seq__sine_time` | not yet |
-| `max_len_seq_sine` | not yet |
-| `max_len_seq_ternary` | not yet |
-| `mean` | not yet |
+| `cubicHermiteSpline` | ported as `cubic_hermite` |
+| `cubicHermiteSplineLinearExtrapolation` | ported in `HeadCurve` |
+| `cubicRoots_Real` | replaced by the package Polynomials.jl: `roots` |
+| `cubicRoots_SingleReal` | replaced by the package Polynomials.jl: `roots` |
+| `cumulativeSum` | replaced by `cumsum` |
+| `diff` | replaced by `diff` |
+| `exists` | replaced by `in` |
+| `factorial` | replaced by `factorial` |
+| `fillArray_1D` | replaced by `repeat` or broadcasting |
+| `fillArray_2D` | replaced by `repeat` or broadcasting |
+| `fillArray_3D` | replaced by `repeat` or broadcasting |
+| `findPlace` | replaced by `searchsortedlast` |
+| `gamma_Lanczos` | replaced by the package SpecialFunctions.jl: `gamma` |
+| `hypergeometric2F1` | replaced by the package HypergeometricFunctions.jl: `_₂F₁` |
+| `indexFilter` | replaced by `filter` |
+| `integral_TrapezoidalRule` | replaced by `sum(diff(x) .* (y[1:end-1] .+ y[2:end]) ./ 2)` |
+| `interpolate2D` | ported as `Table` |
+| `interpolate_wLimit` | ported as `Table` |
+| `isMonotonic` | replaced by `issorted(x) \|\| issorted(x; rev = true)` |
+| `linspaceRepeat_1D` | replaced by `range`, for more than one point; the components take one value for all cells or an array |
+| `linspaceRepeat_1D_multi` | replaced by `range`, for more than one point; the components take one value for all cells or an array |
+| `linspaceRepeat_2Dedge` | replaced by `range` and broadcasting, for more than one point |
+| `linspaceRepeat_3Dface` | replaced by `range` and broadcasting, for more than one point |
+| `linspace_1D` | replaced by `range`, for more than one point; the components take one value for all cells or an array |
+| `linspace_2Dcorner` | replaced by `range` and broadcasting, for more than one point |
+| `linspace_2Dedge` | replaced by `range` and broadcasting, for more than one point |
+| `linspace_3Dface` | replaced by `range` and broadcasting, for more than one point |
+| `logspace` | replaced by `exp10.(range(log10(a), log10(b); length = n))`, for ends above 0 and more than one point |
+| `logspace_dx` | replaced by `diff` of that |
+| `max_len_seq` | ported in `binary_sequence` |
+| `max_len_seq__sine_time` | ported in `cosine_sequence` |
+| `max_len_seq_sine` | ported in `cosine_sequence`, to be sampled; where the sum only touches 0 it stays high |
+| `max_len_seq_ternary` | ported in `ternary_sequence` |
+| `mean` | replaced by `mean` of Statistics |
 | `meanFactor` | not yet |
-| `pochhammer` | not yet |
-| `psi` | not yet |
-| `quadraticCoefficients` | not yet |
-| `quadraticCurve` | not yet |
-| `quadraticCurveMaximum` | not yet |
-| `radialspace` | not yet |
+| `pochhammer` | replaced by `prod(x + i for i in 0:(n - 1))` |
+| `psi` | replaced by the package SpecialFunctions.jl: `digamma` |
+| `quadraticCoefficients` | replaced by `\\` on a matrix of powers |
+| `quadraticCurve` | replaced by `evalpoly`, without TRANSFORM's tangents outside and its lower limit of 0 |
+| `quadraticCurveMaximum` | replaced by `c - b^2 / 4a`, where `a` is below 0 and that place lies between the points |
+| `radialspace` | replaced by `sqrt.(range(r_inner^2, r_outer^2; length = n))` |
 | `regExponent_cinterp` | not yet |
 | `regExponent_cinterp_der` | replaced by automatic differentiation |
 | `regFun3` | not yet |
-| `regRoot_cinterp` | not yet |
+| `regRoot_cinterp` | ported as `signed_root`, with another curve near 0 |
 | `regRoot_cinterp_der` | replaced by automatic differentiation |
-| `regStep` | not yet |
-| `replaceArrayValues` | not yet |
-| `sigmoid` | not yet |
+| `regStep` | replaced by `cubic_hermite(clamp(x, -w, w), -w, w, below, above, 0, 0)[1]` with `w` above 0, or `ease` |
+| `replaceArrayValues` | replaced by `x[i] = y` |
+| `sigmoid` | replaced by `1 / (1 + exp(-k * x))` |
 | `sigmoid_der` | replaced by automatic differentiation |
-| `smoothMax_cubic` | not yet |
-| `smoothMax_exponential` | not yet |
+| `smoothMax_cubic` | replaced by `smooth_max`, another rounding |
+| `smoothMax_exponential` | replaced by `smooth_max`, another rounding |
 | `smoothMax_exponential_der` | replaced by automatic differentiation |
-| `smoothMax_quadratic` | not yet |
-| `smoothMax_splice` | not yet |
-| `smoothMin_cubic` | not yet |
-| `smoothMin_exponential` | not yet |
-| `smoothMin_quadratic` | not yet |
-| `smoothMin_splice` | not yet |
-| `smoothing_cosN` | not yet |
-| `spliceCosN` | not yet |
+| `smoothMax_quadratic` | ported as `smooth_max` |
+| `smoothMax_splice` | replaced by `smooth_max`, another rounding |
+| `smoothMin_cubic` | replaced by `smooth_min`, another rounding |
+| `smoothMin_exponential` | replaced by `smooth_min`, another rounding |
+| `smoothMin_quadratic` | ported as `smooth_min` |
+| `smoothMin_splice` | replaced by `smooth_min`, another rounding |
+| `smoothing_cosN` | replaced by `ease` or `splice_tanh`, another rounding |
+| `spliceCosN` | replaced by `ease` or `splice_tanh`, another rounding |
 | `spliceSigmoid` | ported inside `chen_boiling` |
 | `spliceTanh` | ported as `splice_tanh` |
 | `spliceTanh_der` | replaced by automatic differentiation |
 | `splineDerivatives` | ported as `smooth_slopes` |
 | `variableFactor` | not yet |
-| `xor` | not yet |
-| `ComplexMath.ccubicRoots` | not yet |
-| `ComplexMath.csqrt` | not yet |
-| `Easing.PartialEasing` | not yet |
-| `Easing.Back.easeIn` | not yet |
-| `Easing.Back.easeInOut` | not yet |
-| `Easing.Back.easeOut` | not yet |
-| `Easing.Circ.easeIn` | not yet |
-| `Easing.Circ.easeInOut` | not yet |
-| `Easing.Circ.easeOut` | not yet |
-| `Easing.Cubic.easeIn` | not yet |
-| `Easing.Cubic.easeInOut` | not yet |
-| `Easing.Cubic.easeOut` | not yet |
-| `Easing.Elastic.easeIn` | not yet |
-| `Easing.Elastic.easeInOut` | not yet |
-| `Easing.Elastic.easeOut` | not yet |
-| `Easing.Expo.easeIn` | not yet |
-| `Easing.Expo.easeInOut` | not yet |
-| `Easing.Expo.easeOut` | not yet |
-| `Easing.Quad.easeIn` | not yet |
-| `Easing.Quad.easeInOut` | not yet |
-| `Easing.Quad.easeOut` | not yet |
-| `Easing.Quart.easeIn` | not yet |
-| `Easing.Quart.easeInOut` | not yet |
-| `Easing.Quart.easeOut` | not yet |
-| `Easing.Quint.easeIn` | not yet |
-| `Easing.Quint.easeInOut` | not yet |
-| `Easing.Quint.easeOut` | not yet |
-| `Easing.Sine.easeIn` | not yet |
-| `Easing.Sine.easeInOut` | not yet |
-| `Easing.Sine.easeOut` | not yet |
+| `xor` | replaced by `xor` |
+| `ComplexMath.ccubicRoots` | replaced by the package Polynomials.jl: `roots` |
+| `ComplexMath.csqrt` | replaced by `sqrt(complex(x))` |
+| `Easing.PartialEasing` | ported as `ease` |
+| `Easing.Back.easeIn` | ported as `ease(ease_back, ...; at = :start)` |
+| `Easing.Back.easeInOut` | ported as `ease(ease_back, ...)` |
+| `Easing.Back.easeOut` | ported as `ease(ease_back, ...; at = :stop)` |
+| `Easing.Circ.easeIn` | ported as `ease(ease_circle, ...; at = :start)` |
+| `Easing.Circ.easeInOut` | ported as `ease(ease_circle, ...)` |
+| `Easing.Circ.easeOut` | ported as `ease(ease_circle, ...; at = :stop)` |
+| `Easing.Cubic.easeIn` | ported as `ease(ease_power(3), ...; at = :start)` |
+| `Easing.Cubic.easeInOut` | ported as `ease(ease_power(3), ...)` |
+| `Easing.Cubic.easeOut` | ported as `ease(ease_power(3), ...; at = :stop)` |
+| `Easing.Elastic.easeIn` | ported as `ease(ease_elastic, ...; at = :start)` |
+| `Easing.Elastic.easeInOut` | ported as `ease(ease_elastic_slow, ...)` |
+| `Easing.Elastic.easeOut` | ported as `ease(ease_elastic, ...; at = :stop)` |
+| `Easing.Expo.easeIn` | ported as `ease(ease_expo, ...; at = :start)` |
+| `Easing.Expo.easeInOut` | ported as `ease(ease_expo, ...)` |
+| `Easing.Expo.easeOut` | ported as `ease(ease_expo, ...; at = :stop)` |
+| `Easing.Quad.easeIn` | ported as `ease(ease_power(2), ...; at = :start)` |
+| `Easing.Quad.easeInOut` | ported as `ease(ease_power(2), ...)` |
+| `Easing.Quad.easeOut` | ported as `ease(ease_power(2), ...; at = :stop)` |
+| `Easing.Quart.easeIn` | ported as `ease(ease_power(4), ...; at = :start)` |
+| `Easing.Quart.easeInOut` | ported as `ease(ease_power(4), ...)` |
+| `Easing.Quart.easeOut` | ported as `ease(ease_power(4), ...; at = :stop)` |
+| `Easing.Quint.easeIn` | ported as `ease(ease_power(5), ...; at = :start)` |
+| `Easing.Quint.easeInOut` | ported as `ease(ease_power(5), ...)` |
+| `Easing.Quint.easeOut` | ported as `ease(ease_power(5), ...; at = :stop)` |
+| `Easing.Sine.easeIn` | ported as `ease(ease_sine, ...; at = :start)` |
+| `Easing.Sine.easeInOut` | ported as `ease(ease_sine, ...)` |
+| `Easing.Sine.easeOut` | ported as `ease(ease_sine, ...; at = :stop)` |
 
 ## Controls
 
 | Class | Here |
 |:--|:--|
-| `LimPID` | not yet |
-| `LimPID_Hysteresis` | not yet |
-| `LimPID_HysteresisTimer` | not yet |
-| `LimPIDold` | not yet |
-| `PID_Control2` | not yet |
-| `PI_Control` | not yet |
-| `PI_Control2` | not yet |
-| `P_Control` | not yet |
-| `P_Control2` | not yet |
-| `TankLevelControl` | not yet |
-| `FeedForward.getOpening_ValveIncompressible` | not yet |
-| `FeedForward.getRPM_centrifugalPump` | not yet |
+| `LimPID` | ported as `Controller`; its description names the other defaults |
+| `LimPID_Hysteresis` | ported as `Controller(on = ...)` with `Hysteresis` |
+| `LimPID_HysteresisTimer` | ported as `Controller(on = ...)` with `Hysteresis` |
+| `LimPIDold` | left out: old version of `LimPID` |
+| `PID_Control2` | ported as `Controller` with other settings |
+| `PI_Control` | ported as `Controller` with other settings |
+| `PI_Control2` | ported as `Controller` with other settings |
+| `P_Control` | ported as `Controller` with other settings |
+| `P_Control2` | ported as `Controller` with other settings |
+| `TankLevelControl` | replaced by `Hysteresis` and an expression |
+| `FeedForward.getOpening_ValveIncompressible` | ported as `valve_opening` |
+| `FeedForward.getRPM_centrifugalPump` | ported as `pump_speed`, with the curve of the pump itself |
 
 ## Blocks
 
 | Class | Here |
 |:--|:--|
-| `ArrayToMatrix` | not yet |
-| `DataTable` | not yet |
-| `DataTable_Inputs` | not yet |
-| `IntegerTable` | not yet |
-| `IntegratorWithReset` | not yet |
-| `LinearDependency` | not yet |
-| `OffTimer` | not yet |
-| `OffTimer_DerivativeInformed` | not yet |
-| `RealExpression` | not yet |
-| `ShapeFactor` | not yet |
-| `SmoothTransition` | not yet |
-| `StringTable` | not yet |
-| `TimerTotal` | not yet |
-| `Logical.Latch` | not yet |
-| `Logical.LatchHold` | not yet |
-| `Logical.SwitchHold` | not yet |
-| `Noise.MFBS` | not yet |
-| `Noise.MFBS_old` | not yet |
-| `Noise.PRBS` | not yet |
-| `Noise.PRTS` | not yet |
-| `Sources.Easing` | not yet |
-| `Sources.EasingRamp` | not yet |
-| `Sources.ExponentialDecay` | not yet |
-| `Sources.PulseSine` | not yet |
-| `Tables.CombiTable1Ds_start` | not yet |
+| `ArrayToMatrix` | replaced by `permutedims(reshape(x, columns, rows))` |
+| `DataTable` | replaced by a Julia array or named tuple |
+| `DataTable_Inputs` | replaced by a Julia array or named tuple |
+| `IntegerTable` | replaced by a Julia array or named tuple |
+| `IntegratorWithReset` | ported in `Controller`, with `reset_when` |
+| `LinearDependency` | replaced by an expression |
+| `OffTimer` | ported as `Stopwatch` |
+| `OffTimer_DerivativeInformed` | ported as `Stopwatch`, with the slope in its signal |
+| `RealExpression` | replaced by an expression |
+| `ShapeFactor` | replaced by an expression |
+| `SmoothTransition` | replaced by `splice_tanh` or `ease` |
+| `StringTable` | replaced by a Julia array or named tuple |
+| `TimerTotal` | replaced by the equation `D(total) ~ ifelse(signal > 0, 1, 0)` |
+| `Logical.Latch` | ported as `Hysteresis(low = -Inf)` |
+| `Logical.LatchHold` | ported as `TrackHold` |
+| `Logical.SwitchHold` | ported |
+| `Noise.MFBS` | ported as `cosine_sequence` |
+| `Noise.MFBS_old` | left out: old version |
+| `Noise.PRBS` | ported as `binary_sequence` |
+| `Noise.PRTS` | ported as `ternary_sequence` |
+| `Sources.Easing` | ported as `ease` |
+| `Sources.EasingRamp` | ported as `rounded_ramp` |
+| `Sources.ExponentialDecay` | ported as `exponential_decay` |
+| `Sources.PulseSine` | ported as `pulse_sine` |
+| `Tables.CombiTable1Ds_start` | ported as `Table`, for straight lines between the points |
 
 ## Electrical
 
@@ -1300,58 +1300,58 @@ To be recorded when a license is free:
 
 | Class | Here |
 |:--|:--|
-| `printToFile` | not yet |
-| `CharacteristicNumbers.BiotNumber` | not yet |
-| `CharacteristicNumbers.BondNumber` | not yet |
-| `CharacteristicNumbers.CoefficientOfFriction` | not yet |
-| `CharacteristicNumbers.DiffusiveHeatTimeConstant` | not yet |
-| `CharacteristicNumbers.DiffusiveMassTimeConstant` | not yet |
-| `CharacteristicNumbers.GrashofNumber` | not yet |
-| `CharacteristicNumbers.GrashofNumber_buoyancy` | not yet |
-| `CharacteristicNumbers.HeatTransferCoeffient` | not yet |
-| `CharacteristicNumbers.JakobNumber` | not yet |
-| `CharacteristicNumbers.KnudsenNumber` | not yet |
-| `CharacteristicNumbers.LewisNumber` | not yet |
-| `CharacteristicNumbers.LumpedHeatTimeConstant` | not yet |
-| `CharacteristicNumbers.NusseltNumber` | not yet |
-| `CharacteristicNumbers.PecletNumber` | not yet |
-| `CharacteristicNumbers.PrandtlNumber` | not yet |
-| `CharacteristicNumbers.ReynoldsNumber` | not yet |
-| `CharacteristicNumbers.ReynoldsNumber_m_flow` | not yet |
-| `CharacteristicNumbers.SchmidtNumber` | not yet |
-| `CharacteristicNumbers.SherwoodNumber` | not yet |
-| `CharacteristicNumbers.Models.BiotNumber` | not yet |
-| `CharacteristicNumbers.Models.BiotNumber_general` | not yet |
-| `CharacteristicNumbers.Models.DiffusiveHeatTimeConstant` | not yet |
-| `CharacteristicNumbers.Models.DiffusiveMassTimeConstant` | not yet |
-| `CharacteristicNumbers.Models.LumpedHeatTimeConstant` | not yet |
-| `Diagnostics.AssertEquality` | not yet |
-| `Diagnostics.AssertInequality` | not yet |
-| `Diagnostics.CheckEquality` | not yet |
-| `Diagnostics.BaseClasses.PartialInputCheck` | not yet |
-| `ErrorAnalysis.AbsRelRMS` | not yet |
-| `ErrorAnalysis.Errors_AbsRelRMSold` | not yet |
-| `ErrorAnalysis.UnitTests` | not yet |
-| `Strings.concatenate` | not yet |
-| `Strings.fillNumString` | not yet |
-| `Strings.index` | not yet |
-| `Visualizers.DynamicGraph` | not yet |
-| `Visualizers.IconColorMap` | not yet |
-| `Visualizers.IconColorMap_1D` | not yet |
-| `Visualizers.displayReal` | not yet |
-| `Visualizers.BaseClasses.Color` | not yet |
-| `Visualizers.BaseClasses.Scaling` | not yet |
-| `Visualizers.BaseClasses.ScalingXYVectors` | not yet |
-| `Visualizers.BaseClasses.Types.LinePattern` | not yet |
-| `Visualizers.Functions.scalarToColor` | not yet |
-| `Visualizers.Inputs.NumericInputIO` | not yet |
-| `Visualizers.Outputs.Bar` | not yet |
-| `Visualizers.Outputs.PolyLine` | not yet |
-| `Visualizers.Outputs.SpatialPlot` | not yet |
-| `Visualizers.Outputs.SpatialPlot2` | not yet |
-| `Visualizers.PlotMap.PlotMap_2D` | not yet |
-| `Visualizers.PlotMap.PlotMap_2D_2points` | not yet |
-| `Visualizers.PlotMap.PlotMap_2D_2points_Example` | not yet |
-| `Visualizers.PlotMap.PlotMap_2D_2points_withTrace` | not yet |
-| `Visualizers.PlotMap.PlotMap_2D_Example` | not yet |
-| `Visualizers.PlotMap.PlotMap_2D_withTrace` | not yet |
+| `printToFile` | replaced by writing from the solution, as in `CSV.write(file, DataFrame(sol))` |
+| `CharacteristicNumbers.BiotNumber` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.BondNumber` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.CoefficientOfFriction` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.DiffusiveHeatTimeConstant` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.DiffusiveMassTimeConstant` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.GrashofNumber` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.GrashofNumber_buoyancy` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.HeatTransferCoeffient` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.JakobNumber` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.KnudsenNumber` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.LewisNumber` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.LumpedHeatTimeConstant` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.NusseltNumber` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.PecletNumber` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.PrandtlNumber` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.ReynoldsNumber` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.ReynoldsNumber_m_flow` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.SchmidtNumber` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.SherwoodNumber` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.Models.BiotNumber` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.Models.BiotNumber_general` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.Models.DiffusiveHeatTimeConstant` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.Models.DiffusiveMassTimeConstant` | replaced by its formula, written where it is needed |
+| `CharacteristicNumbers.Models.LumpedHeatTimeConstant` | replaced by its formula, written where it is needed |
+| `Diagnostics.AssertEquality` | replaced by `assertions` of a `System`, or `@test` on the solution |
+| `Diagnostics.AssertInequality` | replaced by `assertions` of a `System`, or `@test` on the solution |
+| `Diagnostics.CheckEquality` | replaced by an expression |
+| `Diagnostics.BaseClasses.PartialInputCheck` | replaced by `assertions` of a `System`, or `@test` on the solution |
+| `ErrorAnalysis.AbsRelRMS` | replaced by `@test x ≈ y rtol = ...`, which judges the largest or total error and not the root mean square of each |
+| `ErrorAnalysis.Errors_AbsRelRMSold` | replaced by `@test x ≈ y rtol = ...`, which judges the largest or total error and not the root mean square of each |
+| `ErrorAnalysis.UnitTests` | replaced by `@test x ≈ y rtol = ...`, which judges the largest or total error and not the root mean square of each |
+| `Strings.concatenate` | replaced by Julia strings: `*`, `lpad`, `findfirst` |
+| `Strings.fillNumString` | replaced by Julia strings: `*`, `lpad`, `findfirst` |
+| `Strings.index` | replaced by Julia strings: `*`, `lpad`, `findfirst` |
+| `Visualizers.DynamicGraph` | left out: pictures in Dymola's diagram. Plots.jl and Makie.jl draw a solution |
+| `Visualizers.IconColorMap` | left out: pictures in Dymola's diagram. Plots.jl and Makie.jl draw a solution |
+| `Visualizers.IconColorMap_1D` | left out: pictures in Dymola's diagram. Plots.jl and Makie.jl draw a solution |
+| `Visualizers.displayReal` | left out: pictures in Dymola's diagram. Plots.jl and Makie.jl draw a solution |
+| `Visualizers.BaseClasses.Color` | left out: pictures in Dymola's diagram. Plots.jl and Makie.jl draw a solution |
+| `Visualizers.BaseClasses.Scaling` | left out: pictures in Dymola's diagram. Plots.jl and Makie.jl draw a solution |
+| `Visualizers.BaseClasses.ScalingXYVectors` | left out: pictures in Dymola's diagram. Plots.jl and Makie.jl draw a solution |
+| `Visualizers.BaseClasses.Types.LinePattern` | left out: pictures in Dymola's diagram. Plots.jl and Makie.jl draw a solution |
+| `Visualizers.Functions.scalarToColor` | left out: pictures in Dymola's diagram. Plots.jl and Makie.jl draw a solution |
+| `Visualizers.Inputs.NumericInputIO` | left out: pictures in Dymola's diagram. Plots.jl and Makie.jl draw a solution |
+| `Visualizers.Outputs.Bar` | left out: pictures in Dymola's diagram. Plots.jl and Makie.jl draw a solution |
+| `Visualizers.Outputs.PolyLine` | left out: pictures in Dymola's diagram. Plots.jl and Makie.jl draw a solution |
+| `Visualizers.Outputs.SpatialPlot` | left out: pictures in Dymola's diagram. Plots.jl and Makie.jl draw a solution |
+| `Visualizers.Outputs.SpatialPlot2` | left out: pictures in Dymola's diagram. Plots.jl and Makie.jl draw a solution |
+| `Visualizers.PlotMap.PlotMap_2D` | left out: pictures in Dymola's diagram. Plots.jl and Makie.jl draw a solution |
+| `Visualizers.PlotMap.PlotMap_2D_2points` | left out: pictures in Dymola's diagram. Plots.jl and Makie.jl draw a solution |
+| `Visualizers.PlotMap.PlotMap_2D_2points_Example` | left out: pictures in Dymola's diagram. Plots.jl and Makie.jl draw a solution |
+| `Visualizers.PlotMap.PlotMap_2D_2points_withTrace` | left out: pictures in Dymola's diagram. Plots.jl and Makie.jl draw a solution |
+| `Visualizers.PlotMap.PlotMap_2D_Example` | left out: pictures in Dymola's diagram. Plots.jl and Makie.jl draw a solution |
+| `Visualizers.PlotMap.PlotMap_2D_withTrace` | left out: pictures in Dymola's diagram. Plots.jl and Makie.jl draw a solution |

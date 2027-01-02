@@ -7,7 +7,7 @@ using ModelingToolkit
 using ModelingToolkit: t_nounits as t
 using Symbolics: Symbolics, Num, unwrap
 
-export semi_linear, at, filled, Quantities, quantity!, closure_system, FixedStart, SteadyStart, starting, start_traces
+export Input, semi_linear, at, filled, Quantities, quantity!, closure_system, FixedStart, SteadyStart, starting, start_traces
 
 include("start.jl")
 
@@ -30,6 +30,18 @@ function filled(x, n...)
     throw(DimensionMismatch("expected a number or an array of size $n, got size $(size(x))"))
 end
 
+"""
+    Input()
+    Input(n)
+
+In place of a number, for a quantity that gets its value from another component: `Valve(opening = Input(), ...)`, and then the equation `valve.opening ~ controller.y`
+in the system around both. `Input(n)` is an array.
+"""
+struct Input
+    size::Dims
+    Input(n...) = new(n)
+end
+
 "Collects the parameters, variables and equations of the [`quantity!`](@ref)s of a component."
 struct Quantities
     parameters::Vector{Any}
@@ -43,12 +55,15 @@ Quantities() = Quantities([], [], Equation[])
 
 A quantity that the user may set to a number or let vary. A number makes a parameter, which can be changed without
 compiling again; an expression in `t` or in other variables makes a variable with an equation. `nothing` makes a parameter without a value, for the component around
-this one to bind to its own (see `PipeWithWall`). Returns the symbol.
+this one to bind to its own (see `PipeWithWall`), and [`Input`](@ref) a variable without an equation. Returns the symbol.
 """
 function quantity!(q::Quantities, name::Symbol, value)
     if value === nothing
         s = only(@parameters $name)
         push!(q.parameters, s)
+    elseif value isa Input
+        s = isempty(value.size) ? only(@variables $name(t)) : only(@variables ($name(t))[map(n -> 1:n, value.size)...])
+        push!(q.variables, s)
     elseif value isa Real && !(value isa Num)
         s = only(@parameters $name = value)
         push!(q.parameters, s)
