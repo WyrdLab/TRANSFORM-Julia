@@ -1276,8 +1276,8 @@ To be recorded when a license is free:
 | Class | Here |
 |:--|:--|
 | `Grid` | ported as `Grid` |
-| `parallelElecPower` | ported as `n_parallel` of `Generator` |
-| `Batteries.SimpleBattery` | ported as `Battery`; the least powers below which it does nothing are left to the expression for `W` |
+| `parallelElecPower` | ported as `n_parallel` of `Generator`; for the other parts multiply `W` |
+| `Batteries.SimpleBattery` | ported as `Battery`; the least powers below which it does nothing are left to the expression for `W`; a reserve that is never used is not counted |
 | `Interfaces.ElectricalPowerPort` | ported as `ElectricalPort` |
 | `Interfaces.ElectricalPowerPort_Flow` | replaced by `ElectricalPort` |
 | `Interfaces.ElectricalPowerPort_State` | replaced by `ElectricalPort` |
@@ -1293,7 +1293,7 @@ To be recorded when a license is free:
 
 | Class | Here |
 |:--|:--|
-| `SimpleMotor` | replaced by `Voltage`, `Resistor`, `Inductor`, `EMF`, `Inertia` and `Damper` of ModelingToolkitStandardLibrary |
+| `SimpleMotor` | replaced by `Voltage`, `Resistor`, `Inductor`, `EMF`, `Ground`, `Fixed`, `Inertia` and `Damper` of ModelingToolkitStandardLibrary; without damping leave out the `Damper`, which does not take 0 |
 | `Rotational.Sources.VariableSpeed` | replaced by the `speed` of a `Pump`, or `Speed` of ModelingToolkitStandardLibrary |
 
 ## Utilities

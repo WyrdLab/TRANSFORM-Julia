@@ -444,12 +444,12 @@ design = (m_flow = 50.0, p_in = 6.0e6, p_out = 1.5e6, rho = density(water, 6.0e6
 
 - A turbine has no volume and sets the flow at both ends. Put a `MixingVolume` or a boundary on each side.
 - `MultiStageTurbine` has a port `tap_1`, `tap_2` and so on between its stages for steam that is taken out. It sizes each stage for the state in which the steam gets there by design. In TRANSFORM you give these temperatures, and wrong ones shift all pressures.
-- With `shaft = Shaft(w_nominal)` the turbine gives its full power from that speed on, and up to twice the nominal torque below. Join the `shaft` to a `Generator`, and with an `Inertia(J = ...)` if the speed is free.
-- The electrical side has ports with a frequency and a power: `Generator`, `Grid`, `PowerSource` (a load if negative), `Battery`. A `Grid` holds the speed, unless it has a `droop`. A generator and loads without a grid run at the speed that their powers leave them, so something must govern the turbine: without it the speed rises until the run stops.
+- With `shaft = Shaft(w_nominal)` the turbine gives its full power from that speed on, and below it a torque that rises to twice the nominal one at rest. Join the `shaft` to a `Generator`, and with an `Inertia(J = ...)` if the speed is free.
+- The electrical side has ports with a frequency and a power: `Generator`, `Grid`, `PowerSource` (a load if negative), `Battery`. A `Grid` holds the speed, unless it has a `droop`. A generator and loads without a grid run at the speed that their powers leave them, so something must govern the turbine: without it the speed rises or falls as long as the powers differ.
 
 ## Solvers and tolerance
 
-Start with `FBDF()` and `reltol = abstol = 1e-6`. Dymola's usual 1e-4 is not enough here: one pipe with a wall was 1.3 K off at 1e-3 and 0.03 K at 1e-4, and took longer than at 1e-6, where it was 0.0002 K off. `Rodas5P()` is more exact for the same tolerance in small models.
+Start with `FBDF()` and `reltol = abstol = 1e-6`. Dymola's usual 1e-4 is not enough here: one pipe with a wall was 1.3 K off at 1e-3 and 0.03 K at 1e-4, and took longer than at 1e-6, where it was 0.0002 K off. `Rodas5P()` is more exact for the same tolerance in small models. Where steam becomes wet on its way, as in a turbine with taps, its properties have a kink, and `FBDF()` can stop at 1e-8: take 1e-6, or `QNDF()`.
 
 **Where a flow stops or turns next to a one-way part**, the run may end with "dt was forced below floating point epsilon". Then let the solver calculate its slopes anew in every step:
 

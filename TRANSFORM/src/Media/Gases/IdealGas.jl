@@ -19,11 +19,12 @@ gas_constant(m::IdealGas) = R_GAS / m.M # J/(kg K)
 enthalpy(m::IdealGas, p::PlainReal, T::PlainReal) = m.cp * (T - m.T_ref)
 function fluid_state(m::IdealGas, p::PlainReal, h::PlainReal)
     T = m.T_ref + h / m.cp
-    plain(T) > 0 || return FluidState(ntuple(_ -> oftype(float(p * h), NaN), 7)...)
+    (plain(T) > 0 && plain(p) > 0) || return FluidState(ntuple(_ -> oftype(float(p * h), NaN), 7)...)
     rho = p / (gas_constant(m) * T)
     return FluidState(promote(T, rho, rho / p, -rho / (m.cp * T), m.cp, m.mu, m.lambda)...)
 end
 function isentropic_enthalpy(m::IdealGas, p::PlainReal, h::PlainReal, p_out::PlainReal)
     T = m.T_ref + h / m.cp
+    (plain(T) > 0 && plain(p) > 0 && plain(p_out) > 0) || return oftype(float(p * h * p_out), NaN)
     return h + m.cp * T * ((p_out / p)^(gas_constant(m) / m.cp) - 1)
 end

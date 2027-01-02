@@ -44,6 +44,7 @@ s, r = simulate(boiling, 300.0)
 power(time) = sol_p(time; idxs = sys_p.core.kinetics.Q_total)
 @test sol_p(990.0; idxs = sys_p.generator.Q_flow) ≈ power(990.0) + sol_p(990.0; idxs = sys_p.main_pump.W) rtol = 1.0e-3
 @test power(3000.0) / power(990.0) ≈ 1.043 atol = 0.005
+@test sol_p(990.0; idxs = sys_p.grid.port.W) ≈ 36.64e6 rtol = 0.005
 @test sol_p(3000.0; idxs = sys_p.grid.port.W) / sol_p(990.0; idxs = sys_p.grid.port.W) ≈ 1.067 atol = 0.005
 @test abs(sol_p(3000.0; idxs = sys_p.core.kinetics.rho_total)) < 1.0e-5
 # A thicker wall with a cooler outside gives the water less heat
