@@ -30,7 +30,8 @@ end
 Riser(height = 0; exponent = 1) = Riser(height, exponent)
 
 # Share of liquid in what leaves, with this much liquid above the edge
-liquid_share(depth) = (x = clamp(depth / 0.01, 0, 1); x^2 * (3 - 2x))
+smoothly(x) = (x = clamp(x, 0, 1); x^2 * (3 - 2x))
+liquid_share(depth) = smoothly(depth / 0.01)
 liquid_drawn(port::Union{InLiquid, Riser}, level) = liquid_share(level - port.height)
 liquid_drawn(::VesselPort, level) = 0
 liquid_above(port::InLiquid, level) = port.head ? max(0, level - port.height) : 0

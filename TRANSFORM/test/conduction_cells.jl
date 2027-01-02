@@ -192,3 +192,10 @@ end
     sys, sol = cells_between(1.0e3; faces = (; a2 = held(400.0), b2 = held(300.0)), geometry = Sphere(r_inner = 1, r_outer = 2, angle = π / 2, polar = (π / 4, 3π / 4)), n = (1, 2, 1), material = unit, start)
     @test last_of(sol, sys.port_a2.Q_flow[1]) ≈ 100 / (π / 2) * 2 * log(tan(3π / 8)) rtol = 1.0e-6
 end
+
+@testset "a foil that only its edge warms" begin # the search for the steady start must not stop at the 300 K it begins with
+    @named foil = Conduction(; material = ConstantSolid(rho = 8000.0, cp = 500.0, lambda = 20.0), geometry = Box(x = 1.0, y = 1.0, z = 1.0e-6), ports = (:a1,), start = SteadyStart(T = 300.0))
+    @named edge = FixedTemperature(; T = 400.0, n = 1)
+    sys, sol = simulate(System([connect(edge.port, foil.port_a1)], t, [], []; systems = [foil, edge], name = :m), 1.0; tol = 1.0e-6)
+    @test sol[sys.foil.T[1, 1, 1]][1] ≈ 400 rtol = 1.0e-3
+end

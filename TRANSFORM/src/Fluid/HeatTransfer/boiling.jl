@@ -62,7 +62,7 @@ end
     if isfinite(plain(critical_flux)) && T_wall > sat.T
         most = critical_flux * groeneveld_critical_flux(p, G, x)
         above = (wet * (T_wall - bulk.T) - most) / max(0.05 * most, 500) - 1
-        above > -1 && (wet = wet + clamp(T_wall - sat.T, 0, 1) * (splice_tanh(film_of_steam(), wet, above, 1) - wet)) # steam needs a wall above boiling: without a jump there
+        above > -1 && (wet = wet + clamp(10 * (T_wall - sat.T), 0, 1) * (splice_tanh(film_of_steam(), wet, above, 1) - wet)) # steam needs a wall above boiling: without a jump there
     end
     warm = if (isfinite(plain(critical_flux)) ? x : xs) - dry_from <= -dx
         wet
