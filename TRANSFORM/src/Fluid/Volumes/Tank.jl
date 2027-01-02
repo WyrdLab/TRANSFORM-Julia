@@ -7,9 +7,9 @@ Liquid with a free surface and gas above it, well mixed. TRANSFORM: `Volumes.Tan
 
 - `shape`: a [`VesselShape`](@ref). `level_start` in m above the bottom.
 - `ports`: a name and a height in m for each. `ports = (feed = 2.0, outlet = 0.0)` gives the ports `port_feed` and `port_outlet`, which set the pressure: that of the gas and of the liquid above the port. All the same,
-  liquid may enter above the level. A tank that gives off liquid above its level, or that is empty or full, stops the run.
-- `openings`: the diameter in m of ports that run dry, as in `openings = (outlet = 0.1,)`, with the height of the port at their lower edge. Less liquid leaves through an opening that is only partly covered, and in the
-  end none.
+  liquid may enter above the level. A tank that gives off liquid above its level, or that is empty or overflows, stops the run.
+- `openings`: the diameter in m of ports that run dry, as in `openings = (outlet = 0.1,)`, with the height of the port at their lower edge. Less liquid leaves through an opening that is only partly covered, and through a dry one
+  a millionth, so that the pressure behind it has a value.
 - `p_gas`: pressure of the gas, a number or an expression. Or `n_gas`, for gas that is closed in and keeps `p * V^n_gas`: 1 if its temperature stays, 1.4 for air in a fast change. Its pressure is at first that of `start`.
 - `start`: a [`FixedStart`](@ref) with the pressure of the gas.
 - `heat_port`: a heat port at the temperature of the liquid. `Q_gen`: heat made in it, in W.
@@ -21,12 +21,12 @@ Variables: `level`, `V`, `T`, `p` of the gas. Two zones of a thermocline are two
     )
     q = Quantities()
     given_p, closed = p_gas, n_gas !== nothing
-    fluid_ports = [FluidPort(; name = Symbol(:port_, place), medium) for place in keys(ports)]
+    fluid_ports = System[FluidPort(; name = Symbol(:port_, place), medium) for place in keys(ports)]
     pars = @parameters begin
         level_start = level_start, [description = "Level at the start in m"]
         p_start = start.p, [description = "Pressure of the gas at the start in Pa"]
         g_n = g_n, [description = "Gravitational acceleration in m/s²"]
-        heights[1:length(ports)] = collect(Float64, values(ports)), [description = "Height of each port above the bottom in m"]
+        heights[1:max(length(ports), 1)] = isempty(ports) ? [0.0] : collect(Float64, values(ports)), [description = "Height of each port above the bottom in m"]
     end
     if start.h === nothing
         given = @parameters T_start = start.T [description = "Start temperature in K"]
@@ -71,10 +71,10 @@ Variables: `level`, `V`, `T`, `p` of the gas. Two zones of a thermocline are two
         level ~ liquid_level(shape, V)
         rho ~ fluid.rho
         T ~ fluid.T
-        m_b ~ sum(flows)
-        E_b ~ sum(semi_linear(port.m_flow, instream(port.h_outflow) - h, 0) for port in fluid_ports) + Q_flow + Q_gen
+        m_b ~ sum(flows; init = Num(0))
+        E_b ~ sum((semi_linear(port.m_flow, instream(port.h_outflow) - h, 0) for port in fluid_ports); init = Num(0)) + Q_flow + Q_gen
         D(h) ~ (E_b / V + dp) / rho
-        D(V) ~ dV * holds(V, V_total) * prod(haskey(openings, place) ? 1 : ifelse((level > heights[i]) | (port.m_flow >= -1.0e-4), 1, NaN) for (i, (place, port)) in enumerate(zip(keys(ports), fluid_ports)))
+        D(V) ~ dV * holds(V, V_total) * prod(haskey(openings, place) ? 1 : ifelse((level > heights[i]) | (port.m_flow >= -1.0e-4), 1, NaN) for (i, (place, port)) in enumerate(zip(keys(ports), fluid_ports)); init = 1)
     ]
     systems = copy(fluid_ports)
     for (i, (place, port)) in enumerate(zip(keys(ports), fluid_ports))
@@ -100,7 +100,7 @@ Variables: `level`, `V`, `T`, `p` of the gas. Two zones of a thermocline are two
     else
         push!(eqs, Q_flow ~ 0)
     end
-    traces = lumped_traces(:C, medium, start.C, rho * V, m_b, k -> sum(semi_linear(port.m_flow, instream(outflow_traces(port, medium)[k]), outflow_traces(port, medium)[k]) for port in fluid_ports))
+    traces = lumped_traces(:C, medium, start.C, rho * V, m_b, k -> sum(semi_linear(port.m_flow, instream(outflow_traces(port, medium)[k]), outflow_traces(port, medium)[k]) for port in fluid_ports; init = Num(0)))
     append!(eqs, traces.eqs)
     append!(eqs, [C_out ~ C for port in fluid_ports for (C_out, C) in zip(outflow_traces(port, medium), collect(traces.C))])
     return System(eqs, t, [vars; q.variables; traces.vars], [pars; given; q.parameters; traces.pars]; name, systems, initial_conditions = [V => V_first; h => h_start; traces.values])
@@ -116,8 +116,7 @@ level_volume(s::VesselShape, level) = at_level(s, level)[1]
 "Share of an upright round opening below a liquid that stands `depth` above its lower edge. TRANSFORM: `coveredFraction_round`."
 function covered_fraction(depth, diameter)
     z = 2 * depth / diameter - 1
-    z <= -1 && return zero(z)
-    z >= 1 && return one(z)
+    abs(plain(z)) >= 1 && return oftype(z, plain(z) > 0) # at the edge too: there the slope of the formula is 0/0
     return 0.5 + (asin(z) + z * sqrt(1 - z^2)) / π
 end
 @register_symbolic covered_fraction(depth, diameter)

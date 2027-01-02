@@ -1,6 +1,6 @@
 export TwoRegionVessel, RisingBubbles, FallingDrops, SurfaceExchange, KineticExchange
 
-"    RisingBubbles(diameter)\n\nSteam leaves boiling water as bubbles of this diameter in m, which rise by Stokes' law. That holds for bubbles far below 1 mm. TRANSFORM: `PhaseSeparationHypothesis`, from NUREG/CR-4449."
+"    RisingBubbles(diameter)\n\nSteam leaves boiling water as bubbles of this diameter in m, which rise by Stokes' law. That holds up to a Reynolds number of 1, in water at 70 bar for bubbles of 0.03 mm; larger ones rise slower than this says. TRANSFORM: `PhaseSeparationHypothesis`, from NUREG/CR-4449."
 struct RisingBubbles
     diameter::Float64
 end
@@ -10,13 +10,15 @@ struct FallingDrops
 end
 FallingDrops() = FallingDrops(0.79248)
 """
-    SurfaceExchange(; condensation = 0, heat = 0)
+    SurfaceExchange(; condensation = 0, heat = 0, at_boiling_point = true)
 
-What passes through the surface between water and steam: steam condenses on water below the boiling point, `condensation` in kg/(s·m²·K), and steam hotter than the boiling point gives off heat to it, `heat` in W/(m²·K).
+What passes through the surface between water and steam: steam condenses on water below the boiling point, `condensation` in kg/(s·m²·K), and steam hotter than the boiling point gives off heat to it, `heat` in W/(m²·K), as in TRANSFORM's `BoilerDrum`.
+With `at_boiling_point = false` both follow the difference between steam and water, as in its `Pressurizer`: then hot steam condenses faster, and water evaporates only if it is hotter than the steam.
 """
 Base.@kwdef struct SurfaceExchange{C, H}
     condensation::C = 0
     heat::H = 0
+    at_boiling_point::Bool = true
 end
 "    KineticExchange(; fraction = 1, heat = 0)\n\nAs [`SurfaceExchange`](@ref), but as much steam condenses as molecules strike the surface, times the `fraction` of them that stay. TRANSFORM: `GasKineticTheory`. It needs the gas constant per kg: `R_gas`, of water if not given."
 Base.@kwdef struct KineticExchange{F, H}
@@ -33,7 +35,9 @@ function evaporating(law::RisingBubbles, r)
 end
 condensing(delay, r) = (1 - r.x_v) * r.m_v / delay
 condensing(law::FallingDrops, r) = (1 - r.x_v) * r.m_v * law.velocity / (r.height - r.level)
-surface_condensing(law::SurfaceExchange, r) = law.condensation * r.area * (r.sat.T - r.T_l)
+surface_condensing(law::SurfaceExchange, r) = law.condensation * r.area * ((law.at_boiling_point ? r.sat.T : r.T_v) - r.T_l)
+surface_heat(law::SurfaceExchange, r) = law.heat * r.area * (r.T_v - (law.at_boiling_point ? r.sat.T : r.T_l))
+surface_heat(law::KineticExchange, r) = law.heat * r.area * (r.T_v - r.sat.T)
 surface_condensing(law::KineticExchange, r) = law.fraction * r.area / sqrt(2π * law.R_gas * r.T_v) * (r.p - saturation_pressure(r.medium, r.T_l))
 
 # What enters or leaves at a port with this enthalpy of what enters: the share `into` of what enters that gets to the water, the share `drawn` of what leaves that is water, the energy to both, and the steam that condenses for it
@@ -77,7 +81,7 @@ Variables: `p`, `level`, `V_liquid`, `V_steam`, and `h`, `T`, `rho`, `m` of both
         name, medium, shape, level_start, p_start = nothing, start_liquid = nothing, start_steam = nothing, ports, evaporation = 15, condensation = 15, surface = SurfaceExchange(), wall = nothing, heat_ports = false,
         g_n = 9.80665
     )
-    fluid_ports = [FluidPort(; name = Symbol(:port_, place), medium) for place in keys(ports)]
+    fluid_ports = System[FluidPort(; name = Symbol(:port_, place), medium) for place in keys(ports)]
     p_start = p_start !== nothing ? p_start : (start_liquid === nothing ? start_steam : start_liquid).p
     pars = @parameters begin
         level_start = level_start, [description = "Level at the start in m"]
@@ -87,7 +91,8 @@ Variables: `p`, `level`, `V_liquid`, `V_steam`, and `h`, `T`, `rho`, `m` of both
     first = saturation_state(medium, p_start)
     function start_enthalpy(start, boiling, name)
         start === nothing && return boiling
-        value = start.h === nothing ? enthalpy(medium, p_start, start.T) : start.h
+        # At the boiling point itself the temperature does not tell water from steam
+        value = start.h !== nothing ? start.h : (name == :h_steam_start ? max : min)(boiling, enthalpy(medium, p_start, start.T))
         return only(@parameters $name = value [description = "Start specific enthalpy in J/kg"])
     end
     vars = @variables begin
@@ -121,7 +126,7 @@ Variables: `p`, `level`, `V_liquid`, `V_steam`, and `h`, `T`, `rho`, `m` of both
         rho_l = rho_liquid, rho_v = rho_steam, x_l = quality_of(h_liquid), x_v = quality_of(h_steam),
     )
     flows = [split_flow(place, port.m_flow, instream(port.h_outflow), region) for (place, port) in zip(values(ports), fluid_ports)]
-    Q_surface = surface.heat * region.area * (T_steam - sat.T)
+    Q_surface = surface_heat(surface, region)
     # dh = (Eb / V + dp) / rho and rho dV = mb - V (rho_p dp + rho_h dh) for each, and both volumes together stay
     yields(r, V) = V * (r.rho_p + r.rho_h / r.rho) / r.rho
     swells(r, mb, Eb) = (mb - r.rho_h * Eb / r.rho) / r.rho
@@ -137,10 +142,10 @@ Variables: `p`, `level`, `V_liquid`, `V_steam`, and `h`, `T`, `rho`, `m` of both
         m_evaporating ~ evaporating(evaporation, region)
         m_condensing ~ condensing(condensation, region)
         m_surface ~ surface_condensing(surface, region)
-        mb_liquid ~ sum(semi_linear(port.m_flow, f.into, f.drawn) + f.condensed for (f, port) in zip(flows, fluid_ports)) - m_evaporating + m_condensing + m_surface
-        mb_steam ~ sum(semi_linear(port.m_flow, 1 - f.into, 1 - f.drawn) - f.condensed for (f, port) in zip(flows, fluid_ports)) + m_evaporating - m_condensing - m_surface
-        Eb_liquid ~ sum(f.H_l for f in flows) + m_condensing * sat.h_l + (m_surface - m_evaporating) * sat.h_v + Q_liquid + Q_surface - h_liquid * mb_liquid
-        Eb_steam ~ sum(f.H_v for f in flows) - m_condensing * sat.h_l - (m_surface - m_evaporating) * sat.h_v + Q_steam - Q_surface - h_steam * mb_steam
+        mb_liquid ~ sum((semi_linear(port.m_flow, f.into, f.drawn) + f.condensed for (f, port) in zip(flows, fluid_ports)); init = Num(0)) - m_evaporating + m_condensing + m_surface
+        mb_steam ~ sum((semi_linear(port.m_flow, 1 - f.into, 1 - f.drawn) - f.condensed for (f, port) in zip(flows, fluid_ports)); init = Num(0)) + m_evaporating - m_condensing - m_surface
+        Eb_liquid ~ sum((f.H_l for f in flows); init = Num(0)) + m_condensing * sat.h_l + (m_surface - m_evaporating) * sat.h_v + Q_liquid + Q_surface - h_liquid * mb_liquid
+        Eb_steam ~ sum((f.H_v for f in flows); init = Num(0)) - m_condensing * sat.h_l - (m_surface - m_evaporating) * sat.h_v + Q_steam - Q_surface - h_steam * mb_steam
         D(p) ~ (swells(liquid, mb_liquid, Eb_liquid) + swells(steam, mb_steam, Eb_steam)) / (yields(liquid, V_liquid) + yields(steam, V_steam))
         D(V_liquid) ~ (swells(liquid, mb_liquid, Eb_liquid) - yields(liquid, V_liquid) * D(p)) * holds(V_liquid, V)
         D(h_liquid) ~ (Eb_liquid / V_liquid + D(p)) / rho_liquid
@@ -153,11 +158,11 @@ Variables: `p`, `level`, `V_liquid`, `V_steam`, and `h`, `T`, `rho`, `m` of both
     # Trace substances: what passes from one region to the other takes the concentration of the region it leaves
     nC = length(trace_sizes(medium))
     C_l, C_v = collect(only(@variables (C_liquid(t))[1:max(nC, 1)])), collect(only(@variables (C_steam(t))[1:max(nC, 1)]))
-    inside_k(k) = (m_condensing + sum(f.condensed for f in flows)) * C_v[k] - m_evaporating * C_l[k] + semi_linear(m_surface, C_v[k], C_l[k])
+    inside_k(k) = (m_condensing + sum((f.condensed for f in flows); init = Num(0))) * C_v[k] - m_evaporating * C_l[k] + semi_linear(m_surface, C_v[k], C_l[k])
     C_in(port, k) = instream(outflow_traces(port, medium)[k])
     traces = [
-        lumped_traces(:C_liquid, medium, start_liquid === nothing ? 0 : start_liquid.C, m_liquid, mb_liquid, k -> sum(semi_linear(port.m_flow, f.into * C_in(port, k), f.drawn * C_l[k]) for (f, port) in zip(flows, fluid_ports)) + inside_k(k)),
-        lumped_traces(:C_steam, medium, start_steam === nothing ? 0 : start_steam.C, m_steam, mb_steam, k -> sum(semi_linear(port.m_flow, (1 - f.into) * C_in(port, k), (1 - f.drawn) * C_v[k]) for (f, port) in zip(flows, fluid_ports)) - inside_k(k)),
+        lumped_traces(:C_liquid, medium, start_liquid === nothing ? 0 : start_liquid.C, m_liquid, mb_liquid, k -> sum(semi_linear(port.m_flow, f.into * C_in(port, k), f.drawn * C_l[k]) for (f, port) in zip(flows, fluid_ports); init = Num(0)) + inside_k(k)),
+        lumped_traces(:C_steam, medium, start_steam === nothing ? 0 : start_steam.C, m_steam, mb_steam, k -> sum(semi_linear(port.m_flow, (1 - f.into) * C_in(port, k), (1 - f.drawn) * C_v[k]) for (f, port) in zip(flows, fluid_ports); init = Num(0)) - inside_k(k)),
     ]
     for (f, port) in zip(flows, fluid_ports), (k, C_out) in enumerate(outflow_traces(port, medium))
         push!(eqs, C_out ~ f.drawn * C_l[k] + (1 - f.drawn) * C_v[k])

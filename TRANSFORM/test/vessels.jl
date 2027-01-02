@@ -1,6 +1,6 @@
 # Vessels with water and steam, against balances by hand and Dymola's results of TRANSFORMTest.Fluid.Volumes
 include("setup.jl")
-using TRANSFORM.Fluid: surface_condensing, evaporating, condensing, at_level
+using TRANSFORM.Fluid: surface_condensing, surface_heat, evaporating, condensing, at_level
 
 water = Water()
 boiling(p) = saturation_state(water, p)
@@ -29,7 +29,8 @@ end
         @named vessel = EquilibriumVessel(; medium = water, shape, level_start, p_start)
         sys, sol = filled_by(vessel, 100.0; feed, drain)
         for (time, (level, p)) in results
-            @test sol(time; idxs = [sys.level, sys.p]) ≈ [level, p] rtol = 2.0e-4
+            @test sol(time; idxs = sys.level) ≈ level rtol = 2.0e-4
+            @test sol(time; idxs = sys.p) ≈ p rtol = 2.0e-4
         end
         V = vessel_volume(shape) - shape.V_inside
         @test sol(100.0; idxs = sys.m) - sol(0.0; idxs = sys.m) ≈ 100 * (feed[1] + drain[1]) rtol = 1.0e-5
@@ -127,8 +128,12 @@ end
 @testset "what passes between water and steam" begin
     # PhaseInterface_GivenCoefficients
     for (T_l, area, given, kinetic) in ((430.0, 1.5, 0.135, 14.9242487), (480.0, 3.0, -0.18, -128.601624))
-        r = (; medium = water, p = 8.0e5, T_l, T_v = 460.0, area, sat = (; T = 460.0))
-        @test surface_condensing(SurfaceExchange(condensation = 0.003), r) ≈ given
+        r = (; medium = water, p = 8.0e5, T_l, T_v = 460.0, area, sat = boiling(8.0e5))
+        law = SurfaceExchange(condensation = 0.003, heat = 140, at_boiling_point = false)
+        @test surface_condensing(law, r) ≈ given
+        @test surface_heat(law, r) ≈ given * 140 / 0.003
+        @test surface_condensing(SurfaceExchange(condensation = 0.003), r) ≈ 0.003 * area * (443.564 - T_l) rtol = 1.0e-4
+        @test surface_heat(SurfaceExchange(heat = 140), r) ≈ 140 * area * (460 - 443.564) rtol = 1.0e-4
         @test surface_condensing(KineticExchange(fraction = 0.05), r) ≈ kinetic rtol = 1.0e-4
     end
     # Bubbles of 0.1 mm in water with 10 % and with 80 % of steam in its volume, drops of 0.5 m/s in steam with 20 % of water in its mass
@@ -140,6 +145,35 @@ end
         @test evaporating(RisingBubbles(1.0e-4), r) ≈ v * at_surface * sat.rho_v * 3
     end
     @test condensing(FallingDrops(0.5), (; x_v = 0.8, m_v = 50.0, height = 4.0, level = 1.5)) ≈ 0.2 * 50 * 0.5 / 2.5
+end
+
+@testset "starts, ports and closed vessels" begin
+    shape = UprightCylinder(diameter = 2, height = 4)
+    # Steam given at the boiling point is steam. Closed, with heated steam and steam that condenses on cold water: nothing is lost, and what is warm gives heat to what is cold
+    @named vessel = TwoRegionVessel(; medium = water, shape, level_start = 2, start_liquid = FixedStart(p = 70.0e5, T = 540.0), start_steam = FixedStart(p = 70.0e5, T = boiling(70.0e5).T), ports = (;), surface = SurfaceExchange(condensation = 0.01, heat = 5000), heat_ports = true)
+    @named heater = FixedHeatFlow(Q_flow = 3.0e5)
+    sys, sol = simulate(System([connect(heater.port, vessel.heat_steam)], t, [], []; systems = [vessel, heater], name = :m), 200.0)
+    @test sol(0.0; idxs = sys.vessel.h_steam) ≈ boiling(70.0e5).h_v
+    energy = sys.vessel.m_liquid * sys.vessel.h_liquid + sys.vessel.m_steam * sys.vessel.h_steam - sys.vessel.p * 4π
+    @test final(sol, energy) - sol(0.0; idxs = energy) ≈ 200 * 3.0e5 rtol = 1.0e-3
+    @test final(sol, sys.vessel.m_liquid + sys.vessel.m_steam) ≈ sol(0.0; idxs = sys.vessel.m_liquid + sys.vessel.m_steam) rtol = 1.0e-6
+    @named vessel = EquilibriumVessel(; medium = water, shape, level_start = 2, p_start = 2.0e5, ports = (;), heat_port = true)
+    @named heater = FixedHeatFlow(Q_flow = 1.0e6)
+    sys, sol = simulate(System([connect(heater.port, vessel.heat_port)], t, [], []; systems = [vessel, heater], name = :m), 100.0)
+    @test final(sol, sys.vessel.m * sys.vessel.h - 4π * sys.vessel.p) - sol(0.0; idxs = sys.vessel.m * sys.vessel.h - 4π * sys.vessel.p) ≈ 1.0e8 rtol = 1.0e-4
+    # A feed at the pressure of the steam, and a drain under the water into a pipe
+    @named vessel = TwoRegionVessel(; medium = water, shape, level_start = 2, p_start = 70.0e5, ports = (feed = InLiquid(head = false), drain = InLiquid()))
+    @named feed = PressureBoundary(medium = water, p = 70.07e5, h = 1.0e6)
+    @named line = Valve(medium = water, flow = LinearFlow(1.0e4))
+    @named closed = MassFlowSource(medium = water, m_flow = 0, h = 1.0e6)
+    sys, sol = simulate(System([connect(feed.port, line.port_a), connect(line.port_b, vessel.port_feed), connect(closed.port, vessel.port_drain)], t, [], []; systems = [vessel, feed, line, closed], name = :m), 1.0)
+    @test sol(0.0; idxs = sys.line.port_a.m_flow) ≈ 0.7 rtol = 1.0e-6
+    @test final(sol, sys.vessel.port_drain.p - sys.vessel.p) ≈ 9.80665 * final(sol, sys.vessel.level * sys.vessel.rho_liquid)
+    @named vessel = EquilibriumVessel(; medium = water, shape, level_start = 2, p_start = 10.0e5, ports = (drain = InLiquid(),))
+    @named pipe = GenericPipe(medium = water, geometry = StraightPipe(diameter = 0.04, length = 5.0), n = 2, pressure_at_a = false, start = FixedStart(p = 9.5e5, h = 7.0e5))
+    @named sink = PressureBoundary(medium = water, p = 9.0e5, h = 7.0e5)
+    sys, sol = simulate(System([connect(vessel.port_drain, pipe.port_a), connect(pipe.port_b, sink.port)], t, [], []; systems = [vessel, pipe, sink], name = :m), 10.0)
+    @test -final(sol, sys.vessel.port_drain.m_flow) ≈ final(sol, sys.pipe.m_flow[3]) rtol = 1.0e-2
 end
 
 @testset "a separator" begin
@@ -162,6 +196,14 @@ end
     eqs = [connect(a.port, separator.port_1), connect(b.port, separator.port_2), connect(c.port, separator.port_3), connect(separator.port_liquid, drain.port)]
     sys, sol = simulate(System(eqs, t, [], []; systems = [separator, a, b, c, drain], name = :m), 1.0)
     @test sol([0.0, 1.0]; idxs = sys.separator.port_liquid.m_flow).u ≈ [-0.9 * 0.3 * 3.5, -0.540010095] rtol = 1.0e-4
+    # Above the critical pressure nothing separates
+    @named separator = MixingVolume(medium = water, V = 1.0, separator = 0.95, start = FixedStart(p = 250.0e5, h = 1.0e6))
+    @named a = MassFlowSource(medium = water, m_flow = 1, h = 1.0e6)
+    @named b = PressureBoundary(medium = water, p = 250.0e5, h = 1.0e6)
+    @named line = Valve(medium = water, flow = LinearFlow(1.0e4))
+    eqs = [connect(a.port, separator.port_1), connect(separator.port_2, line.port_a), connect(line.port_b, b.port), connect(separator.port_liquid, drain.port)]
+    sys, sol = simulate(System(eqs, t, [], []; systems = [separator, a, b, line, drain], name = :m), 10.0)
+    @test final(sol, sys.separator.port_liquid.m_flow) == 0
 end
 
 @testset "an ideal condenser" begin
@@ -201,7 +243,20 @@ end
     # The way back: 320 K from below
     back = lower(2000.0) - lower(1000.0)
     @test sol(2000.0; idxs = tank.h_lower) ≈ (lower(1000.0) * enthalpy(water, 6.0e5, 300.0) + back * enthalpy(water, 6.0e5, 320.0)) / lower(2000.0) rtol = 1.0e-3
-    @test sol(2000.0; idxs = tank.share) * 20 * sol(2000.0; idxs = tank.rho_upper) + lower(2000.0) ≈ m(2000.0) + lower(2000.0)
+    # Hot water on cold: both zones together keep the volume, so what leaves is not the mass that enters
+    steps = range(0, 999, 1000)
+    flow = sol(steps; idxs = tank.port_lower.m_flow).u
+    @test lower(999.0) - lower(0.0) ≈ sum(flow) - (flow[1] + flow[end]) / 2 rtol = 1.0e-3
+    # A closed tank whose pressure rises: no mass comes or goes, and the gas does work on the water
+    simple = LinearLiquid(rho_ref = 1000.0, beta_T = 3.0e-4)
+    @named tank = Thermocline(medium = simple, area = 2, length = 10, start_upper = FixedStart(p = 1.0e5, T = 340.0), start_lower = FixedStart(p = 1.0e5, T = 300.0), p_gas = 1.0e5 + 1.0e5 * t)
+    @named top = MassFlowSource(medium = simple, m_flow = 0, T = 340.0)
+    @named line = Valve(medium = simple, flow = LinearFlow(1.0e-12))
+    @named bottom = PressureBoundary(medium = simple, p = 1.0e5, T = 320.0)
+    sys, sol = simulate(System([connect(top.port, tank.port_upper), connect(tank.port_lower, line.port_a), connect(line.port_b, bottom.port)], t, [], []; systems = [tank, top, line, bottom], name = :m), 100.0; tol = 1.0e-9)
+    upper = sys.tank.rho_upper * sys.tank.share * 20
+    @test final(sol, upper) ≈ sol(0.0; idxs = upper) rtol = 1.0e-7
+    @test final(sol, sys.tank.h_upper) - sol(0.0; idxs = sys.tank.h_upper) ≈ 1.0e7 / final(sol, sys.tank.rho_upper) rtol = 1.0e-2
 end
 
 @testset "a condenser with its tubes" begin

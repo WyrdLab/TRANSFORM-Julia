@@ -539,19 +539,19 @@ To be recorded when a license is free:
 | `Valves.BaseClasses.ValveCharacteristics.one` | replaced by any function, here `x -> 1` |
 | `Valves.BaseClasses.ValveCharacteristics.quadratic` | ported as `quadratic_opening` |
 | `Volumes.BoilerDrum` | ported as `TwoRegionVessel` with a `Riser`; its wall is a `HeatCapacitor` at the port `wall` |
-| `Volumes.Condenser` | ported as `EquilibriumVessel`, joined to a bundle of tubes as in the guide |
-| `Volumes.Condenser2` | ported as `EquilibriumVessel`, joined to a bundle of tubes as in the guide |
-| `Volumes.Condenserold` | ported as `EquilibriumVessel`, joined to a bundle of tubes as in the guide |
-| `Volumes.Condenseroldnew` | ported as `EquilibriumVessel`, joined to a bundle of tubes as in the guide |
-| `Volumes.Deaerator` | ported as `EquilibriumVessel`; its wall is a `HeatCapacitor` at the `heat_port` |
-| `Volumes.Deaeratorold` | ported as `EquilibriumVessel`; its wall is a `HeatCapacitor` at the `heat_port` |
+| `Volumes.Condenser` | ported as `EquilibriumVessel`, joined to a bundle of tubes as in the guide. Water in the tubes has a mass here. If the steam flows back, steam leaves, as with TRANSFORM's option for that; its default is the mixture |
+| `Volumes.Condenser2` | ported as `EquilibriumVessel`, joined to a bundle of tubes as in the guide. Water in the tubes has a mass here. If the steam flows back, steam leaves, as with TRANSFORM's option for that; its default is the mixture |
+| `Volumes.Condenserold` | ported as `EquilibriumVessel`, joined to a bundle of tubes as in the guide. With a hotwell the shape is a `TankShape`, whose `areas` include it, and levels count from its bottom |
+| `Volumes.Condenseroldnew` | ported as `EquilibriumVessel`, joined to a bundle of tubes as in the guide. With a hotwell the shape is a `TankShape`, whose `areas` include it, and levels count from its bottom |
+| `Volumes.Deaerator` | ported as `EquilibriumVessel`; its wall is a `HeatConductance` of `alpha * area` and a `HeatCapacitor` at the `heat_port`, its feed `InLiquid(head = false)` |
+| `Volumes.Deaeratorold` | ported as `EquilibriumVessel` with a `heat_port` |
 | `Volumes.DumpTank` | ported as `Tank` |
 | `Volumes.ExpansionTank` | ported as `Tank` |
 | `Volumes.ExpansionTank_1Port` | ported as `Tank` |
 | `Volumes.IdealCondenser` | ported |
 | `Volumes.MixingVolume` | ported as `MixingVolume` |
-| `Volumes.MoistureSeparator` | replaced by `MixingVolume(; separator)`: the same in steady flow; it takes the quality of the inflow, not of the volume |
-| `Volumes.Pressurizer` | ported as `TwoRegionVessel` with a `Spray` |
+| `Volumes.MoistureSeparator` | replaced by `MixingVolume(; separator)`, which takes the quality of the inflow, not of the volume: the same in steady forward flow without heat, else not (flow of quality 0.6 backwards, efficiency 0.5: 0.20 in place of 0.15 of it drains) |
+| `Volumes.Pressurizer` | ported as `TwoRegionVessel` with a `Spray` and `SurfaceExchange(at_boiling_point = false)` |
 | `Volumes.Pressurizer_Simple` | ported as `EquilibriumVessel` |
 | `Volumes.Pressurizer_withWall` | ported as `TwoRegionVessel` with a `Spray`; its wall is a `HeatCapacitor` at the port `wall` |
 | `Volumes.Separator` | ported as `MixingVolume(; separator)`, which counts each inflow (`portMixed = false`) |

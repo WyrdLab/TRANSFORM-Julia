@@ -28,18 +28,20 @@ Base.@kwdef struct TankShape <: VesselShape
     V_inside::Float64 = 0
 end
 """
-    Drum(; parts, V_inside = 0)
+    Drum(; parts, V_inside = 0, no_wall_below = nothing)
     Drum(; diameter, height, V_inside = 0)
 
 An upright vessel of several pieces, from the bottom up, each `(shape, diameter, height)`: `:cylinder`, or `:bottom` and `:top` for half a ball, whose height is its radius. With `diameter` and `height` a cylinder that high between two
 half balls; with the height 0 a ball.
+If the lowest part belongs to something else, as in a drum on top of a reactor vessel, `no_wall_below` is the level in m from which on its wall counts for `wetted_area` and `vessel_wall_area`.
 """
 struct Drum <: VesselShape
     parts::Vector{Tuple{Symbol, Float64, Float64}}
     V_inside::Float64
+    no_wall_below::Union{Nothing, Float64}
 end
-Drum(; diameter = nothing, height = 0, parts = [(:bottom, diameter, diameter / 2), (:cylinder, diameter, height), (:top, diameter, diameter / 2)], V_inside = 0) =
-    Drum([(shape, d, shape == :cylinder ? h : d / 2) for (shape, d, h) in parts if shape != :cylinder || h > 0], V_inside)
+Drum(; diameter = nothing, height = 0, parts = [(:bottom, diameter, diameter / 2), (:cylinder, diameter, height), (:top, diameter, diameter / 2)], V_inside = 0, no_wall_below = nothing) =
+    Drum([(shape, d, shape == :cylinder ? h : d / 2) for (shape, d, h) in parts if shape != :cylinder || h > 0], V_inside, no_wall_below)
 
 # For each shape: its height, and the volume, the surface and the wetted wall at a level inside it
 vessel_height(s::UprightCylinder) = s.height
@@ -88,8 +90,10 @@ function at_level(s::Drum, h)
         wall += π * d * x
         bottom += height
     end
+    s.no_wall_below === nothing || (wall = max(wall - drum_wall(s, s.no_wall_below), 0))
     return V, A, wall
 end
+drum_wall(s::Drum, h) = at_level(Drum(s.parts, s.V_inside, nothing), h)[3]
 ceiling(s::Drum) = s.parts[end][1] == :cylinder ? π / 4 * s.parts[end][2]^2 : 0.0
 
 vessel_volume(s::VesselShape) = at_level(s, vessel_height(s))[1]
