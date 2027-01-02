@@ -146,7 +146,7 @@ function atoms_after(s::StartOf, history, fissions, held, fuel)
     n, free = length(nuclides), [!(name in held) for name in nuclides.names]
     N = replace(s.given, NaN => 0.0)
     alone, m = linear_balances(nuclides, 0.0, nu)
-    per_flux_1 = linear_balances(nuclides, 1.0, nu)[1] - alone
+    per_flux_1 = (linear_balances(nuclides, 1.0e30, nu)[1] - alone) / 1.0e30 # in a flux of 1 the captures are lost in the rounding of the decays
     # The power goes in a straight line. Exact but for two things: the energy for a neutron is that of the middle of the step, and so are the atoms that the change of the flux around its mean finds
     function step(N, P_a, P_b, dt)
         N_end = N
