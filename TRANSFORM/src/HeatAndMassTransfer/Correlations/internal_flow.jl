@@ -7,10 +7,10 @@ nusselt_dittus_boelter(Re, Pr) = 0.023 * Re^0.8 * Pr^0.4
 """
     laminar_turbulent(Re, laminar, turbulent; Re_laminar = 2300, Re_turbulent = 4000)
 
-`laminar` below `Re_laminar`, `turbulent` above `Re_turbulent`, and a smooth change between them, for Nusselt and Sherwood numbers.
+`laminar` below `Re_laminar`, `turbulent` above `Re_turbulent`, and a smooth change between them, for Nusselt and Sherwood numbers. The sign of `Re` does not count.
 """
 laminar_turbulent(Re, laminar, turbulent; Re_laminar = 2300, Re_turbulent = 4000) =
-    splice_tanh(turbulent, laminar, Re - (Re_laminar + Re_turbulent) / 2, (Re_turbulent - Re_laminar) / 2)
+    splice_tanh(turbulent, laminar, abs(Re) - (Re_laminar + Re_turbulent) / 2, (Re_turbulent - Re_laminar) / 2)
 
 """
     nusselt_two_region(Re, Pr, Nu_laminar)
@@ -26,7 +26,7 @@ end
 "    nusselt_sieder_tate(Re, Pr, mu_ratio)\n\nSieder and Tate, turbulent flow in a pipe of a fluid whose viscosity changes much with temperature. `mu_ratio` is that of the fluid over that at the wall."
 nusselt_sieder_tate(Re, Pr, mu_ratio) = 0.027 * Re^0.8 * Pr^(1 / 3) * mu_ratio^0.14
 
-"    nusselt_mccarthy_wolf(Re, Pr, T_ratio)\n\nMcCarthy and Wolf, turbulent flow of a gas in a pipe with a much hotter wall. `T_ratio` is the temperature of the gas over that of the wall."
+"    nusselt_mccarthy_wolf(Re, Pr, T_ratio)\n\nMcCarthy and Wolf, turbulent flow of a gas in a pipe with a much hotter wall. `T_ratio` is the temperature of the gas over that of the wall. With the factor 1.06 for the entrance, which TRANSFORM's models of a pipe leave out."
 nusselt_mccarthy_wolf(Re, Pr, T_ratio) = 0.025 * 1.06 * Re^0.8 * Pr^0.4 * T_ratio^0.55
 
 "    nusselt_gnielinski(Re, Pr)\n\nGnielinski, turbulent flow far from the inlet of a smooth pipe. 0 below Re = 1000."

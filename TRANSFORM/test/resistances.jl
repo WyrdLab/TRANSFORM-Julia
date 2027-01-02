@@ -189,3 +189,15 @@ end
     sys, sol = simulate(System([connect(gas.port, surface.port_a), connect(surface.port_b, metal.port)], t, [], []; systems = [gas, surface, metal], name = :m), 1.0)
     @test sol(1.0; idxs = [sys.surface.port_a.n_flow[i] for i in 1:2]) ≈ [3 * 0.75, 3 * 1.25]
 end
+
+@testset "two elements with a function" begin
+    # 10 K: as much for one element as for two, in all four forms
+    forms = (; UA = 2, R = 0.5), (; UA = (a, b) -> 2, R = (a, b) -> 0.5)
+    for n in (1, 2), form in forms, key in (:UA, :R)
+        @named hot = FixedTemperature(; T = 310.0, n)
+        @named cold = FixedTemperature(; T = 300.0, n)
+        @named path = HeatConductance(; n, (key => form[key],)...)
+        sys, sol = simulate(System([connect(hot.port, path.port_a), connect(path.port_b, cold.port)], t, [], []; systems = [hot, cold, path], name = :m), 1.0)
+        @test final(sol, sum(sys.path.port_a.Q_flow[i] for i in 1:n)) ≈ 20
+    end
+end

@@ -99,7 +99,8 @@ The factors K1 to K7 of Groeneveld for channels other than the tube of [`groenev
 - `heated_length = (; L, D, rho_l, rho_v)` (K4)
 - `axial`: the heat flux here over its mean along the part that boils (K5)
 - `radial`: the mean heat flux around a rod or channel over the largest (K6)
-- `horizontal = (; D, f, G, rho_l, rho_v)`, with the friction factor `f` (K7)
+- `horizontal = (; D, f, G, rho_l, rho_v)`, with the friction factor `f` (K7). The void fraction in it is that of steam as fast as the water, as in TRANSFORM; Groeneveld takes that of Premoli, which
+  is smaller and makes K7 smaller too (0.42 in place of 0.57 for 500 kg/(m² s) in a 12 mm tube at 7 MPa)
 """
 function groeneveld_factor(x; diameter = nothing, bundle = nothing, spacer = nothing, heated_length = nothing, axial = 1, radial = 1, horizontal = nothing)
     x = clamp(x, 0, 1)
@@ -128,7 +129,7 @@ end
 """
 function groeneveld_downflow_flux(p, G, x, rho_l, rho_v)
     -400 < G < 0 && x >= 0 || return groeneveld_critical_flux(p, G, x)
-    void = x * rho_l / (x * rho_l + (1 - x) * rho_v)
+    void = min(x, 1) * rho_l / (min(x, 1) * rho_l + (1 - min(x, 1)) * rho_v)
     K = (1 - void) * (void < 0.8 ? 1 : (0.8 + 0.2 * rho_l / rho_v) / (void + (1 - void) * rho_l / rho_v))
     return (-G * groeneveld_critical_flux(p, G, x) + (400 + G) * K * groeneveld_critical_flux(p, 0, 0)) / 400
 end

@@ -46,6 +46,7 @@ using TRANSFORM.Fluid: step_loss, baffle_areas
         (; dividing, joining) = tee_coefficients(TeeLosses(; diameter = 0.05, branch, angle = deg2rad(degrees)), share)
         @test [dividing..., joining...] ≈ K rtol = 1.0e-9
     end
+    @test tee_coefficients(TeeLosses(; diameter = 0.04, branch = 0.03, angle = deg2rad(70)), 0.75).joining[1] ≈ 0.210833 rtol = 1.0e-5 # between the last value of the table and 75°
 end
 
 @testset "sections, as in Dymola" begin
@@ -92,6 +93,12 @@ end
         end
     end
     # A coefficient for each direction on top of laminar friction, by hand: 64 / Re L / D + K
+    @named tube = Fitting(; medium = water, loss = PipeLoss(; diameter = 0.02, length = 1.0))
+    @named narrow = Fitting(; medium = water, loss = PipeLoss(; diameter = 0.01, length = 1.0))
+    sys, sol = with_flow(tube, water, 0.005, 300.0, 2.0e5)
+    changed, sol_changed = with_flow(tube, water, 0.005, 300.0, 2.0e5; changes = [sys.tube.loss.diameter => 0.01])
+    built, sol_built = with_flow(narrow, water, 0.005, 300.0, 2.0e5)
+    @test final(sol_changed, changed.tube.dp) ≈ final(sol_built, built.narrow.dp) ≈ 16 * final(sol, sys.tube.dp) # laminar
     @named tube = Fitting(; medium = water, loss = PipeLoss(; diameter = 0.02, length = 3.0, K = 5, K_back = 9))
     sys, sol = with_flow(tube, water, 0.02 * (1 - 2t), 300.0, 1.0e5)
     f = fluid_state(water, 1.0e5, enthalpy(water, 1.0e5, 300.0))
@@ -135,6 +142,13 @@ end
 end
 
 @testset "sections that change along a pipe" begin
+    # Laminar, 1 m of 40 mm and 1 m of 10 mm: Hagen and Poiseuille, exactly, in either order and direction
+    thin = LinearLiquid(rho_ref = 1000.0, mu = 1.0e-3, kappa_T = 1.0e-12)
+    for diameters in ([0.04, 0.01], [0.01, 0.04]), at_a in (true, false), m_flow in (0.01, -0.01)
+        @named pipe = GenericPipe(; medium = thin, n = 2, geometry = FlowChannel(; area = π / 4 * diameters .^ 2, perimeter = π * diameters, length = [1.0, 1.0]), pressure_at_a = at_a, start = FixedStart(p = 2.0e5, T = 300.0))
+        sys, sol = with_flow(pipe, thin, m_flow, 300.0, 2.0e5)
+        @test final(sol, sys.pipe.port_a.p) - final(sol, sys.pipe.port_b.p) ≈ sum(128 * 1.0e-3 * m_flow / (π * 1000 * d^4) for d in diameters) rtol = 1.0e-4
+    end
     # By hand: the loss of each half with its own section, and the mass
     wide, narrow = CrossSection(:annulus; inner = 0.02, outer = 0.04), CrossSection(:circle; diameter = 0.015)
     geometry = FlowChannel(; area = [wide.area, narrow.area], perimeter = [wide.perimeter, narrow.perimeter], heated = [π * 0.02, 0.0], length = [2.0, 1.0], height = [1.0, -0.5], roughness = [1.0e-5, 1.0e-4])
@@ -146,6 +160,14 @@ end
     value(x) = sol(1.0; idxs = x)
     @test value(sys.pipe.Q_flow[1]) ≈ 1000 * π * 0.02 * 2 * (350 - value(sys.pipe.T[1])) rtol = 1.0e-8
     @test value(sys.pipe.Q_flow[2]) ≈ 0 atol = 1.0e-8
+    # What each half loses with its own section: the friction factor of the whole flow in it, and its weight
+    halves = map(((wide, 2.0, 1.0, 1.0e-5, 1), (narrow, 1.0, -0.5, 1.0e-4, 2))) do (section, length, height, roughness, i)
+        diameter, rho = 4 * section.area / section.perimeter, value(sys.pipe.rho[i])
+        Re = 0.2 * diameter / (section.area * value(sys.pipe.mu[i]))
+        (TRANSFORM.Fluid.friction_factor(Re, roughness / diameter) * length / diameter * (0.2 / section.area)^2 / 2rho, rho * 9.80665 * height)
+    end
+    @test value(sys.pipe.p[1]) - 2.0e5 ≈ sum(sum, halves) rtol = 0.03 # the friction factor is that of one pipe in place of two
+    @test sum(first, halves) > 5000
     # Energy: what the water takes up is heat and height
     @test 0.2 * (value(sys.pipe.h[2]) - enthalpy(water, value(sys.pipe.p[1]), 300.0) + 9.80665 * 0.5) ≈ value(sys.pipe.Q_flow[1]) rtol = 1.0e-4
 end

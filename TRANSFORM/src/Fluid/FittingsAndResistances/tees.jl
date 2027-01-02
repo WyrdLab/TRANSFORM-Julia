@@ -33,7 +33,9 @@ function tee_coefficients(s::TeeLosses, share)
     # Joining
     F = Table([30, 45, 60, 90], [1.74, 1.41, 1.0, 0.0])(degrees)
     C = beta <= 0.35 ? 1.0 : share <= 0.4 ? 0.9 * (1 - share) : 0.55
-    straight = tee ? 1.55share - share^2 : 1 - (1 - share)^2 - F / beta * share^2
+    # The straight way has no factor for 90°, so from 60° on it goes on along the last line, as in TRANSFORM
+    F_straight = Table([30, 45, 60, 75], [1.74, 1.41, 1.0, 0.59])(degrees)
+    straight = tee ? 1.55share - share^2 : 1 - (1 - share)^2 - F_straight / beta * share^2
     joining = (straight, C * (1 + (share / beta)^2 - 2 * (1 - share)^2 - F / beta * share^2))
     return (; dividing, joining)
 end

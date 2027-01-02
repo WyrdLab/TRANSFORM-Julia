@@ -47,7 +47,7 @@ To be recorded when a license is free:
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.ShellSide_STHX` | ported as `Shell` |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.StandardPipe` | ported as `standard_pipe(size, schedule)` |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.StraightAnnulus` | ported as `FlowChannel(CrossSection(:annulus; ...))` |
-| `ClosureRelations.Geometry.Models.DistributedVolume_1D.StraightDuct` | ported as `FlowChannel(CrossSection(:rectangle; ...))` |
+| `ClosureRelations.Geometry.Models.DistributedVolume_1D.StraightDuct` | ported as `FlowChannel(CrossSection(:duct; ...))` |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.StraightPipe` | ported as `StraightPipe` |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.CompactPlateHX` | ported as `plate_channels` for a `PlateHX` |
 | `ClosureRelations.Geometry.Models.DistributedVolume_1D.HeatExchanger.ConcentricTubeHX` | ported as `Shell` with one tube |
@@ -103,12 +103,12 @@ To be recorded when a license is free:
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Alphas_TwoPhase_4Region` | ported as `BoilingTube`, which is the one with five regions |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Alphas_TwoPhase_5Region` | ported as `BoilingTube` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaffledShell_BellDelaware` | ported as `BaffledShell`, for `friction` and `heat_transfer` together |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.FlowAcrossFinnedTubeBundles_BriggsYoung` | replaced by `Nusselt` with `nusselt_briggs_young` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.FlowAcrossFinnedTubeBundles_BriggsYoung` | replaced by `Nusselt` with `nusselt_briggs_young`, times `fin_efficiency` and the surface with fins over that without, which the model holds and the correlation does not |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.FlowAcrossTubeBundles_Grimison` | replaced by `Nusselt` with `nusselt_grimison` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Ideal` | ported as `IdealHeatTransfer` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Nus` | ported as `Nusselt` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Nus_DittusBoelter_Simple` | replaced by `Nusselt` with `nusselt_dittus_boelter` |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Nus_McCartyWolf_Simple` | replaced by `Nusselt` with `nusselt_mccarthy_wolf` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Nus_McCartyWolf_Simple` | replaced by `Nusselt` with `nusselt_mccarthy_wolf`, which has the factor 1.06 of the function and not of this model: 6 % more |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Nus_SinglePhase_2Region` | ported as `TwoRegionNusselt` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.Nus_SinglePhase_2Region_modelBased` | replaced by `Nusselt` with `laminar_turbulent` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.PartialHeatTransfer_setQ_flows` | replaced by `AbstractHeatTransfer` |
@@ -124,7 +124,7 @@ To be recorded when a license is free:
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_LiquidMetal_FFTF` | replaced by `Nusselt` with `nusselt_kazimi_carelli` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_LiquidMetal_GraberRieger` | replaced by `Nusselt` with `nusselt_graber_rieger` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_LiquidMetal_modifiedSchad` | replaced by `Nusselt` with `nusselt_schad` |
-| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_McCarthyWolf` | replaced by `Nusselt` with `nusselt_mccarthy_wolf` |
+| `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_McCarthyWolf` | replaced by `Nusselt` with `nusselt_mccarthy_wolf`, which has the factor 1.06 of the function and not of this model: 6 % more |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_PowerLaw` | replaced by `Nusselt(f -> a * f.Re^b * f.Pr^c)` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.Nu_SiederTate` | replaced by `Nusselt` with `nusselt_sieder_tate` |
 | `ClosureRelations.HeatTransfer.Models.DistributedPipe_1D_MultiTransferSurface.BaseClasses.SinglePhase.PartialHeatTransferCorrelation` | replaced by any function in `Nusselt` |
@@ -193,10 +193,10 @@ To be recorded when a license is free:
 | `ClosureRelations.PressureLoss.Functions.HeatExchangers.BellDelawareSTHX_ShellSide.Internal.m_flow_of_dp_der` | ported as `baffled_shell_loss`; the search for the flow is that of `BaffledShell` |
 | `ClosureRelations.PressureLoss.Functions.Orifices.K_suddenContraction` | ported as `SuddenChange` |
 | `ClosureRelations.PressureLoss.Functions.Orifices.K_suddenContraction_LaminarAndTransition` | ported as `SuddenChange` |
-| `ClosureRelations.PressureLoss.Functions.Orifices.K_suddenContraction_Turbulent` | ported as `sudden_change` |
+| `ClosureRelations.PressureLoss.Functions.Orifices.K_suddenContraction_Turbulent` | ported as `SuddenChange` |
 | `ClosureRelations.PressureLoss.Functions.Orifices.K_suddenExpansion` | ported as `SuddenChange` |
 | `ClosureRelations.PressureLoss.Functions.Orifices.K_suddenExpansion_LaminarAndTransition` | ported as `SuddenChange` |
-| `ClosureRelations.PressureLoss.Functions.Orifices.K_suddenExpansion_Turbulent` | ported as `sudden_change` |
+| `ClosureRelations.PressureLoss.Functions.Orifices.K_suddenExpansion_Turbulent` | ported as `SuddenChange` |
 | `ClosureRelations.PressureLoss.Functions.Orifices.K_thinOrifice` | ported as `orifice_loss` |
 | `ClosureRelations.PressureLoss.Functions.SpacerGrids.K_spacerGrid_Rehme` | ported as `SpacerGrid` |
 | `ClosureRelations.PressureLoss.Functions.Tees.K_branchConverging_Crane` | ported as `tee_coefficients` |
@@ -227,16 +227,16 @@ To be recorded when a license is free:
 | `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_MSLDetailed.dp_MFLOW_staticHead` | ported as `friction_m_flow` |
 | `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_MSLDetailed.Internal.dp_fric_of_m_flow` | ported as `WallFriction()` |
 | `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_MSLDetailed.Internal.m_flow_of_dp_fric` | ported as `friction_m_flow` |
-| `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_ReynoldsRelation.dp_DP` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them |
-| `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_ReynoldsRelation.dp_DP_staticHead` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them |
-| `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_ReynoldsRelation.dp_IN_con` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them |
-| `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_ReynoldsRelation.dp_IN_var` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them |
-| `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_ReynoldsRelation.dp_MFLOW` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them |
-| `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_ReynoldsRelation.dp_MFLOW_staticHead` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them |
-| `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_ReynoldsRelation.Internal.Re_of_fLDplusK_Re2` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them |
-| `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_ReynoldsRelation.Internal.Re_of_fLDplusK_Re2_der` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them |
-| `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_ReynoldsRelation.Internal.dp_fric_of_m_flow` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them |
-| `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_ReynoldsRelation.Internal.m_flow_of_dp_fric` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them |
+| `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_ReynoldsRelation.dp_DP` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them. TRANSFORM takes the coefficient of each whole segment, this is per length over diameter |
+| `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_ReynoldsRelation.dp_DP_staticHead` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them. TRANSFORM takes the coefficient of each whole segment, this is per length over diameter |
+| `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_ReynoldsRelation.dp_IN_con` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them. TRANSFORM takes the coefficient of each whole segment, this is per length over diameter |
+| `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_ReynoldsRelation.dp_IN_var` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them. TRANSFORM takes the coefficient of each whole segment, this is per length over diameter |
+| `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_ReynoldsRelation.dp_MFLOW` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them. TRANSFORM takes the coefficient of each whole segment, this is per length over diameter |
+| `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_ReynoldsRelation.dp_MFLOW_staticHead` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them. TRANSFORM takes the coefficient of each whole segment, this is per length over diameter |
+| `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_ReynoldsRelation.Internal.Re_of_fLDplusK_Re2` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them. TRANSFORM takes the coefficient of each whole segment, this is per length over diameter |
+| `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_ReynoldsRelation.Internal.Re_of_fLDplusK_Re2_der` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them. TRANSFORM takes the coefficient of each whole segment, this is per length over diameter |
+| `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_ReynoldsRelation.Internal.dp_fric_of_m_flow` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them. TRANSFORM takes the coefficient of each whole segment, this is per length over diameter |
+| `ClosureRelations.PressureLoss.Functions.TubesAndConduits.SinglePhase.LaminarTurbulent_ReynoldsRelation.Internal.m_flow_of_dp_fric` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them. TRANSFORM takes the coefficient of each whole segment, this is per length over diameter |
 | `ClosureRelations.PressureLoss.Functions.TubesAndConduits.TwoPhase.LaminarTurbulent_MSLDetailed.dp_DP` | ported as `WallFriction()` with water that boils |
 | `ClosureRelations.PressureLoss.Functions.TubesAndConduits.TwoPhase.LaminarTurbulent_MSLDetailed.dp_DP_staticHead` | ported as `WallFriction()` with water that boils |
 | `ClosureRelations.PressureLoss.Functions.TubesAndConduits.TwoPhase.LaminarTurbulent_MSLDetailed.dp_IN_con` | ported as `WallFriction()` with water that boils |
@@ -248,14 +248,14 @@ To be recorded when a license is free:
 | `ClosureRelations.PressureLoss.Functions.Utilities.TwoPhaseFrictionMultiplier` | ported as `two_phase_multiplier` |
 | `ClosureRelations.PressureLoss.Functions.Utilities.homogeneousViscosity` | ported in `Water`: the viscosity of boiling water |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.BaffledShell_BellDelaware` | ported as `BaffledShell`, for `friction` and `heat_transfer` together |
-| `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.Nominal_Linear` | ported as `LinearFriction` |
+| `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.Nominal_Linear` | ported as `LinearFriction`, whose nominal loss is that of 1 m, not of the whole pipe |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.PartialDistributedStaggeredFlow` | replaced by `AbstractFriction` |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.PartialMomentumBalance` | not yet |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.PartialSinglePhase` | replaced by `AbstractFriction` |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.PartialTwoPhase` | replaced by `AbstractFriction` |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.SinglePhase_Developed_2Region_NumStable` | ported as `WallFriction`, steady momentum balance only; no minor losses |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.SinglePhase_Developed_2Region_Simple` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them |
-| `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.SinglePhase_ReynoldsRelation_NumStable` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them |
+| `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.SinglePhase_ReynoldsRelation_NumStable` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them. TRANSFORM takes the coefficient of each whole segment, this is per length over diameter |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.SinglePhase_Turbulent_MSL` | replaced by `WallFriction(law)`, where the law is a friction factor: one search finds the flow for any of them |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.SinglePhase_WireWrappedRodBundle` | ported as `WallFriction(wire_wrap_friction(...))` |
 | `ClosureRelations.PressureLoss.Models.DistributedPipe_1D.TwoPhase_Developed_2Region_NumStable` | ported as `WallFriction`, which also holds for boiling water |
@@ -299,13 +299,13 @@ To be recorded when a license is free:
 | `FittingsAndResistances.Orifice` | ported as `Fitting` with `FixedLoss` and `orifice_loss` |
 | `FittingsAndResistances.PerforatedPlate` | ported as `Fitting` with `FixedLoss` and `orifice_loss` |
 | `FittingsAndResistances.PipeLoss` | ported as `Fitting` with `PipeLoss` |
-| `FittingsAndResistances.PressureLoss` | ported as `Fitting` with `PipeLoss` |
-| `FittingsAndResistances.SharpEdgedAdaptor` | ported as `Fitting` with `sudden_change`, for turbulent flow |
+| `FittingsAndResistances.PressureLoss` | replaced by an equation, `a.p - b.p ~ dp0`, or a `PressurePump` with `dp = -dp0`: a loss that does not depend on the flow |
+| `FittingsAndResistances.SharpEdgedAdaptor` | ported as `Fitting` with `SuddenChange` |
 | `FittingsAndResistances.SmoothAdaptor` | ported as `Fitting` with `Cone` |
 | `FittingsAndResistances.SpacerGrid` | ported as `Fitting` with `SpacerGrid` |
 | `FittingsAndResistances.SpecifiedResistance` | ported as `Valve` with `LinearFlow`, for a resistance above 0 |
 | `FittingsAndResistances.TeeJunctionVolume` | ported as `MixingVolume` with three ports |
-| `FittingsAndResistances.TeeJunctionVolumeLoss` | ported as `MixingVolume(; losses = TeeLosses(...))` |
+| `FittingsAndResistances.TeeJunctionVolumeLoss` | ported as `MixingVolume(; n = 3, losses = TeeLosses(...))` |
 | `FittingsAndResistances.TeeJunctionVolume_withResistances` | replaced by a `MixingVolume` with a `Fitting` at each port |
 | `FittingsAndResistances.BaseClasses.PartialResistance` | replaced by the options of `Fitting` |
 | `FittingsAndResistances.BaseClasses.PartialResistanceInterface` | replaced by the options of `Fitting` |
@@ -654,7 +654,7 @@ To be recorded when a license is free:
 | `ClosureRelations.Geometry.Models.Sphere_2D_r_theta` | ported as `Sphere` |
 | `ClosureRelations.Geometry.Models.Sphere_2D_theta_phi` | ported as `Sphere` |
 | `ClosureRelations.Geometry.Models.Sphere_3D` | ported as `Sphere` |
-| `ClosureRelations.HeatTransfer.Functions.SinglePhase.ExternalFlow.Nu_BellDelaware_BaffledShell` | not yet |
+| `ClosureRelations.HeatTransfer.Functions.SinglePhase.ExternalFlow.Nu_BellDelaware_BaffledShell` | ported as `baffled_shell_nusselt` |
 | `ClosureRelations.HeatTransfer.Functions.SinglePhase.ExternalFlow.Nu_BriggsYoung_FlowAcrossFinnedTubeBanks` | ported as `nusselt_briggs_young` |
 | `ClosureRelations.HeatTransfer.Functions.SinglePhase.ExternalFlow.Nu_Grimison_FlowAcrossTubeBanks` | ported as `nusselt_grimison` |
 | `ClosureRelations.HeatTransfer.Functions.SinglePhase.ExternalFlow.LiquidMetal.Nu_Borishanskii` | ported as `nusselt_borishanskii` |
