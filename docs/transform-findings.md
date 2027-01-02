@@ -51,3 +51,7 @@ This explains the differences between `CoreChannel` and TRANSFORM's examples `Re
 **Critical at the start.** A `CoreChannel` finds the constant reactivity that makes its fission power steady at the start. TRANSFORM counts from reference temperatures, and a user makes the start steady with a parameter and an initial equation, as its examples do.
 
 **Sum of the delayed neutrons.** In TRACE's data the six fractions add up to 0.006487993512 and not to the 0.006488 given beside them. TRANSFORM takes both, so that a reactor without feedback that should stay at its power falls to 99.3 % in a day. Here the fraction is the sum of the six.
+
+## Doubts, not proven
+
+**Density of HT9.** TRANSFORM has 7,470 kg/m³. Ferritic steels with 12 % chromium have about 7,700 to 7,800, so two digits may have changed places (7,740). The source it names was not at hand. The number is kept.
