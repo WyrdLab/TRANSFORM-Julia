@@ -58,7 +58,12 @@ struct Sequence <: Function
     offset::Float64
     Sequence(times, levels, period; start = 0, offset = 0) = new(times, levels, period, start, offset)
 end
-level(s::Sequence, t::Real) = t < s.start ? s.offset : s.offset + s.levels[searchsortedlast(s.times, mod(t - s.start + 1.0e-12 * s.period, s.period))]
+function level(s::Sequence, t::Real)
+    rounding = 4 * eps(max(abs(float(t)), abs(s.start), s.period)) # of `switch_times`
+    t < s.start - rounding && return s.offset
+    n = floor((t - s.start + rounding) / s.period)
+    return s.offset + s.levels[max(1, searchsortedlast(s.times, t - s.start - n * s.period + rounding))]
+end
 @register_symbolic level(s::Sequence, t)
 (s::Sequence)(t) = level(s, t)
 no_slope(t::Real) = zero(t)

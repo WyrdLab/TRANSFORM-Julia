@@ -48,7 +48,7 @@ end
     y = outputs([limited.measurement ~ x, 10D(x) ~ limited.y - x], [limited], [x, limited.y, limited.integral], [49, 53, 80]; vars = [x], tstops = [50])
     @test y[1, 1] ≈ 0.5 * (1 - exp(-4.9)) rtol = 1.0e-4
     @test y[:, 2] ≈ [0.5, 0, 0] atol = 1.0e-4
-    @test y[1, 3] ≈ 0.2 - 0.05 / (1 - 4.5 / 10) * (exp(-4.9) - exp(-49 / 4.5)) rtol = 1.0e-4 # it follows the limit: 4.5 dI/dt + I = 0.2 - 0.05 exp(-t / 10)
+    @test y[1, 3] ≈ 0.2 * (1 - exp(-49 / 4.5)) - 0.05 / (1 - 4.5 / 10) * (exp(-4.9) - exp(-49 / 4.5)) rtol = 1.0e-6 # it follows the limit: 4.5 dI/dt + I = 0.2 - 0.05 exp(-t / 10)
     # A steady start, also at a limit and behind a switch that the signal turns on at once
     @variables z(t)
     for (limit, level, integral) in ((Inf, 3, 1.5), (1, 1, 0.3))
@@ -68,6 +68,8 @@ end
     y = outputs(Equation[], [slope, without], [slope.y, without.y], [0, 0.1, 1, 10])
     @test y[:, 1] ≈ [2 * 0.5 * 3 * (1 - exp(-8x)) for x in (0, 0.1, 1, 10)] rtol = 1.0e-6 atol = 1.0e-9
     @test y[:, 2] ≈ [2 * (1 - 0.3x + (x - 0.15x^2) / 40) for x in (0, 0.1, 1, 10)] rtol = 1.0e-5
+    @named none = Controller(; setpoint = ifelse(t < 1, 0, 1), measurement = 0, Td = 0, setpoint_weight_D = 1, y_min = Input())
+    @test maximum(outputs([none.y_min ~ -t], [none], [none.y], 1:0.001:1.1; tstops = [1])) ≈ 1
     # Parameters that are changed after the compilation
     @named m = System(Equation[], t; systems = [without])
     sys = mtkcompile(m)

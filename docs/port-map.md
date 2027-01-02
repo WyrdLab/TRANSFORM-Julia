@@ -1153,7 +1153,7 @@ To be recorded when a license is free:
 | `linspace_2Dcorner` | replaced by `range` and broadcasting, for more than one point |
 | `linspace_2Dedge` | replaced by `range` and broadcasting, for more than one point |
 | `linspace_3Dface` | replaced by `range` and broadcasting, for more than one point |
-| `logspace` | replaced by `exp10.(range(log10(a), log10(b); length = n))`, for ends above 0 |
+| `logspace` | replaced by `exp10.(range(log10(a), log10(b); length = n))`, for ends above 0 and more than one point |
 | `logspace_dx` | replaced by `diff` of that |
 | `max_len_seq` | ported in `binary_sequence` |
 | `max_len_seq__sine_time` | ported in `cosine_sequence` |
@@ -1165,14 +1165,14 @@ To be recorded when a license is free:
 | `psi` | replaced by the package SpecialFunctions.jl: `digamma` |
 | `quadraticCoefficients` | replaced by `\\` on a matrix of powers |
 | `quadraticCurve` | replaced by `evalpoly`, without TRANSFORM's tangents outside and its lower limit of 0 |
-| `quadraticCurveMaximum` | replaced by `c - b^2 / 4a`, where that lies between the points |
+| `quadraticCurveMaximum` | replaced by `c - b^2 / 4a`, where `a` is below 0 and that place lies between the points |
 | `radialspace` | replaced by `sqrt.(range(r_inner^2, r_outer^2; length = n))` |
 | `regExponent_cinterp` | not yet |
 | `regExponent_cinterp_der` | replaced by automatic differentiation |
 | `regFun3` | not yet |
 | `regRoot_cinterp` | ported as `signed_root`, with another curve near 0 |
 | `regRoot_cinterp_der` | replaced by automatic differentiation |
-| `regStep` | replaced by `cubic_hermite(clamp(x, -w, w), -w, w, below, above, 0, 0)[1]` or `ease` |
+| `regStep` | replaced by `cubic_hermite(clamp(x, -w, w), -w, w, below, above, 0, 0)[1]` with `w` above 0, or `ease` |
 | `replaceArrayValues` | replaced by `x[i] = y` |
 | `sigmoid` | replaced by `1 / (1 + exp(-k * x))` |
 | `sigmoid_der` | replaced by automatic differentiation |
