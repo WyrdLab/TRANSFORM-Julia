@@ -103,12 +103,13 @@ end
 """
     Pump(; name, medium, head, efficiency, speed = 1, check = false, n_parallel = 1, g_n = 9.80665)
     Pump(; name, medium, head, power, ...)
+    Pump(; name, medium, head::PumpMap, ...)
 
 A pump without volume, from `port_a` to `port_b`. It sets the flow at both ends: join them to something that sets the pressure.
 TRANSFORM: `Fluid.Machines.Pump` and `Pump_Controlled` with `controlType = "RPM"`.
 
-- `head`: a [`QuadraticHead`](@ref) or a [`HeadCurve`](@ref), for one pump.
-- `speed`: over the nominal one; a number or an expression in time. Or [`Shaft`](@ref): then the pump has a port `shaft`, a `Flange` of ModelingToolkitStandardLibrary, for a motor and an inertia.
+- `head`: a [`QuadraticHead`](@ref) or a [`HeadCurve`](@ref), for one pump. Or a [`PumpMap`](@ref), for a pump that may also be driven backwards; it holds the power too.
+- `speed`: over the nominal one; a number or an expression in time. `Input()`: the speed that one more equation of yours asks for, such as `pump.m_flow ~ 5` or `pump.port_b.p ~ 3.0e5`. Or [`Shaft`](@ref): then the pump has a port `shaft`, a `Flange` of ModelingToolkitStandardLibrary, for a motor and an inertia.
   It takes the torque `W / w`, which goes to 0 with the speed. The shaft drives one pump, also with `n_parallel`: for a common shaft join several pumps to it. TRANSFORM: `Pump_wShaft`, `Pump_Mechanical`.
 - `efficiency`, for a pump that pushes forward: the shaft power is the flow times the pressure rise over `rho * efficiency`. Where the flow
   turns back or the pressure falls it is 0, as in a pump at rest; for a running pump it is not right there.
@@ -120,7 +121,8 @@ TRANSFORM: `Fluid.Machines.Pump` and `Pump_Controlled` with `controlType = "RPM"
 - `n_parallel`: number of equal pumps. The ports carry the flow of all, `m_flow` and `W` are of one.
 """
 @component function Pump(; name, medium, head, efficiency = nothing, power = nothing, speed = 1, check = false, n_parallel = 1, g_n = 9.80665)
-    (efficiency === nothing) == (power === nothing) && throw(ArgumentError("give a pump either an efficiency or a power curve"))
+    count(!isnothing, (efficiency, power, head isa PumpMap ? head : nothing)) == 1 ||
+        throw(ArgumentError("give a pump either an efficiency or a power curve, and with a PumpMap neither"))
     q = Quantities()
     systems = []
     w_nominal = nothing
@@ -130,7 +132,12 @@ TRANSFORM: `Fluid.Machines.Pump` and `Pump_Controlled` with `controlType = "RPM"
         w_nominal = quantity!(q, :w_nominal, speed.w_nominal)
         speed = D(shaft.phi) / w_nominal
     end
-    speed = quantity!(q, :speed, speed)
+    if speed isa Input
+        speed = only(@variables speed(t) [description = "Speed over the nominal one", guess = 1.0])
+        push!(q.variables, speed)
+    else
+        speed = quantity!(q, :speed, speed)
+    end
     efficiency === nothing || (efficiency = quantity!(q, :efficiency, efficiency))
     @named port_a = FluidPort(; medium)
     @named port_b = FluidPort(; medium)
@@ -163,16 +170,23 @@ TRANSFORM: `Fluid.Machines.Pump` and `Pump_Controlled` with `controlType = "RPM"
     end
     # The torque of a shaft is W / w, without a division by 0 at rest. W is reduced with it, so that the fluid gets what the shaft gives
     turning = w_nominal === nothing ? 1 : speed^2 / (speed^2 + 1.0e-6)
-    if power === nothing
+    small = 0.01 * rho * flow_size(head)
+    per_flow = W / ifelse(abs(m_flow) > small, abs(m_flow), (m_flow^2 / small + small) / 2)
+    if head isa PumpMap
+        dh_a = dh_b = per_flow
+        torque = rho / head.rho * pump_torque(head, V_flow, speed)
+        push!(eqs, W ~ speed * torque)
+        w_nominal === nothing || push!(eqs, only(systems).tau ~ torque / w_nominal)
+        full = nothing
+    elseif power === nothing
         dh_a, dh_b = 0, turning * max(dp, 0) / (rho * efficiency)
         full = max(m_flow, 0) * max(dp, 0) / (rho * efficiency)
     else
         full = rho / power.rho * pump_power(power, V_flow, speed)
-        small = 0.01 * rho * flow_size(head)
-        dh_a = dh_b = W / ifelse(abs(m_flow) > small, abs(m_flow), (m_flow^2 / small + small) / 2)
+        dh_a = dh_b = per_flow
     end
-    push!(eqs, W ~ turning * full)
-    w_nominal === nothing || push!(eqs, only(systems).tau ~ speed / (speed^2 + 1.0e-6) * full / w_nominal)
+    full === nothing || push!(eqs, W ~ turning * full)
+    w_nominal === nothing || full === nothing || push!(eqs, only(systems).tau ~ speed / (speed^2 + 1.0e-6) * full / w_nominal)
     append!(eqs, passes_through(port_a, port_b, medium; dh_a, dh_b))
     return System(eqs, t, [q.variables; vars], [q.parameters; pars]; name, systems = [port_a; port_b; systems])
 end
