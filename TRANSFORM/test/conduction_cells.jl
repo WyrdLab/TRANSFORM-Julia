@@ -168,6 +168,9 @@ end
     # A sudden heat does not cool the next cell, and nothing falls below 0: three cells, the exact solution is 1.3e-4 in the second
     sys, sol = cells_between(0.05; faces = (; a1 = held(400.0), s_a1 = FixedConcentration => (; C = 1)), geometry = Box(x = 3), n = 3, material = unit, start, diffusing = (s = 1,))
     @test all(x -> all(>=(-1.0e-9), x), sol[sys.C_s]) && all(x -> all(>=(300 - 1.0e-6), x), sol[sys.T])
+    # Also in a ball with a thick shell outside, where the cells differ most: with the flow at the port in the slope of the next face a cell got 31 K colder
+    sys, sol = cells_between(0.05; faces = (; b1 = held(400.0)), geometry = Sphere(r_outer = 3), n = [0, 0.5, 1, 4], material = unit, start)
+    @test all(x -> all(>=(300 - 0.01), x), sol[sys.T])
     # A steady start finds the temperatures and keeps the concentrations given. Nothing diffuses: all stays
     sys, sol = cells_between(10.0; faces = (; a1 = held(400.0), b1 = held(300.0)), geometry = Box(x = 1), n = 3, material = unit, start = SteadyStart(T = 300.0), diffusing = (s = 0,), C_start = [0.1, 0.2, 0.3])
     @test vec(sol[sys.C_s][1]) ≈ [0.1, 0.2, 0.3]
