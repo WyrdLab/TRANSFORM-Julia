@@ -444,7 +444,7 @@ design = (m_flow = 50.0, p_in = 6.0e6, p_out = 1.5e6, rho = density(water, 6.0e6
 
 - A turbine has no volume and sets the flow at both ends. Put a `MixingVolume` or a boundary on each side.
 - `MultiStageTurbine` has a port `tap_1`, `tap_2` and so on between its stages for steam that is taken out. It sizes each stage for the state in which the steam gets there by design. In TRANSFORM you give these temperatures, and wrong ones shift all pressures.
-- With `shaft = Shaft(w_nominal)` the turbine gives its full power from that speed on, and below it a torque that rises to twice the nominal one at rest. Join the `shaft` to a `Generator`, and with an `Inertia(J = ...)` if the speed is free.
+- With `shaft = Shaft(w_nominal)` the turbine gives its full power from that speed on, and below it a torque that rises to about twice the nominal one at rest. Join the `shaft` to a `Generator`, and with an `Inertia(J = ...)` if the speed is free.
 - The electrical side has ports with a frequency and a power: `Generator`, `Grid`, `PowerSource` (a load if negative), `Battery`. A `Grid` holds the speed, unless it has a `droop`. A generator and loads without a grid run at the speed that their powers leave them, so something must govern the turbine: without it the speed rises or falls as long as the powers differ.
 
 ## Solvers and tolerance

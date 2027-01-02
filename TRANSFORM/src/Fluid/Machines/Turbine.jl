@@ -42,6 +42,14 @@ Base.@kwdef struct InletPressureFlow <: AbstractTurbineFlow
 end
 turbine_m_flow(::InletPressureFlow, parameters, a, b) = parameters.m_flow / parameters.p * a.p
 
+# The torque over that with the mechanical efficiency of a turbine turning forward: backward the loss has the other sign. At rest there is no loss. In between it changes within
+# a thousandth of the nominal speed and not in a jump, so that a load can hold the turbine at rest
+function loss_factor(x, efficiency)
+    part = min(abs(x) * 1000, 1) * (1 - efficiency)
+    least = 1.0e-6 # an efficiency of 0 is allowed
+    return ifelse(x >= 0.001, 1, ifelse(x >= 0, (1 - part) / max(efficiency, least), 1 / (max(efficiency, least) * max(1 - part, least))))
+end
+
 # What 1 kg gives up between two pressures, in J/kg. Nothing where it is pushed back.
 # `moisture`: the part of the efficiency lost for each part of water in the steam, as the mean of in- and outlet (Baumann).
 # `turning`: the part of the drop that the fluid gives up at the present speed. It counts for the moisture at the outlet; the result is that at full speed
@@ -76,7 +84,7 @@ TRANSFORM: `Fluid.Machines.SteamTurbine` and `Turbine_SinglePhase_Stodola`.
   outlet (Baumann). TRANSFORM: `eta_Baumann`.
 - `efficiency_mech`: the part of that power which the shaft gets; the rest is lost. Where the shaft turns the turbine backward, the part of its power that the fluid gets.
 - `shaft = Shaft(w_nominal)`: a port `shaft` for a generator and an inertia. From `w_nominal` on the turbine gives its full power. Below, the power falls
-  with the speed on a parabola and the torque rises in a straight line, to twice that at `w_nominal` at rest. Turned backward it brakes.
+  with the speed on a parabola and the torque rises in a straight line, to twice that at `w_nominal` at rest, or a little more with `moisture`. Turned backward it brakes.
   TRANSFORM: `omega_small`, by default 1 rad/s, which gives a turbine near rest a torque hundreds of times the nominal one.
 - `delay`: the power at the shaft follows that of the fluid with this time constant in s. Or a list with the share and the time constant of each part,
   such as `[0.3 => 0.3, 0.7 => 7.0]`. It starts at the power of the fluid, or at `W_start` in W at full speed. This stands for steam stored between the stages, which
@@ -101,7 +109,7 @@ TRANSFORM: `Fluid.Machines.SteamTurbine` and `Turbine_SinglePhase_Stodola`.
         m_flow(t), [description = "Mass flow rate from a to b"]
         h_in(t), [description = "Specific enthalpy before the turbine"]
         h_out(t), [description = "Specific enthalpy after it"]
-        drop(t), [description = "Enthalpy that 1 kg gives up at full speed, J/kg"]
+        drop(t), [description = "Enthalpy that 1 kg would give up at full speed with the moisture of this speed, J/kg"]
         W(t), [description = "Power at the shaft"]
     end
     conditions = (; initialization_eqs = Equation[])
@@ -112,23 +120,23 @@ TRANSFORM: `Fluid.Machines.SteamTurbine` and `Turbine_SinglePhase_Stodola`.
         port_a.m_flow ~ m_flow
         h_in ~ instream(port_a.h_outflow)
     ]
-    full = max(m_flow, 0) * drop # what the fluid gives up at full speed
+    full = efficiency_mech * max(m_flow, 0) * drop # what the shaft gets at full speed
     if delay !== nothing
         parts = delay isa Number ? [1 => delay] : delay
         sum(first, parts) ≈ 1 || throw(ArgumentError("the shares of the delayed parts must add up to 1"))
         n = length(parts)
         pars = @parameters shares[1:n] = collect(Float64, first.(parts)) delays[1:n] = collect(Float64, last.(parts))
-        @variables (W_part(t))[1:n] [description = "Power that the fluid gives up at full speed, each delayed part"]
+        @variables (W_part(t))[1:n] [description = "Power of each delayed part, at full speed"]
         append!(q.parameters, pars)
         vars = [vars; [W_part]]
         append!(eqs, [D(W_part[i]) ~ (shares[i] * full - W_part[i]) / delays[i] for i in 1:n])
-        start = W_start === nothing ? full : W_start / efficiency_mech
+        start = W_start === nothing ? full : W_start
         append!(conditions.initialization_eqs, [W_part[i] ~ shares[i] * start for i in 1:n])
         full = sum(W_part[i] for i in 1:n)
     end
     if shaft === nothing
         turning = 1
-        push!(eqs, W ~ efficiency_mech * full)
+        push!(eqs, W ~ full)
     else
         w_nominal = quantity!(q, :w_nominal, shaft.w_nominal)
         @named shaft = Flange()
@@ -139,7 +147,7 @@ TRANSFORM: `Fluid.Machines.SteamTurbine` and `Turbine_SinglePhase_Stodola`.
         # 1 / x from the nominal speed on; below it the straight line that meets it. Backward it fades with the speed as 1 / |x|
         torque = ifelse(x >= 1, 1 / max(x, 1), ifelse(x >= 0, 2 - x, ifelse(x >= -1, 2 - x - x^2 * (4 + 2x), -1 / min(x, -1))))
         turning = x * torque
-        append!(eqs, [w ~ D(shaft.phi), shaft.tau ~ -full * ifelse(w >= 0, efficiency_mech, 1 / efficiency_mech) / w_nominal * torque, W ~ -shaft.tau * w])
+        append!(eqs, [w ~ D(shaft.phi), shaft.tau ~ -full * loss_factor(x, efficiency_mech) / w_nominal * torque, W ~ -shaft.tau * w])
     end
     append!(eqs, [drop ~ enthalpy_drop(medium, efficiency, moisture, port_a.p, h_in, port_b.p, turning), h_out ~ h_in - turning * drop])
     append!(eqs, passes_through(port_a, port_b, medium; dh_a = 0, dh_b = h_out - h_in))

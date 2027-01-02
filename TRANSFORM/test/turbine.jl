@@ -68,13 +68,19 @@ spun_up(turbine, medium, J, w; kw...) = (@named rotor = Inertia(; J, phi = 0.0, 
     sys, sol = simulate(spun_up(turbine, helium, 60.0, -350.0; gas...), 1.0)
     @test sol(0.96^2; idxs = sys.rotor.w) ≈ -210.714539 rtol = 3.0e-5
     @test sol(0.5; idxs = sys.turbine.m_flow * (sys.turbine.h_in - sys.turbine.h_out)) ≈ 0.96 * sol(0.5; idxs = sys.turbine.W) rtol = 1.0e-9
+    # A load that is a little more than the torque at rest holds it there
+    @named load = Torque()
+    @named rotor_held = Inertia(J = 60.0, phi = 0.0, w = 0.0)
+    held = between(turbine, helium; gas..., eqs = [connect(turbine.shaft, rotor_held.flange_a), connect(load.flange, rotor_held.flange_b), load.tau.u ~ -19500.0], systems = [rotor_held, load])
+    sys, sol = simulate(held, 10.0; tol = 1.0e-6)
+    @test 0 < abs(final(sol, sys.turbine.w)) < 0.25
     flow = Stodola(stodola_area(m_flow = 3.0, p_in = 6.0e6, p_out = 8.0e5, rho = density_at(water, 6.0e6, 773.0)))
     @named turbine = Turbine(; medium = water, flow, efficiency = 0.8, efficiency_mech = 0.95, shaft = Shaft(250.0), delay = [0.3 => 3.0, 0.7 => 3.0], W_start = 0.0)
     sys, sol = simulate(spun_up(turbine, water, 80.0, 0.0; p_a = 6.0e6, p_b = 8.0e5, state_a = (; T = 773.0), T_b = 500.0), 10.0)
     @test [sol(time; idxs = sys.rotor.w) for time in (1.0, 10.0)] ≈ [18.476469, 446.611389] rtol = 3.0e-4
     @test [sol(time; idxs = sys.turbine.h_out) for time in (1.0, 10.0)] ≈ [3359733.5, 2981011.0] rtol = 2.0e-5
     # Two delays, with closed nozzles: each part dies away by itself. The shares can be changed in the finished model
-    @named turbine = Turbine(; medium = water, flow, efficiency = 0.8, admission = 0.0, delay = [0.3 => 1.0, 0.7 => 10.0], W_start = 1000.0)
+    @named turbine = Turbine(; medium = water, flow, efficiency = 0.8, efficiency_mech = 0.8 + 0.1t, admission = 0.0, delay = [0.3 => 1.0, 0.7 => 10.0], W_start = 1000.0)
     sys = mtkcompile(between(turbine, water; p_a = 6.0e6, p_b = 8.0e5, state_a = (; T = 773.0), T_b = 500.0))
     for shares in ([0.3, 0.7], [0.7, 0.3])
         sol = solve(ODEProblem(sys, [sys.turbine.shares => shares], (0.0, 1.0)), FBDF(); reltol = 1.0e-8, abstol = 1.0e-8)

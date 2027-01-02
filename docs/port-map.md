@@ -1276,7 +1276,7 @@ To be recorded when a license is free:
 | Class | Here |
 |:--|:--|
 | `Grid` | ported as `Grid` |
-| `parallelElecPower` | ported as `n_parallel` of `Generator`; for the other parts multiply `W` |
+| `parallelElecPower` | ported as `n_parallel` of `Generator`; for the other parts multiply `W`, and for a battery also `E_max` and the limits |
 | `Batteries.SimpleBattery` | ported as `Battery`; the least powers below which it does nothing are left to the expression for `W`; a reserve that is never used is not counted |
 | `Interfaces.ElectricalPowerPort` | ported as `ElectricalPort` |
 | `Interfaces.ElectricalPowerPort_Flow` | replaced by `ElectricalPort` |
